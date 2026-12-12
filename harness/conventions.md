@@ -45,7 +45,7 @@ bringend für *Form*-Fragen, nicht autoritativ über Inhalt.
 - **In-Repo (verkörperte Form):** [`AGENTS.md`](../AGENTS.md), [`README.md`](README.md) und diese Datei,
   dazu `spec/` und `docs/plan/` — die vendored `.harness/baseline/<tag>/templates/` sind die
   Referenz-Form („Ziel-Form" des Regelwerks); die Dateien dieses Repos sind daraus
-  kopiert. Welche noch Platzhalter tragen, sagt die Projekt-README.
+  kopiert.
 
 ### Was der mitgelieferte Baum ist — und was er nicht verspricht
 
