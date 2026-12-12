@@ -60,36 +60,34 @@ Diese Datei dupliziert sie nicht.
 
 | Target | Vertrag | Bindung |
 |---|---|---|
-| `make docs-check` | Doku-Referenzen (d-check); das Gate, das die Vorlage mitbringt | — |
-| `<make-target>` | <was prüft es> | — |
-| `<make-target>` | <…> | — |
-| `<make-target>` | <…> | ADR-<NNNN> |
-| `<make-target>` | <…>, bootstrap-aware | Schwelle X %, M<n> → Y % |
-| `<make-target>` | <…> | bootstrap via `CO-<NNN>` bis <Slice/Welle> |
-| `make gates` | alle inneren Gates | — |
-| `<make-target>` | gates + extras | — |
-| `<make-target>` | volle Closure | Image-Hash `sha256:…` (Modul 14) |
-| `make <gate-mit-grenze>` | <…>; Grenze und Ausgänge in der verlinkten Datei | ADR-<NNNN> |
+| `make docs-check` | Doku-Referenzen und Dokumentregeln nach `.d-check.yml`, einzeln aufrufbar | Tool-Pin (Digest) in `d-check.mk` |
+| `make gates` | alle Gates dieses Repos: Umgebung, Integrität der Baseline und Doku-Gate; danach der Gate-Nachweis | — |
+
+`make docs-check` fährt das Binary aus `make dcheck-fetch`; fehlt es, läuft dieselbe Prüfung im gepinnten
+Docker-Image. In `make gates` läuft die docker-lose Fassung `make docs-check-host`.
 
 **Werkzeuge — genannt, weil der Lauf sie braucht, aber kein Gate:**
 
 | Target | Tut was | Bindung |
 |---|---|---|
-| `make <mover>` | bewegt <…>, prüft nichts | kein Gate |
-| `make <messung>` | misst <…> gegen <Schwelle> | kein Gate, ADR-<NNNN> |
-| `make <vorschau>` | sagt, was <schreibender Lauf> täte; Ausgänge und Sperren in der verlinkten Datei | kein Gate |
+| — | keine eigenen Werkzeug-Targets; `repo.mk` enthält keine Targets | — |
 
-**Aktueller Lauf-Status:** CI-Badge bzw. lokal `make help` / `make gates`.
-**Rote Gates:** Begründung im verlinkten `CO-<NNN>` (siehe Bindung-Spalte), Modul 7.
-**Nicht behauptet** (geplant): `<make-target-1>`, `<make-target-2>` (Welle <n>).
+**Aktueller Lauf-Status:** lokal `make gates`; eine CI ist nicht eingerichtet.
+
+**Rote Gates:** keine dauerhaft roten Gates, es gibt keinen Carveout.
+
+**Nicht behauptet:** Gates für Code (Lint, Tests, Architektur, Abdeckung) gibt es nicht, weil es noch keinen Code gibt.
 
 **Targets der Werkzeug-Fragmente:** [`mk/ai-harness-init.md`](mk/ai-harness-init.md) — der Teil dieses Index,
 den `ai-harness-init` bei jedem Lauf neu schreibt; was das Repo über eines dieser Targets entscheidet,
-steht in dieser Zeile.
+steht in dieser Zeile: `make environment-check` läuft als erster Check in `make gates`, seine Sensor-Datei ist
+[`sensors/environment-check.md`](sensors/environment-check.md).
 
 ## Traceability rules
 
-- PRs/Commits **müssen** mindestens eine `<LH-*>` oder `ADR-*`-ID nennen.
+- PRs/Commits **müssen** mindestens eine `LH-*`- oder `ADR-*`-ID nennen.
+- Nach `make hooks-install` weist der commit-msg-Hook Messages ohne Kennung ab. Er prüft nur, ob eine Kennung
+  vorhanden ist, nicht, ob sie passt, und lässt auch `MR-*` und `slice-*` gelten.
 - Neue oder geänderte Anforderungen brauchen einen Beleg: Test, Gate, Demo oder ADR.
 - Neue ADRs müssen im ADR-Index ergänzt werden.
 - Änderungen an Planning-Dokumenten müssen die Lifecycle-Regeln beachten (open → next → in-progress → done;
@@ -99,8 +97,16 @@ steht in dieser Zeile.
 
 
 
-- <…>
-- <…>
+- Open NET leitet Vorgaben ab, durchgesetzt werden sie in den Zielsystemen. Eine eigene Firewall, Paketfilterung,
+  Routing, NAT oder Load Balancing entsteht hier nicht (Lastenheft §5).
+- Im Zweifel kein erweiterter Zugriff: Ohne gültige Freigabe entsteht keine erlaubende Vorgabe, und nicht unterstützte
+  Parameter werden nicht durch weiter gefasste Regeln ersetzt (`LH-FA-02`).
+- Eine Änderung gilt erst als Erfolg, wenn der verwaltete Umfang durch Lesen vollständig verifiziert ist (`LH-FA-06`).
+- Fremdbestand bleibt unverändert; eine Übernahme braucht eindeutige Zuordnung und ausdrückliche Freigabe
+  (`LH-FA-08`).
+- Secrets stehen nie in Logs, Audit oder Fehlerantworten (`LH-QA-02`).
+- Kundenlogik ist deklarativ (`LH-QA-01`). Die generische Provisionierung und konkrete Produktadapter entstehen
+  außerhalb dieses Repos (Lastenheft §5).
 
 ## Minimal agent workflow
 
@@ -126,6 +132,7 @@ Regeln dieser Sektion: Baseline-Regelwerk `grundlagen-harness-dateien.md`
 drei bis fünf **geordnete** Zeiger, was ein neuer Mensch zuerst liest und was
 bei Bedarf; eine Leseordnung, die alles nennt, ist keine.
 
-1. <zuerst — z. B. `AGENTS.md` §Hard Rules>
-2. <dann — z. B. `spec/lastenheft.md`>
-3. <bei Bedarf — z. B. `harness/conventions.md`>
+1. [`README.md`](../README.md) — Zweck, Einordnung und Stand des Projekts.
+2. [`spec/lastenheft.md`](../spec/lastenheft.md) — Geltungsbereich (§1), Anforderungen und Grenzen (§5).
+3. [`AGENTS.md`](../AGENTS.md) — die harten Regeln (§3) und der Arbeitsablauf (§6).
+4. Bei Bedarf [`conventions.md`](conventions.md) — Baseline, ID-Schema und Adaptionen.
