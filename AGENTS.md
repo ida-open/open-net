@@ -87,10 +87,15 @@ erforderlich.
 
 ### 3.2 Suppression-Verbot
 
+Kein Befund wird an der Fundstelle abgeschaltet, in Kotlin also kein `@Suppress`
+und kein `@file:Suppress`. Ausnahmen leben mit Begründung in der zentralen
+Konfiguration des Werkzeugs, das den Befund meldet; für das Doku-Gate ist das
+`.d-check.yml`.
 
+**Zugelassen:** der Marker `d-check:ignore` mit Grund in derselben Zeile, für
+einen Pfad, der optional oder erst geplant ist.
 
-Inline-Suppression bricht das `<suppression>-gate`. Ausnahmen leben in
-<zentraler Konfigurations-Datei> mit Begründung.
+**Grenze:** Kein Gate prüft diese Regel; sie hängt am Review.
 
 ### 3.3 git mv + Inhaltsänderung = zwei Commits
 
@@ -139,12 +144,12 @@ Rang-Zeiger · Grenze** — und schreibt an den, der die Stelle *ändert*, nicht
 Entscheidung *trifft*. Regeln dieser Sektion: Baseline-Regelwerk
 `grundlagen-harness-dateien.md` §Was ein Kommentar trägt.
 
-**Falsch:** <z.B. „Ohne dieses Feld behauptete die Ausgabe eine Verteilung,
-die nicht stattgefunden hat"> — Konjunktiv über die verworfene Alternative.
-**Richtig:** <z.B. „Verteilt ist wahr, wenn die Splitting-Regel angewendet
-werden konnte"> — Indikativ über den Zustand.
+**Falsch:** „Ohne `exempt-paths` meldete das Gate auch die Datei, die
+`ai-harness-init` neu schreibt" — Konjunktiv über die verworfene Alternative.
+**Richtig:** „`exempt-paths` nimmt die Datei aus, die `ai-harness-init` bei jedem
+Lauf neu schreibt" — Indikativ über den Zustand.
 
-**Falsch:** <z.B. „die frühere Fassung prüfte nur die Länge"> — beschreibt
+**Falsch:** „die frühere Fassung prüfte nur die Länge" — beschreibt
 abwesenden Text.
 **Richtig:** die geltende Zusage nennen; die vorige hält `git`.
 
