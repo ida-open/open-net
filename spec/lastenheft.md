@@ -1,15 +1,22 @@
 # Lastenheft — <Projektname>
 
-**Version:** 0.1.0 (`Major.Minor.Patch`). Ab `Accepted` ist der Bump der
+**Version:** 0.1.0 
+<!--
+(`Major.Minor.Patch`). 
+Ab `Accepted` ist der Bump der
 Fußabdruck des Change Requests; **welche Stelle** steigt, deklariert dein Repo
 in `harness/conventions.md` (Baseline-Regelwerk
 `grundlagen-source-precedence.md` §Spec-Stratifizierung).
+-->
 
-**Status:** Draft | In Review | Accepted — gilt dem **Dokument**, nicht der
+**Status:** Draft
+<!--
+Draft | In Review | Accepted — gilt dem **Dokument**, nicht der
 einzelnen Anforderung. Vor `Accepted` frei änderbar, ohne Change Request, ohne
 Historie-Zeile; ab `Accepted` ist jede Änderung eine Vertragsänderung
 (Baseline-Regelwerk `grundlagen-source-precedence.md`
 §Spec-Stratifizierung).
+ -->
 
 **Autor:** <Name>, **Datum:** YYYY-MM-DD.
 
@@ -23,13 +30,13 @@ Historie-Zeile; ab `Accepted` ist jede Änderung eine Vertragsänderung
 
 
 
-| Stakeholder | Rolle | Erwartung |
-|---|---|---|
+| Stakeholder          | Rolle          | Erwartung                  |
+| -------------------- | -------------- | -------------------------- |
 | <Beispiel: Vertrieb> | <Auftraggeber> | <Verkürzte Time-to-Market> |
-| | | |
+|                      |                |                            |
 
 ## 3. Funktionale Anforderungen
-
+<!--
 Regeln dieser Sektion: ID-Schema `<PREFIX>-FA-<NN>` — mit Bereichssegment
 `<PREFIX>-FA-<BEREICH>-<NNN>`, wenn dein Repo den Zählraum je Sub-Area führt
 (Baseline-Regelwerk `grundlagen-source-precedence.md` §Vergabe). Das Präfix ist im ganzen
@@ -40,7 +47,7 @@ Anforderung trägt drei Pfade — Happy · Boundary · Negative — plus Out-of-
 Anforderung, deren Bedarf ersatzlos entfällt, wird **nicht gelöscht**, sondern
 trägt den Vermerk *zurückgezogen* im Titel; die Nummer bleibt vergeben
 (Baseline-Regelwerk `grundlagen-source-precedence.md` §Spec-Stratifizierung).
-
+-->
 
 
 ### LH-FA-01 — <Titel der Anforderung>
@@ -97,12 +104,12 @@ trägt den Vermerk *zurückgezogen* im Titel; die Nummer bleibt vergeben
 
 
 
-| Begriff | Bedeutung im Lastenheft |
-|---|---|
-| <Begriff 1> | <Definition> |
+| Begriff     | Bedeutung im Lastenheft |
+| ----------- | ----------------------- |
+| <Begriff 1> | <Definition>            |
 
 ## 7. Historie
-
+<!--
 Regeln dieser Sektion: Ab Status `Accepted` ist **jede** Änderung an diesem
 Dokument eine Vertragsänderung — auch das **Hinzufügen** einer neuen
 Anforderung. Sie entsteht **nur** aus einem Change Request, nie aus einem
@@ -129,7 +136,8 @@ außerhalb der Referenz-Richtung. Wer im Repo bemerkt hat, dass eine Änderung
 nötig wird, hält das auf seiner Seite fest — etwa in der Closure-Notiz des
 Slice (Baseline-Regelwerk `modul-03-spec.md`
 §Ziel-Form: Akzeptanzkriterium).
+-->
 
-| Version | Datum | Änderung | Verweis |
-|---|---|---|---|
-| 0.1.0 | YYYY-MM-DD | Initiale Fassung | — |
+| Version | Datum      | Änderung         | Verweis |
+| ------- | ---------- | ---------------- | ------- |
+| 0.1.0   | YYYY-MM-DD | Initiale Fassung | —       |
