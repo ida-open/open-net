@@ -36,7 +36,8 @@ geplant ist. Keine Erfolgsmeldung ohne lauffähigen Beleg.
 
 
 
-- **Prozess:** [`AGENTS.md`](AGENTS.md) (Hard Rules), [`harness/README.md`](harness/README.md) (Source Precedence, Gates).
+- **Prozess:** [`AGENTS.md`](AGENTS.md) (Hard Rules), [`harness/README.md`](harness/README.md)
+  (Source Precedence, Gates).
 - **Verträge:** [`spec/lastenheft.md`](spec/lastenheft.md) (`LH-*`-IDs mit Akzeptanzkriterien).
 - **Gates:** <welche Sensors laufen — nur existierende nennen; halluzinierte
   Gates sind die häufigste Form von Harness-Lüge, Baseline-Regelwerk

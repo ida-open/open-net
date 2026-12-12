@@ -20,10 +20,34 @@ scan:
   # Bootstrap dem Repo und bleiben trotzdem ungeprueft, ein Verweis darin faellt keinem Modul
   # auf). Daneben liegen dort das Sprachskelett-Staging und der Zustands-Bereich .harness/state/.
   ignore: ["**/*.template.md", ".tmp/**", ".claude/worktrees/**", ".harness/**"]
-modules: [links, anchors, ids, matrix, codepaths, spans, planning, structure, targets]
+modules:
+  [
+    links,
+    anchors,
+    ids,
+    matrix,
+    codepaths,
+    spans,
+    planning,
+    structure,
+    targets,
+    linelength,
+  ]
+
+# linelength (Teil von make docs-check, Modul in modules:):
+# keine Zeile einer Markdown-Datei der Scan-Menge hat mehr als 120 Zeichen. exempt-paths nimmt die Datei
+# aus, die das Werkzeug ai-harness-init bei jedem Lauf neu schreibt, und die Rollen-Typen und Workflow-Commands
+# unter .claude/, die der Bootstrap aus seinen Vorlagen ablegt: ihre description steht im Frontmatter in einer Zeile.
+linelength:
+  max-chars: 120
+  exempt-paths: ["harness/mk/ai-harness-init.md", ".claude/**"]
 ids:
   patterns:
-    - {regex: 'ADR-([A-Z]+-)?\d{4}', target: docs/plan/adr/, link-policy: always}
+    - {
+        regex: 'ADR-([A-Z]+-)?\d{4}',
+        target: docs/plan/adr/,
+        link-policy: always,
+      }
     # Requirement-Praefix gehoert dem Adopter (er ist in einem frischen Ziel nicht
     # bekannt) — Muster setzen und aktivieren, sobald spec/lastenheft.md eigene
     # Kennungen fuehrt: {regex: '<PREFIX>-[A-Z]{2}-\d{2}', target: spec/lastenheft.md, link-policy: always}
@@ -173,36 +197,54 @@ codepaths:
 # ueber matrix, wo ihn die Regel aus spec-straten auf die Spec-Straten begrenzt.
 matrix:
   classes:
-    - {name: spec-straten, paths: [spec/lastenheft.md, spec/specification.md, spec/architecture.md], order: [spec/lastenheft.md, spec/specification.md, spec/architecture.md], direction: no-downward}
-    - {name: adr, paths: ["docs/plan/adr/[0-9]*.md", "docs/plan/adr/[A-Z]*-[0-9]*.md"]}
-    - {name: slice, paths: ["docs/plan/planning/**/slice-*.md"], token: 'slice-'}
-    - {name: wave, paths: ["docs/plan/planning/**/wave-*.md"], token: 'wave-'}
+    - {
+        name: spec-straten,
+        paths:
+          [spec/lastenheft.md, spec/specification.md, spec/architecture.md],
+        order:
+          [spec/lastenheft.md, spec/specification.md, spec/architecture.md],
+        direction: no-downward,
+      }
+    - {
+        name: adr,
+        paths: ["docs/plan/adr/[0-9]*.md", "docs/plan/adr/[A-Z]*-[0-9]*.md"],
+      }
+    - {
+        name: slice,
+        paths: ["docs/plan/planning/**/slice-*.md"],
+        token: "slice-",
+      }
+    - { name: wave, paths: ["docs/plan/planning/**/wave-*.md"], token: "wave-" }
     # Das Kennungs-Muster faengt die blosse MR-Kennung im Fliesstext, die kein
     # Link-Sensor sieht. Begrenzend ist die Regel darunter, nicht die Klassifikation:
     # Gefangen wird die Kennung nur in einer Quelle der Klasse spec-straten. Die
     # Index-Datei dieses Blocks nennt ihre eigenen Kennungen blank, und das bleibt
     # erlaubt.
-    - {name: adaptionsblock, paths: ["harness/conventions.md", "harness/conventions/**"], token: 'MR-\d{3}'}
+    - {
+        name: adaptionsblock,
+        paths: ["harness/conventions.md", "harness/conventions/**"],
+        token: 'MR-\d{3}',
+      }
     # Letzte Klasse, First-Match: was keine fruehere faengt, ist aussen. Ein
     # Spec-Stratum nennt damit kein Artefakt ausserhalb der Spec, nicht nur keines
     # unterhalb. Die ** der slice- und der wave-Klasse bleiben stehen: Das Ziel
     # bekommt denselben Planning-Lifecycle, baut seinen Register-Bestand aber selbst
     # auf — eine engere Pfad-Liste waere hier eine Zusage ueber einen Dateibestand,
     # den an dieser Stelle niemand messen kann.
-    - {name: aussen, paths: ["**"]}
+    - { name: aussen, paths: ["**"] }
   rules:
-    - {from: spec-straten, to: adr, allow: false}
-    - {from: spec-straten, to: slice, allow: false}
-    - {from: spec-straten, to: wave, allow: false}
-    - {from: spec-straten, to: adaptionsblock, allow: false}
-    - {from: spec-straten, to: aussen, allow: false}
+    - { from: spec-straten, to: adr, allow: false }
+    - { from: spec-straten, to: slice, allow: false }
+    - { from: spec-straten, to: wave, allow: false }
+    - { from: spec-straten, to: adaptionsblock, allow: false }
+    - { from: spec-straten, to: aussen, allow: false }
     # Eine Accepted-ADR nennt eine Slice-/Welle-Kennung nur als deklarierte Provenance
     # (Baseline-Regelwerk grundlagen-referenz-richtung.md §Referenz-Richtung): der
     # Zeilen-Marker <!-- d-check:status-provenance --> nimmt die Zeile aus. Er ist der
     # vorgesehene Ausweg.
-    - {from: adr, to: slice, allow: false}
-    - {from: adr, to: wave, allow: false}
-  status: {forbidden: [superseded, deprecated]}
+    - { from: adr, to: slice, allow: false }
+    - { from: adr, to: wave, allow: false }
+  status: { forbidden: [superseded, deprecated] }
   # Die Status-Pruefung trifft jede klassifizierte Quelle unabhaengig von den Regeln;
   # mit aussen: ["**"] ist das jede Datei. Ausgenommen sind zwei Pfade, die einen zum
   # Schreibzeitpunkt aktiven Stand dauerhaft nennen und einer spaeteren Supersession
@@ -226,21 +268,21 @@ planning:
   roadmap: docs/plan/planning/in-progress/roadmap.md
   heading: "## Offene Wellen"
   marker: "Nichts in Arbeit."
-# waves (Faehigkeit desselben Moduls, d-check >= v0.91.0). Die beiden Globs sind PFLICHT: Die
-# Wellen-Kennung beginnt mit wave- (die Setzung dieser Vorlage), der Werkzeug-Default ist
-# welle-*.md / welle-*-results.md — ohne die zwei Zeilen findet waves keine Welle-Datei und
-# bleibt still.
-# GRENZE (d-check >= v0.91.0): Die Kennung liest waves als literales Glob-Praefix plus
-# folgende Ziffernfolge (wave-1-basis -> wave-1). Eine Kennung ohne Ziffern — ein reiner Name
-# nach der Kennungs-Form der Vorlage, etwa wave-cache-warmup — liest es nicht: ein flaches
-# Wellendokument ohne Zeiger bleibt dann still. Ein Zeiger ohne Datei bleibt niemals still:
-# das links-Modul faerbt jedes tote Linkziel (target-missing). Die Datei-ohne-Zeiger-Richtung
-# bleibt bei Namens-Form ohne Wächter — im Gate-Index benennen (harness/README.md oder die
-# Sensor-Datei unter harness/sensors/, Abschnitt Grenze).
+  # waves (Faehigkeit desselben Moduls, d-check >= v0.91.0). Die beiden Globs sind PFLICHT: Die
+  # Wellen-Kennung beginnt mit wave- (die Setzung dieser Vorlage), der Werkzeug-Default ist
+  # welle-*.md / welle-*-results.md — ohne die zwei Zeilen findet waves keine Welle-Datei und
+  # bleibt still.
+  # GRENZE (d-check >= v0.91.0): Die Kennung liest waves als literales Glob-Praefix plus
+  # folgende Ziffernfolge (wave-1-basis -> wave-1). Eine Kennung ohne Ziffern — ein reiner Name
+  # nach der Kennungs-Form der Vorlage, etwa wave-cache-warmup — liest es nicht: ein flaches
+  # Wellendokument ohne Zeiger bleibt dann still. Ein Zeiger ohne Datei bleibt niemals still:
+  # das links-Modul faerbt jedes tote Linkziel (target-missing). Die Datei-ohne-Zeiger-Richtung
+  # bleibt bei Namens-Form ohne Wächter — im Gate-Index benennen (harness/README.md oder die
+  # Sensor-Datei unter harness/sensors/, Abschnitt Grenze).
   waves:
     dir: docs/plan/planning
-    glob: 'wave-*.md'
-    results-glob: 'wave-*-results.md'
+    glob: "wave-*.md"
+    results-glob: "wave-*-results.md"
     mode: many
 # Stellen-Abgleich der Umgebungs-Zusage — derselbe Pin an mehreren Stellen
 # (Baseline-Regelwerk `modul-14-docker-harness.md` §Zwei Pruefungen derselben
