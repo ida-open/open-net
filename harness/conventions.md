@@ -77,9 +77,8 @@ selbst, die genau einen Tag nennt. Der Audit ist im mitgelieferten Regelwerk
 ausgeschrieben.
 
 **Ein Sensor dafür kommt nicht mit, und das ist eine Aussage.** Er bräuchte einen
-Netz-Abruf der Release-Liste und damit eine Host-Abhängigkeit über `bash`, `git` und
-`docker` hinaus. Ein Repo, das nur diese drei voraussetzt, bekommt ihn nicht; was hier
-läuft, ist `make baseline-verify`, und das ist die Integritäts-Hälfte.
+Netz-Abruf der Release-Liste, und `make gates` läuft netzlos. Was hier läuft, ist
+`make baseline-verify`, und das ist die Integritäts-Hälfte.
 
 ### Welche Regelblöcke des Baums hier einen Träger haben
 
@@ -123,7 +122,7 @@ liegt — wer den Baum tauscht, prüft sie von Hand gegen das Kommando oben.
 | `modul-00-einfuehrung.md` | liegt bei, nicht verdrahtet | Einführung ohne eigene Mechanik — der Text ist sein eigener Träger und hängt an keinem Trigger. |
 | `modul-01-entwicklungszyklus.md` | Träger kommt mit | Die Ziel-Form des Moduls ist der Source-Precedence-Block, und er liegt ausgefüllt in `harness/README.md`. |
 | `modul-02-harness-bootstrap.md` §Gate-Fragment und vendored Baseline | Träger kommt mit | `tools/harness/baseline-verify.sh` mit dem Fragment `harness/mk/baseline.mk` hängt `baseline-verify` an die Gate-Kette; das Doku-Gate-Fragment liegt daneben. |
-| `modul-02-harness-bootstrap.md` §Freshness-Audit der vendored Baseline | kommt nicht mit | Kein Sensor prüft, ob upstream ein neuerer Stand erschienen ist — er bräuchte Netzzugriff über `bash`, `git` und `docker` hinaus. Dauerhaft, solange diese drei die einzigen Host-Abhängigkeiten sind; der Audit ist die Handlung, die der Abschnitt darüber beschreibt. |
+| `modul-02-harness-bootstrap.md` §Freshness-Audit der vendored Baseline | kommt nicht mit | Kein Sensor prüft, ob upstream ein neuerer Stand erschienen ist — er bräuchte Netzzugriff, und `make gates` läuft netzlos. Dauerhaft, solange das gilt; der Audit ist die Handlung, die der Abschnitt darüber beschreibt. |
 | `modul-03-spec.md` | Träger kommt mit | `spec/lastenheft.md`, `spec/specification.md` und `spec/architecture.md` liegen als ausgefüllte Dateien; die Klasse `spec-straten` des Doku-Gates hält ihre Richtung. |
 | `modul-04-adrs.md` | Träger kommt mit | `docs/plan/adr/` ist angelegt, die ADR-Vorlage liegt im mitgelieferten Vorlagen-Baum, und `.d-check.yml` verlangt für jede ADR-Kennung einen auflösenden Link. |
 | `modul-05-planning-harness.md` | Träger kommt mit | Die vier Lifecycle-Verzeichnisse unter `docs/plan/planning/` sind angelegt; `make slice-mv` bewegt einen Slice und zieht seine Verweise nach. |
@@ -135,7 +134,7 @@ liegt — wer den Baum tauscht, prüft sie von Hand gegen das Kommando oben.
 | `modul-11-verification.md` | liegt bei, nicht verdrahtet | `.harness/skills/closure-note-reviewer.md` liegt im Ziel; ein eigenes Verifikations-Ziel führt der Aggregator nicht — die Prüfung hängt am Lauf, nicht an der Gate-Kette. |
 | `modul-12-replay-evaluierung.md` | kommt nicht mit | Weder Golden Set noch Replay-Gate kommen mit — beide sind Gegenstand der Domäne dieses Repos, nicht des Bootstraps. Dauerhaft: ein repräsentatives Golden Set kann kein Werkzeug von außen setzen. |
 | `modul-13-quality-gates.md` | Träger kommt mit | `make gates` aggregiert die Fragmente unter `harness/mk/`; jedes hängt seine Prüfungen an `GATE_CHECKS`, der Nachweis läuft zuletzt. |
-| `modul-14-docker-harness.md` | Träger kommt mit | Das Doku-Gate fährt in einem per Digest gepinnten Image; Tag und Digest stehen in `d-check.mk`. |
+| `modul-14-docker-harness.md` | Träger kommt mit | Träger der Umgebungs-Zusage sind Tool-Pin und Tool-/Versions-Check, nicht Docker: `make environment-check` hält den Host gegen `tools/harness/environment-inventory.txt`; `make dcheck-fetch` holt das `d-check`-Binary nach dem Digest-Pin in `d-check.mk`, und `make gates` fährt es direkt am Host. |
 | `modul-15-observability.md` §Erfassung und Token-Attribution | Träger kommt mit | `harness/mk/erfassung.mk` trägt `span-report` und `span-clean` — beide in jedem Lauf. Der schreibende Teil hängt an einer Bedingung: Träger, Hook-Wrapper `.claude/hooks/span-emit.sh`, Hook-Eintrag und die Feldliste `harness/erfassung-feldliste.md` entstehen nur, wenn die Ablage des Trägers gelang; misslingt sie, endet der Bootstrap dennoch erfolgreich und diese vier fehlen. |
 | `modul-15-observability.md` §Doku-Konsistenz-Drift | liegt bei, nicht verdrahtet | Das Doku-Gate bringt Module mit, die Ziel-Ansprüche und Code-Pfade prüfen; die Zeile `modules:` in `.d-check.yml` führt sie nicht — ihre Aktivierung ist eine eigene Entscheidung. |
 | `modul-16-produktiver-betrieb.md` | liegt bei, nicht verdrahtet | Betriebs-Regeln ohne eigene Mechanik im Bootstrap — der Text ist sein eigener Träger und hängt an keinem Trigger. |
