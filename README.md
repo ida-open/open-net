@@ -64,8 +64,7 @@ Scope and limits are defined in the [requirements specification](spec/lastenheft
 - The [technical specification](spec/specification.md), the [architecture view](spec/architecture.md) and the
   [roadmap](docs/plan/planning/in-progress/roadmap.md) are still templates to be filled in.
 - No architecture decisions have been made yet.
-- [`harness/conventions.md`](harness/conventions.md) and the
-  [description of the environment check](harness/sensors/environment-check.md) still contain placeholders.
+- The [description of the environment check](harness/sensors/environment-check.md) still contains placeholders.
 - `make gates` checks the required tools, the documents and the integrity of the bundled rules and templates for the
   development process (`.harness/baseline/`). There are no code gates yet.
 

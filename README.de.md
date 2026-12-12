@@ -65,8 +65,7 @@ Identitätsverwaltung. Umfang und Grenzen legt das [Lastenheft](spec/lastenheft.
 - [Spezifikation](spec/specification.md), [Architektur](spec/architecture.md) und
   [Roadmap](docs/plan/planning/in-progress/roadmap.md) sind noch unausgefüllte Vorlagen.
 - Architekturentscheidungen sind noch keine getroffen.
-- [`harness/conventions.md`](harness/conventions.md) und die
-  [Beschreibung der Umgebungsprüfung](harness/sensors/environment-check.md) enthalten noch Platzhalter.
+- Die [Beschreibung der Umgebungsprüfung](harness/sensors/environment-check.md) enthält noch Platzhalter.
 - `make gates` prüft die benötigten Werkzeuge, die Dokumente und die Integrität der mitgelieferten Regeln und Vorlagen
   für den Entwicklungsprozess (`.harness/baseline/`). Gates für Code gibt es noch nicht.
 
