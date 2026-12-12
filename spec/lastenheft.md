@@ -17,9 +17,8 @@ von Open IAM; eine gemeinsame Komposition ist möglich. Die tatsächliche Durchs
 über erlaubte Kommunikation beziehen sich auf den nachweislich verwalteten Umfang, nicht auf unbekannte externe Regeln
 oder die gesamte Netzwerkerreichbarkeit.
 
-Der Entwurf ist nicht angenommen. Lizenz und quantitative Betriebsgrenzen sind vor Annahme verbindlich festzulegen.
-Konkrete Zielprodukte und unterstützte Versionen sind Gegenstand der jeweiligen Adapterprojekte, nicht Voraussetzung der
-Annahme oder Veröffentlichung von Open NET.
+Konkrete Zielprodukte und unterstützte Versionen sind Gegenstand der jeweiligen Adapterprojekte, nicht Voraussetzung 
+der Annahme oder Veröffentlichung von Open NET.
 
 ## 2. Stakeholder
 
