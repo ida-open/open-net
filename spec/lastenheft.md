@@ -560,8 +560,7 @@ Bestandteil von Open NET.
 
 - **Art:** technisch und rechtlich
 - **Vorgabe:** Externe Zieladapter nutzen dokumentierte Schnittstellen und weisen geeignete Zielversionen in ihrem
-  jeweiligen Projekt aus. Open NET wird unter einer permissiven Open-Source-Lizenz veröffentlicht; die konkrete Lizenz
-  ist vor Veröffentlichung festzulegen.
+  jeweiligen Projekt aus. Open NET wird unter der MIT-Lizenz veröffentlicht.
 - **Nachweis:** Lizenzprüfung für Open NET; Zielmatrix und reale Integrationstests liegen beim jeweiligen
   Adapterprojekt.
 
