@@ -426,6 +426,12 @@ Netzwerk-Zielsystemadapter bereit. Adapter können in unabhängigen Repositories
 und ohne Änderungen an Framework-Modulen eingebunden werden. Kein konkretes Netzwerkprodukt und keine konkrete
 Netzwerkimplementierung ist Pflichtabhängigkeit oder Voraussetzung der Framework-Veröffentlichung.
 
+Eine Open-NET-Installation kann unterschiedliche Adapter gleichzeitig betreiben. Derselbe Adapter kann mehrere
+Zielsysteminstanzen bedienen. Aufträge werden über die jeweils freigegebene Zielbindung ausgeführt und verifiziert,
+auch wenn Ressourcen in verschiedenen Instanzen dieselbe lokale Kennung haben. Ein einzelner Adapter kann aktualisiert
+werden, wenn die Kombination mit den installierten Framework-Versionen und den betroffenen Zielversionen kompatibel
+bleibt. Die Aktualisierung erfordert in diesem Fall keinen Versionswechsel des Frameworks oder anderer Adapter.
+
 Adapter deklarieren unterstützte Fähigkeiten, Operationen, Einschränkungen, Sicherheitsgrenzen und kompatible
 Framework-Versionen. Open NET stellt ein unabhängig nutzbares Testkit mit Contract-Tests bereit. Die Freigabe einer
 konkreten Zielbindung setzt nachgewiesene Eignung für die verlangten Operationen und Sicherheitszusagen voraus. Nicht
@@ -447,6 +453,15 @@ abzugleichen; alte Freigaben werden nicht ungeprüft übertragen.
 - **Boundary:** Gegeben: Zwei Testadapter mit unterschiedlichen deklarierten Fähigkeiten. Wenn: dieselbe fachliche
   Vorgabe verarbeitet wird. Dann: wird sie nur bei nachgewiesener Eignung umgesetzt; die Einschränkungen werden
   nachvollziehbar ausgewiesen.
+- **Boundary (gleichzeitiger Betrieb):** Gegeben: Zwei unterschiedliche Testadapter in derselben Installation. Einer
+  bedient zwei getrennte Zielsysteminstanzen mit je einer Ressource derselben lokalen Kennung. Wenn: gleichzeitig
+  Aufträge für alle drei freigegebenen Zielbindungen vorliegen und die Aufträge für die Ressourcen mit gleicher Kennung
+  unterschiedliche Sollzustände vorgeben. Dann: wird jeder Auftrag ausschließlich an der zugeordneten Instanz ausgeführt
+  und dort verifiziert. Der Test liest die Ressource in jeder der beiden Instanzen aus und bestätigt ihren Sollzustand.
+- **Boundary (Einzelupdate):** Gegeben: Zwei freigegebene Adapter und eine kompatible neue Version eines Adapters.
+  Wenn: nur dieser Adapter aktualisiert und für seine betroffenen Zielbindungen erneut freigegeben wird. Dann: kann
+  die Installation Aufträge über beide Adapter verarbeiten und verifizieren, bei unveränderten Versionen des
+  Frameworks und des anderen Adapters.
 - **Negative:** Gegeben: Ein Adapter ohne erforderliche Sicherheitsfähigkeit oder mit inkompatiblem Portvertrag. Wenn:
   die betroffene Zielbindung oder Operation freigegeben werden soll. Dann: wird sie abgewiesen; keine
   sicherheitsabschwächende Zieländerung erfolgt.
@@ -524,16 +539,17 @@ Bestandteil von Open NET.
 
 ### LH-QA-08 — Betriebsgrenzen und zeitliche Nachweise
 
-- **Anforderung:** Für eine produktive Freigabe sind verbindliche Obergrenzen für Sollzustandsableitung,
-  Auftragsrückstand, Erkennung abgelaufener Freigaben, Beginn des Entzugs und Drift-Erkennung sowie ein Lastprofil mit
-  Mandanten-, Endpunkt-, Regel- und Änderungszahlen festzulegen. Die Dauer externer Zieloperationen wird separat
-  gemessen; bei Zielausfall wird keine erfolgreiche Entzugsfrist garantiert. Überschreitungen werden sichtbar und
-  eskalierbar. Ohne festgelegte und nachgewiesene Grenzwerte erfolgt keine produktive Freigabe.
-- **Messmethode:** Reproduzierbarer Last- und Ausfalltest gegen das vor Annahme festzulegende Lastprofil und die
-  Grenzwerte; getrennte Messung lokaler Verarbeitung und externer Zielwirkung. Zahlenwerte sind eine offene
-  Auftraggeberentscheidung, keine bereits zugesicherte Leistung. Vor Annahme sind messbare Grenzwerte und Lastprofile
-  festzulegen. Für ein Framework-Release werden lokale Grenzwerte am simulierten Ziel nachgewiesen; produktive Freigaben
-  erfordern zusätzlich installationsbezogene Nachweise. Externe Zielausfälle werden getrennt ausgewiesen.
+- **Anforderung:** Vor der Abnahme legt der Auftraggeber das Lastprofil und die dazugehörigen messbaren Grenzwerte
+  fest. Die Grenzwerte umfassen verbindliche Obergrenzen für Sollzustandsableitung, Auftragsrückstand, Erkennung
+  abgelaufener Freigaben, Beginn des Entzugs und Drift-Erkennung. Das Lastprofil nennt Mandanten-, Endpunkt- und
+  Regelzahlen, die Anzahl gleichzeitig betriebener Adapter und Zielsysteminstanzen sowie Änderungsraten und Zeitspannen
+  für Dauer- und Spitzenlast. Die Dauer externer Zieloperationen wird separat gemessen. Bei Zielausfall wird keine
+  erfolgreiche Entzugsfrist garantiert. Überschreitungen werden sichtbar und eskalierbar. Die produktive Freigabe setzt
+  voraus, dass die Einhaltung der Grenzwerte unter dem festgelegten Lastprofil nachgewiesen ist.
+- **Messmethode:** Reproduzierbarer Last- und Ausfalltest gegen das festgelegte Lastprofil und die zugehörigen
+  Grenzwerte. Für ein Framework-Release werden lokale Grenzwerte mit simulierten Zielen nachgewiesen. Produktive
+  Freigaben erfordern zusätzlich installationsbezogene Nachweise. Lokale Verarbeitung und externe Zielwirkung werden
+  getrennt gemessen. Externe Zielausfälle werden gesondert ausgewiesen.
 
 ### LH-QA-09 — Schutz von Audit und Netzwerkmetadaten
 
