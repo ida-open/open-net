@@ -182,6 +182,13 @@ sie gilt für jeden Lauf.
 |---|---|
 | — | keine |
 
+## Fremde Kennungen
+
+Eine Kennung aus dem Spec-Dokument eines anderen Repos steht mit dem Repo-Namen und einem Doppelpunkt davor, etwa
+`open-iam:SPEC-675`. Sie ist ein Zitat, keine Vergabe in diesem Repo, und belegt keine Nummer im eigenen Zählraum.
+Welchen Stand des fremden Dokuments sie meint, nennt die Zeile des externen Vertrags in `spec/specification.md` §6.
+Kein Gate löst fremde Kennungen auf.
+
 ## Zusatzklassen-Deklaration für Sensors-Bindung
 
 
