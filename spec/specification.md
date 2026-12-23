@@ -168,12 +168,16 @@ angelegte Regel zählt nicht dazu; sie weist der Gesamtstatus als nicht umgesetz
   Nr. 7 e)). NET verlangt sie von einer dafür berechtigten Person (LH-FA-09) und nennt ihr und den beiden Personen, die
   das Fehlen bestätigen, die mögliche Öffnung.
 - Schränkt eine Schutzmaßnahme ein, was ein anderer Bedarf weiter verlangt, legt die BLF die Regel auch nach `RESTORE`
-  nicht an (`open-iam:SPEC-676` Nr. 3). NET sagt das und bietet an, den Entzug der ganzen Ressource anzuordnen
-  (LH-FA-04.a). Danach steht nur noch ein Bedarf ohne erlaubende Inhalte, und `RESTORE` stellt die Isolation her.
+  nicht an (`open-iam:SPEC-676` Nr. 3). NET sagt das und bietet unter den folgenden Voraussetzungen an, den Entzug der
+  ganzen Ressource anzuordnen (LH-FA-04.a). Danach steht nur noch ein Bedarf ohne erlaubende Inhalte, und `RESTORE`
+  stellt die Isolation her.
 - Ruhen die Erweiterungen der Bindung (`SPEC-037`), legt die BLF nach `RESTORE` nur eine Regel ohne erlaubende Inhalte
-  aus einer Klasse mit `presenceGrants = false` an; eine andere wartet in `HELD`. NET nennt den Grund und bietet auch
-  dann an, den Entzug der ganzen Ressource anzuordnen. Die Freigaben der Ressource wirken nicht, solange die Anordnung
-  gilt.
+  an, deren Anlage neutral ist (LH-FA-13.a, Schritt 3); eine andere wartet in `HELD`.
+- NET bietet den Entzug der ganzen Ressource als Weg zur Isolation nur an, wenn er wirken kann: Die Anlage ist neutral
+  oder keine Erweiterung ruht, `CREATE` ist freigegeben und nachgewiesen, `findings` der Bindung ist leer, und die
+  Schreibverantwortung gilt. Es sagt dabei, dass die Freigaben der Ressource nicht wirken, solange die Anordnung gilt.
+- Sonst nennt NET den Grund und eskaliert sofort; der Betreiber sperrt den Zugriff im Ziel. Steht der Auftrag mit
+  `CAPABILITY_MISSING` in `QUARANTINED`, verlangt NET `RESUME`, sobald der Nachweis vorliegt.
 
 **Vollständigkeitsbeleg:** Nach der ersten Inbetriebnahme und nach jeder unvollständigen Ermittlung übergibt NET alle
 Bedarfe eines Mandanten in einer Transaktion. Bis dahin hält die BLF Entfernungen zurück (`open-iam:SPEC-676` Nr. 1 a)
@@ -371,9 +375,15 @@ Fehler-Code (§4). **Schritte:**
    - Kann das Entfernen einer Regel im Ziel Zugriff öffnen (`removalMayExpose` in `SPEC-001`), muss die betroffene
      Klasse das mit `absenceGrants`, `memberRemovalGrants` oder `removalGrants` angeben (`open-iam:SPEC-675` Nr. 1).
      Nennt keine Klasse eine solche Wirkung, weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_DECLARED` ab.
-   - Erlaubt eine Regel ohne erlaubende Inhalte nichts, deklariert NET ihre Klasse mit `presenceGrants = false`. Die BLF
-     legt eine solche Regel dann auch an, während Erweiterungen der Bindung ruhen (`open-iam:SPEC-677` Nr. 1 b) und Nr.
-     6).
+   - NET gibt `presenceGrants`, `membersGrant` und `grants` für jede Klasse und jedes Feld ausdrücklich an, weil ohne
+     Angabe `true` gilt. Die Anlage einer Regel ohne erlaubende Inhalte ist **neutral** und läuft auch, während
+     Erweiterungen der Bindung ruhen (`open-iam:SPEC-677` Nr. 1 b) und Nr. 6), wenn
+     - die Klasse `presenceGrants = false` trägt, weil das Vorhandensein allein nichts erlaubt,
+     - die Regel kein Feld mit `grants = true` setzt und
+     - sie keine Mitglieder anlegt oder die Klasse `membersGrant = false` trägt.
+   - Ein Feld, das nur bestimmt, für wen eine Regel gilt, etwa die Auswahl des Workloads, trägt `grants = false`. NET
+     legt es je Ressource fest und ändert es nie; eine andere Auswahl ist eine andere Ressource. Sonst könnte ein
+     Wechsel als neutral laufen und dem bisherigen Workload die Isolation nehmen.
    - Die Zugangsdaten zum Schreiben ordnet allein der Betreiber zu (`DOMAIN_TARGET`, `open-iam:SPEC-357` Nr. 2 b)). NET
      kennt sie nicht. Ohne passende Zuordnung warten alle Aufträge der Bindung mit `BINDING_VIOLATION`; NET zeigt das.
 4. **Eignungsprüfung.** NET liest die Zielumgebung über die Umgebungsabfrage und prüft jede verlangte Fähigkeit nach
@@ -434,7 +444,8 @@ Fehler-Code (§4). **Schritte:**
      und die Operation, mit der die BLF ihn umsetzt, freigegeben und nachgewiesen ist. So entsteht kein Zugriff, den NET
      nicht beenden kann.
      - Zum Entzug einer Klasse gehören `DELETE`, außer bei `absenceGrants = true`, `UPDATE`, wenn sie ein Feld mit
-       `grants` führt, und `REMOVE_MEMBER`, wenn sie `membersGrant` trägt.
+       `grants` außerhalb von `keyFields` führt, und `REMOVE_MEMBER`, wenn sie `membersGrant` trägt. Werte in
+       `keyFields` ändert NET an einer Ressource nie; ein anderer Wert ist eine andere Ressource.
      - Gesichert ist er, wenn die Klasse jede dieser Operationen mit `released` deklariert, `unprovenOperations` der
        geltenden Fassung keine davon nennt und `findings` der Bindung kein `CAPABILITY_MISSING` enthält
        (`open-iam:SPEC-675` Nr. 5 f)). `findings` sagt nicht, welche Operation betroffen ist; der Entzug gilt dann in
@@ -442,11 +453,14 @@ Fehler-Code (§4). **Schritte:**
      - NET führt die Klassen ohne gesicherten Entzug in `unsecuredClasses` (`SPEC-004`). Ist die Liste nicht leer, ruhen
        auch schon aufgezeichnete Erweiterungen der Bindung (`NET_REMOVAL_NOT_EVIDENCED`, `SPEC-037`), und NET eskaliert,
        wenn in einer dieser Klassen Zugriff besteht. Feiner als je Bindung lässt sich nicht zurückhalten.
-     - Entzüge und Bedarfe ohne erlaubende Inhalte zeichnet NET immer auf.
+     - Entzüge und Bedarfe ohne erlaubende Inhalte zeichnet NET auch dann auf.
      - **Nachholen:** Eine genehmigte Freigabe, deren Bedarf NET deshalb nicht aufzeichnet, bleibt gültig und erscheint
-       mit `CAPABILITY_NOT_EVIDENCED` als nicht umgesetzt. NET leitet alle gültigen Freigaben der Bindung neu ab, wenn
-       eine Klasse aus `unsecuredClasses` entfällt, wenn es eine Fassung übernimmt und nach jedem Start. Eine erneute
-       Genehmigung ist dafür nicht nötig.
+       mit `CAPABILITY_NOT_EVIDENCED` als nicht umgesetzt. Bei jedem Abgleich nach `SPEC-037` und nach jedem Start prüft
+       NET den Bestand auf solche Freigaben und leitet sie neu ab, sobald nichts mehr entgegensteht. So geht nach einem
+       Abbruch keine verloren. Eine erneute Genehmigung ist dafür nicht nötig.
+     - **Fortsetzen:** Fehlt der Nachweis der umsetzenden Operation erst nach dem Aufzeichnen, endet der Auftrag mit
+       `CAPABILITY_MISSING` in `QUARANTINED` und läuft auch danach nicht von selbst weiter. NET zeigt ihn und verlangt
+       `RESUME` (`open-iam:SPEC-677` Nr. 5), sobald der Nachweis vorliegt.
    - **Entfernen.** Endet der letzte Bedarf einer Ressource durch Entzug, Ablauf oder ausbleibende Rezertifizierung,
      erteilt NET die Löschvorgabe nach LH-FA-05.a. Die Ressourcenklassen von NET tragen dafür `onLastDemand = REMOVE`
      und ein freigegebenes `DELETE`. Den Vollständigkeitsbeleg stellt NET durch den Aufbau aus seinem eigenen Bestand
@@ -471,10 +485,11 @@ Fehler-Code (§4). **Schritte:**
      letzten Lesung an.
    - Bei einer Abweichung und einem abgelaufenen Nachweis wird sofort kein erweiternder Schreibaufruf mehr freigegeben,
      auch keiner aus einer Driftkorrektur. Ist die Umgebung nur nicht lesbar, gilt das spätestens, wenn die letzte
-     Bestätigung älter als `NET_ENVIRONMENT_MAX_AGE` ist. Entzüge und verengende Korrekturen laufen weiter. Aufhalten
-     und Fortsetzen der Aufträge ist Aufgabe der BLF (`open-iam:SPEC-677` Nr. 6): Jede übereinstimmende Lesung meldet
-     NET mit `confirmEnvironment` und ihrem Beginn als `observedAt`; bleibt sie länger als `confirmationMaxAge` aus,
-     hält die BLF von selbst auf. Für Abweichung und abgelaufenen Nachweis setzt NET die Ursache nach `SPEC-037`.
+     Bestätigung älter als `NET_ENVIRONMENT_MAX_AGE` ist. Entzüge, verengende Korrekturen und die neutrale Anlage einer
+     Regel ohne erlaubende Inhalte (Schritt 3) laufen weiter. Aufhalten und Fortsetzen der Aufträge ist Aufgabe der BLF
+     (`open-iam:SPEC-677` Nr. 6): Jede übereinstimmende Lesung meldet NET mit `confirmEnvironment` und ihrem Beginn als
+     `observedAt`; bleibt sie länger als `confirmationMaxAge` aus, hält die BLF von selbst auf. Für Abweichung und
+     abgelaufenen Nachweis setzt NET die Ursache nach `SPEC-037`.
    - NET zeichnet genehmigte Bedarfe und Entzüge weiter auf. `ReleaseCheck` (`open-iam:SPEC-674` Nr. 3 b)) antwortet
      allein nach der fachlichen Freigabe, weil er für eine ganze Sollversion gilt und sonst auch deren Entzüge verwürfe.
    - Die BLF-Bindung bleibt `ACTIVE`.
@@ -503,8 +518,11 @@ Fehler-Code (§4). **Schritte:**
      nichts nachzuholen.
    - Entzieht der Betreiber die Schreibverantwortung, streicht NET sie sofort aus `current` und `proposed`, auch während
      ein Vermerk steht. Danach ruhen die erweiternden Aufträge (`NET_WRITE_RESPONSIBILITY_MISSING`), bis ein neuer
-     Nachweis bestätigt ist. Entzüge laufen weiter. Soll auch das enden, etwa weil eine andere Verwaltung den Bereich
-     übernimmt, sperrt eine berechtigte Person die Bindung oder legt sie still.
+     Nachweis bestätigt ist. Entzüge laufen weiter. Bis dahin zeichnet NET für eine Ressource, die im Ziel noch nicht
+     bestätigt ist, auch keinen Bedarf ohne erlaubende Inhalte auf und entscheidet nicht auf `RESTORE`, damit im
+     abgegebenen Bereich keine neue Regel entsteht. Eine schon beauftragte neutrale Anlage kann noch wirken. Soll auch
+     das enden, etwa weil eine andere Verwaltung den Bereich übernimmt, sperrt eine berechtigte Person die Bindung oder
+     legt sie still.
 
 **Mehrere Adapter und Instanzen:** Eine Installation bindet Adapter verschiedener `targetKind` nebeneinander ein. Ein
 Adapter bedient mehrere Zielsysteminstanzen über je eigene Bindungen.
@@ -1002,3 +1020,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Kein Zugriff ohne nachgewiesenen Entzug, fehlende Regel als offene Exposition   |
 | 2026-12-23 | Gesicherter Entzug je Klasse, eigene Ursache zum Zurückhalten                   |
 | 2026-12-23 | Abgewiesene Bedarfe nachholen, Isolation trotz ruhender Erweiterungen           |
+| 2026-12-23 | Voraussetzungen der neutralen Anlage, Grenzen des Entzugs zur Isolation         |
