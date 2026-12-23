@@ -286,7 +286,7 @@ sequenceDiagram
     Time->>Ops: offene Entzüge prüfen
     Ops->>Link: Stand der Aufträge
     Link->>Blf: Aufträge lesen
-    Ops->>Ops: verbleibende Exposition zeigen, gescheiterten Versuch melden, bei Bedarf eskalieren
+    Ops->>Ops: verbleibende Exposition zeigen, nicht ausgeführten Entzug melden, bei Bedarf eskalieren
 ```
 
 Das Verfahren legt LH-FA-05.a fest. Den vollständigen Bedarfsbestand stellt `ARC-006` zusammen, `ARC-008` übergibt ihn,
@@ -326,6 +326,9 @@ sequenceDiagram
     Probe-->>Bind: Werte
     Bind->>Link: Umgebung bestätigt
     Link->>Blf: Bestätigung mit Zeitpunkt der Lesung
+    opt andere Umsetzung oder Konfiguration
+        Link->>Blf: Bestandslauf anstoßen
+    end
 ```
 
 Den Ablauf im Einzelnen legt LH-FA-13.a fest. Erweiterungen laufen erst nach der letzten Bestätigung. Bleibt die
@@ -449,7 +452,8 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Widersprüchliche Regeln | `ARC-004` meldet den Konflikt, `ARC-006` zeichnet keine widersprüchliche Änderung auf; eine autorisierte Schutzmaßnahme zeichnet es auf | Regelversionen, betroffene Berechtigungen |
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
-| Erster Versuch eines Entzugs scheitert | `ARC-009` meldet ihn sofort, `ARC-016` wiederholt ihn | Exposition, Code der BLF |
+| Entzug hat noch nicht gewirkt oder sein Ausgang ist ungeklärt | `ARC-016` setzt ihn fort, `ARC-009` meldet ihn bei der nächsten Lesung und eskaliert nach Ablauf der Frist (LH-FA-05.a) | Exposition, Zustand und Code der BLF |
+| Fehlen eines Objekts ist nicht sicher feststellbar | `ARC-016` lässt den Entzug offen, `ARC-009` zeigt ihn und nimmt die Bestätigung zweier Personen entgegen, `ARC-008` gibt sie weiter (LH-FA-05.a) | Ressource, beide Personen |
 | Entzug scheitert dauerhaft | `ARC-009` hält die Exposition offen, eskaliert und verlangt eine Entscheidung, `ARC-008` gibt sie an die BLF weiter | Exposition, Ursache, Zustellversuche |
 | Betriebsgrenze überschritten | `ARC-009` macht die Überschreitung sichtbar und eskaliert | Grenze, Messwert |
 | Zustellung der Eskalation scheitert | `ARC-012` stößt sie erneut an | Zustellversuche |
