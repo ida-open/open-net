@@ -10,9 +10,9 @@ ein eigener Server ist für den fachlichen Kern nicht nötig.
 
 Open NET gehört zu IDA (Identity Driven Architecture).
 
-> **Stand: Anforderungsphase. Es gibt noch keinen Code und kein Release.** Das Lastenheft liegt als Entwurf vor;
-> Spezifikation und Architektur sind noch nicht ausgearbeitet. Alle Fähigkeiten unten beschreiben das Ziel.
-> Die Projektdokumente sind auf Deutsch verfasst.
+> **Stand: Anforderungsphase. Es gibt noch keinen Code und kein Release.** Lastenheft und Architektur
+> liegen als Entwurf vor; die Spezifikation behandelt bisher die Einbindung von Zieladaptern. Alle Fähigkeiten unten
+> beschreiben das Ziel. Die Projektdokumente sind auf Deutsch verfasst.
 
 ## Warum Open NET?
 
@@ -62,8 +62,9 @@ Identitätsverwaltung. Umfang und Grenzen legt das [Lastenheft](spec/lastenheft.
 
 - Das [Lastenheft](spec/lastenheft.md) ist ein Entwurf (Version 0.1.0) und nicht abgenommen. Offen sind unter anderem
   die verbindlichen Betriebsgrenzen und das Lastprofil.
-- [Spezifikation](spec/specification.md), [Architektur](spec/architecture.md) und
-  [Roadmap](docs/plan/planning/in-progress/roadmap.md) sind noch unausgefüllte Vorlagen.
+- Die [Spezifikation](spec/specification.md) legt fest, wie Zieladapter eingebunden und gewechselt werden; die übrigen
+  Anforderungen sind noch nicht ausgearbeitet. Die [Architektur](spec/architecture.md) ist ein erster Entwurf.
+- Die [Roadmap](docs/plan/planning/in-progress/roadmap.md) ist noch eine unausgefüllte Vorlage.
 - Architekturentscheidungen sind noch keine getroffen.
 - `make gates` prüft die benötigten Werkzeuge, die Dokumente und die Integrität der mitgelieferten Regeln und Vorlagen
   für den Entwicklungsprozess (`.harness/baseline/`). Gates für Code gibt es noch nicht.
