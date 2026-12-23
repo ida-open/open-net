@@ -165,7 +165,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Löschvorgabe, Schutzmaßnahme, vollständiger Bedarfsbestand |
 | `ARC-007` | `ARC-008` | Vorlage und Freigabe einer Bindung, Beginn und Ende der Umgebungssperre (`SPEC-023`) |
-| `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jede Bestätigung: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten (`SPEC-023`, `SPEC-032`) |
+| `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten (`SPEC-023`, `SPEC-032`) |
 | `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |
 
 **Rückfragen der BLF.** `ARC-008` nimmt sie entgegen und fragt bei jeder die Komponente, die den Stand führt:
@@ -178,8 +178,9 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | Darf die Restore-Sperre freigegeben werden? | `ARC-022`, nur für einen geprüften Mandanten (LH-FA-11.a), dazu die Autorisierung des BLF-Kerns (`ARC-015`) |
 
 **Verengungsprotokoll.** `ARC-003`, `ARC-004`, `ARC-005` und `ARC-007` melden jede Verengung ihres Bestands in deren
-Transaktion an `ARC-022`, eine Sperre oder Stilllegung einer Bindung schon davor (LH-FA-11.a). Nur `ARC-022` spricht
-über den Port aus `ARC-010` mit dem Speicher (`ARC-021`).
+Transaktion an `ARC-022`, eine Sperre oder Stilllegung einer Bindung schon davor (LH-FA-11.a). Die Anordnung einer
+Schutzmaßnahme führt und meldet `ARC-005`; `ARC-006` bildet daraus nur den Bedarf. Nur `ARC-022` spricht über den Port
+aus `ARC-010` mit dem Speicher (`ARC-021`).
 
 **Transaktion.** Fachliche Änderung, abgeleitete Bedarfe und Auftragsabsicht entstehen in einer gemeinsamen Transaktion
 (LH-FA-06), dazu der Eintrag einer Verengung. Die Löschvorgabe an die BLF läuft davor in einer eigenen Transaktion;
@@ -429,6 +430,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Verengungsprotokoll nicht lesbar oder unvollständig | `ARC-022` führt den Mandanten als ungeprüft, die Initialisierung läuft weiter | Ursache, Mandant |
 | Übertragung in das Protokoll scheitert | `ARC-012` wiederholt sie, `ARC-009` zeigt den Rückstand | Zahl und Alter der ausstehenden Einträge |
 | Löschvorgabe scheitert | `ARC-006` lässt den Entfall ausstehen, `ARC-012` wiederholt ihn, `ARC-009` zeigt die Exposition | Code der BLF, Ressource |
+| Eingetragene Sperre oder Stilllegung einer Bindung ist nicht vollzogen | `ARC-007` holt sie nach dem Start nach, `ARC-008` hält Erweiterungen der Bindung bis dahin zurück | Bindung, Eintrag |
 | Eigene Ressource ohne Freigabe | `ARC-006` verlangt die Löschvorgabe, `ARC-009` zeigt die Exposition und eskaliert (`SPEC-031`) | Bindung, Ressource |
 
 ## 6. Vertrauensgrenzen und Datenflüsse

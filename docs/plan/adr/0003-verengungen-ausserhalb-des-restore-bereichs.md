@@ -74,6 +74,7 @@ Annahmen, mit denen die Entscheidung steht und fällt:
 | Das Protokoll ist gelöscht, gekürzt oder älter als die Datenhaltung | Erkannt, weil ihm übertragene Einträge fehlen; der Mandant ist ungeprüft |
 | Das Protokoll ist nicht lesbar | Der Mandant ist ungeprüft; Entzüge laufen |
 | Das Protokoll enthält gefälschte Einträge oder die einer anderen Installation | Ein Eintrag kann Zugriff nur verringern oder Erweiterungen aufhalten, nie erweitern. Einträge mit fremder Kennung beenden keine Freigabe. Gefälschte mit eigener Kennung können gültige Freigaben beenden; getragen, weil dafür Schreibrecht am Speicher nötig ist, das der Betreiber allein dieser Installation gibt, und jedes Ende auditiert wird |
+| Unbefugte lesen das Protokoll | Einträge enthalten nur Kennungen, Art, Herkunft und Zeitpunkt; daraus lassen sich weder Adressen, Ports noch Personen gewinnen. Erkennbar bleibt, wann und wie oft ein Mandant verengt; getragen |
 | Protokoll und Datenhaltung sind gemeinsam zurückgesetzt | Restore angegeben: Der ganze Mandant wird geprüft. Nicht angegeben: unerkannt; getragen, weil der Betreiber beide getrennt sichern muss |
 
 ## Entscheidung
@@ -84,7 +85,7 @@ Restore die Prüfung des ganzen Mandanten; bis dahin ruht jede Erweiterung**.
 1. **Protokoll.** Jede Verengung schreibt in ihrer Transaktion einen Eintrag nach
    [`SPEC-033`](../../../spec/specification.md#spec-033--eintrag-des-verengungsprotokolls). Nach dem Commit überträgt
    Open NET ihn. Die Verengung scheitert nie an diesem Speicher. Führt die BLF die Transaktion der Verengung, entsteht
-   der Eintrag davor.
+   der Eintrag davor; eine nicht vollzogene holt Open NET beim Start nach.
 2. **Erkennen.** Bei jeder Initialisierung vergleicht [`ARC-022`](../../../spec/architecture.md#1-komponenten-übersicht)
    Protokoll und Datenhaltung über die Kennungen der Einträge, in beide Richtungen. Jede Abweichung, ein nicht lesbares
    Protokoll und jeder angegebene Restore machen den Mandanten ungeprüft. Übertragungen anderer laufender Instanzen
@@ -96,7 +97,7 @@ Restore die Prüfung des ganzen Mandanten; bis dahin ruht jede Erweiterung**.
 5. **Bestätigen.** Den Umfang eines wiederhergestellten Objekts trotz belegter Verengung beizubehalten, ist eine
    Erweiterung und braucht deren Genehmigung. Mit der Bestätigung übernimmt die Datenhaltung die unbekannten Einträge;
    ein weiterer Neustart findet keine Abweichung mehr. Laufende Änderungen hindern die Bestätigung nicht, nur ein nicht
-   entschiedener Eintrag.
+   entschiedener Eintrag. Eine fehlende Schutzmaßnahme ordnet eine Person neu an oder hebt sie mit Genehmigung auf.
 6. **Restore-Sperre.** Sie ist erst freigebbar, wenn der Mandant geprüft ist. Open NET meldet der BLF keine
    Einschränkung als belegt (`RestrictionLedger`), weil an derselben Ressource andere Freigaben hängen können.
 7. **Lesefehler.** Er beendet die Initialisierung nicht, damit Entzüge weiterlaufen.
@@ -131,6 +132,8 @@ Entscheidungsprotokoll, und im Review nicht verteidigbar (Baseline-Regelwerk
 - Negativ: Eine einzige Abweichung hält alle Erweiterungen des Mandanten auf, auch in unbeteiligten Bindungen.
 - Negativ: Das Protokoll sagt, dass etwas verengt wurde, aber nicht worauf. Die prüfende Person muss den letzten Umfang
   aus anderer Quelle kennen.
+- Negativ: Bei einer Schutzmaßnahme sagt es auch nicht, welche Ressource gemeint war. Die Person braucht dafür eine
+  andere Quelle, etwa den Bericht zum Vorfall.
 - Negativ: War eine Verengung beim Datenverlust im Ziel noch nicht umgesetzt, bleibt der alte Zugriff dort bis zur
   Prüfung bestehen. Open NET zeigt die Exposition als offen.
 - Negativ: Ist das Protokoll bei einem gewöhnlichen Neustart nicht lesbar, ruht jede Erweiterung, bis ein späterer
@@ -156,7 +159,7 @@ Es gibt noch keinen Code und kein Target dafür. Geprüft wird Verhalten, keine 
 | Restore-Test am simulierten Ziel | Objekt eines unbekannten Eintrags fehlt im wiederhergestellten Stand: Der Mandant ist bestätigbar; bei einer Schutzmaßnahme erst, wenn eine Person sie nach `LH-FA-11.a`, Schritt 5 entschieden hat | noch keines, Folgepflicht |
 | Restore-Test am simulierten Ziel | Laufende Lieferungen und Entzüge während der Prüfung: Die Bestätigung gelingt | noch keines, Folgepflicht |
 | Test mit zwei Instanzen | Eine überträgt laufend Verengungen, die andere startet: Der Mandant bleibt geprüft | noch keines, Folgepflicht |
-| Test mit Fehlereinjektion | Abbruch zwischen Eintrag und Sperre einer Bindung: Es gibt keine Sperre ohne Eintrag | noch keines, Folgepflicht |
+| Test mit Fehlereinjektion | Abbruch zwischen Eintrag und Sperre einer Bindung und Restore auf diesen Stand: Die Sperre wird beim Start nachgeholt, vorher läuft keine Erweiterung der Bindung | noch keines, Folgepflicht |
 | Test am simulierten Ziel | Eintrag mit fremder Kennung der Installation: Keine Freigabe endet, der Mandant ist ungeprüft | noch keines, Folgepflicht |
 | Restore-Test am simulierten Ziel | Neustart nach der Bestätigung: Der Mandant bleibt geprüft; zweiter Restore: Die Abweichung wird erneut erkannt | noch keines, Folgepflicht |
 | Restore-Test am simulierten Ziel | Von einer Person verengte Zuordnung: Eine neue Lieferung der Quelle ersetzt die Entscheidung nicht | noch keines, Folgepflicht |
