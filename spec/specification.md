@@ -289,13 +289,14 @@ Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, we
    Personen sie bestätigen. NET schreibt ihren Eintrag vor jedem Aufruf von `abandonBinding` und führt in der
    Datenhaltung, dass er diese Stilllegung meint. Liefert der Aufruf `false` oder weist die BLF ihn ab, ist der Eintrag
    ohne Wirkung erledigt. Fehlt die Antwort, bleibt er offen, bis eine Lesung `RETIRED` zeigt, derselbe Aufruf mit
-   derselben `commandId` beantwortet ist oder die Sperre der Bindung aufgehoben ist. Mit der Sperre entfällt auch die
-   erste Bestätigung, und ein später Aufruf wirkt nicht mehr. Die Antwort auf den Aufruf einer anderen Person oder mit
-   anderer `commandId` erledigt ihn nicht, außer sie ist `true`. Die Sperre hebt eine neue Freigabe der Bindung auf; ein
-   offener Eintrag zur Stilllegung mit Rest hält diese Freigabe nicht auf. Nach einem Restore ist er erledigt, wenn die
-   Bindung nicht `RETIRED` ist. Die Sperre, die ihr vorausging, holt NET nach. Bis dahin ruhen die erweiternden Aufträge
-   dieser Bindung (`SPEC-037`). Solange ein anderer Eintrag zu einer Sperre oder Stilllegung offen ist, gibt NET weder
-   die Bindung noch ihre Ablösung frei. Vor jedem Versuch liest NET die Bindung. Der Eintrag ist ohne weiteren Aufruf
+   derselben `commandId` ein Ergebnis liefert oder die Sperre der Bindung aufgehoben ist. Mit der Sperre entfällt auch
+   die erste Bestätigung, und ein später Aufruf wirkt nicht mehr. Eine Abweisung der Wiederholung erledigt ihn nicht,
+   weil der erste Aufruf dann noch wirken kann, ebenso wenig die Antwort auf den Aufruf einer anderen Person oder mit
+   anderer `commandId`, außer sie ist `true`. Die Sperre hebt eine neue Freigabe der Bindung auf; ein offener Eintrag
+   zur Stilllegung mit Rest hält diese Freigabe nicht auf. Nach einem Restore ist er erledigt, wenn die Bindung nicht
+   `RETIRED` ist. Die Sperre, die ihr vorausging, holt NET nach. Bis dahin ruhen die erweiternden Aufträge dieser
+   Bindung (`SPEC-037`). Solange ein anderer Eintrag zu einer Sperre oder Stilllegung offen ist, gibt NET weder die
+   Bindung noch ihre Ablösung frei. Vor jedem Versuch liest NET die Bindung. Der Eintrag ist ohne weiteren Aufruf
    erledigt, wenn sie schon `RETIRED` ist oder die BLF sie nicht kennt, wenn die BLF eine Stilllegung mit
    `BINDING_IN_USE` ablehnt oder wenn eine Person über ihn nach Schritt 5 entschieden hat. NET vermerkt das am Eintrag.
    Scheitert das Nachholen sonst, wiederholt NET es und eskaliert (LH-FA-10).
@@ -552,17 +553,20 @@ Fehler-Code (§4). **Schritte:**
 bietet NET als letzten Ausweg die **Stilllegung mit Rest** über `abandonBinding` an (`open-iam:SPEC-675` Nr. 7 f)).
 Dabei kann Zugriff im Ziel bestehen bleiben.
 
-- **Voraussetzung:** Kein Bedarf lebt mehr, auch keine Schutzmaßnahme, und eine berechtigte Person hat die Bindung
-  gesperrt. Läuft noch ein Auftrag (`WRITE_LOCKED`), wartet NET dessen Ende ab.
+- **Voraussetzung:** Kein Bedarf lebt mehr, auch keine Schutzmaßnahme, keine Nachfolgerin ist vorgelegt, und eine
+  berechtigte Person hat die Bindung gesperrt. Bei `WRITE_LOCKED` wartet NET, bis kein Auftrag der Bindung mehr läuft
+  und die Restore-Sperre freigegeben ist.
 - **Adapter nicht brauchbar:** NET bietet die Stilllegung nur an, wenn `connectorCode` aus `bindingRemainder` nennt,
   warum der Adapter für diese Bindung nicht brauchbar ist. Solange die Angabe leer ist, könnte ein Entzug noch laufen,
   gleich in welchem Zustand sein Auftrag steht; einen in `QUARANTINED` würde die BLF trotzdem verwerfen.
-- **Ziel abgebaut:** Ist der Adapter brauchbar, das Ziel aber dauerhaft weg, nimmt der Betreiber die Zuordnung der
-  Zugangsdaten dieser Bindung zurück (`open-iam:SPEC-357` Nr. 2 b)). Danach nennt `connectorCode` `BINDING_VIOLATION`,
-  und kein Entzug gilt mehr als ausführbar. Das geht vor und nach der Sperre.
+- **Adapter noch brauchbar:** Ist das Ziel dauerhaft weg oder wartet ein Entzug ohne Ende hinter einem Aufruf mit
+  ungeklärtem Ausgang, nimmt der Betreiber die Zuordnung der Zugangsdaten dieser Bindung zurück (`open-iam:SPEC-357` Nr.
+  2 b)). Danach nennt `connectorCode` `BINDING_VIOLATION`, und kein Entzug gilt mehr als ausführbar. Das geht vor und
+  nach der Sperre.
 - **Behebbarer Grund:** NET zeigt den Grund und weist darauf hin, dass die Entzüge nach seiner Behebung noch laufen
   können. Dazu wird die Sperre durch eine neue Freigabe aufgehoben, und wartende Entzüge in `QUARANTINED` werden mit
-  `RESUME` fortgesetzt. Beide Personen bestätigen ausdrücklich, dass der Grund nicht zu beheben ist.
+  `RESUME` fortgesetzt. Beide Personen bestätigen ausdrücklich, dass der Grund nicht zu beheben ist, nach einer
+  Rücknahme der Zuordnung, dass deren Anlass weiter besteht.
 - NET zeigt den Rest aus `bindingRemainder` und je offener Ressource den Zugriff, der bestehen bleiben kann. Zwei
   verschiedene Personen mit der Berechtigung `BINDING_ABANDON` bestätigen genau diesen Rest. Ändert er sich dazwischen,
   beginnt die Bestätigung neu.
