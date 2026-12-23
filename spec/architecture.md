@@ -164,7 +164,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-003`, `ARC-004`, `ARC-005` | `ARC-006` | Freigabe, Regel oder Zuordnung ist geändert; `ARC-006` leitet neu ab |
 | `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme, Löschvorgabe, vollständiger Bedarfsbestand |
-| `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, Beginn und Ende der Umgebungssperre; Erweiterungen zurückhalten, bis eine eingetragene Sperre vollzogen ist (`SPEC-037`) |
+| `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
 | `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten, jeweils nur für diesen Grund (`SPEC-037`) |
 | `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |
 
@@ -186,8 +186,9 @@ aus `ARC-010` mit dem Speicher (`ARC-021`).
 **Transaktion.** Fachliche Änderung, abgeleitete Bedarfe und Auftragsabsicht entstehen in einer gemeinsamen Transaktion
 (LH-FA-06), dazu der Eintrag einer Verengung. Alle eigenen Datensätze führt Open NET über den Arbeitsbereich, den der
 BLF-Kern externen Modulen gibt (`SPEC-039`). Die Löschvorgabe an die BLF folgt unmittelbar danach in einer eigenen
-Transaktion (LH-FA-05.a). Aufrufe an ein Zielsystem, auch die lesende Umgebungsabfrage, und an `ARC-021` liegen
-außerhalb jeder Transaktion.
+Transaktion (LH-FA-05.a). Auch Ursachen zum Zurückhalten folgen dem festgeschriebenen Stand von Open NET in einer
+eigenen Transaktion; ein wiederkehrender Abgleich holt Versäumtes nach (`SPEC-037`). Aufrufe an ein Zielsystem, auch die
+lesende Umgebungsabfrage, und an `ARC-021` liegen außerhalb jeder Transaktion.
 
 ## 3. Externe Abhängigkeiten
 
@@ -434,7 +435,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Verwaltungsbereiche überschneiden sich | `ARC-016` verweigert die Freigabe, `ARC-009` zeigt die Bindung | Code der BLF, Bindung |
 | Zuordnung der Zugangsdaten fehlt oder passt nicht | `ARC-016` lässt die Aufträge warten, `ARC-009` zeigt die Bindung | Code der BLF, Bindung |
 | Regel betrifft einen Teil außerhalb des Verwaltungsbereichs | `ARC-016` schreibt nicht, auch keinen Entzug, `ARC-009` zeigt die Exposition und eskaliert | Code der BLF, Bindung, Ressource |
-| Freigabe einer Bindung bricht zwischen BLF und Bindungsnachweis ab | `ARC-012` stößt den Abgleich an, `ARC-007` holt die Übernahme nach; bis dahin ruhen Erweiterungen | Bindung, Fassung |
+| Freigabe einer Bindung bricht zwischen BLF und Bindungsnachweis ab | `ARC-007` vermerkt die Freigabe vorher und holt die Übernahme nach oder zeigt sie als nicht abgeschlossen; bis dahin ruhen Erweiterungen (`SPEC-037`) | Bindung, Fassung |
 | Adapterversion hat gewechselt | `ARC-016` sperrt die Bindung, `ARC-009` zeigt blockierte Entzüge | Code der BLF, Bindung, Adapterversion |
 | Fähigkeit nicht deklariert oder nicht nachgewiesen | `ARC-007` verweigert die Freigabe, `ARC-006` zeichnet den Bedarf nicht auf | Code, Bindung, Fähigkeit |
 | Ziel kann einen Parameter nicht darstellen | `ARC-006` zeichnet den Bedarf nicht auf und ersetzt ihn nicht durch einen weiteren | Code, Bindung, Parameterform |
@@ -451,7 +452,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Übertragung in das Protokoll scheitert | `ARC-012` wiederholt sie, `ARC-009` zeigt den Rückstand | Zahl und Alter der ausstehenden Einträge |
 | Löschvorgabe scheitert | Der Entfall bleibt wirksam, `ARC-012` wiederholt die Löschvorgabe, `ARC-009` zeigt die Exposition | Code der BLF, Ressource |
 | Eingetragene Sperre oder Stilllegung einer Bindung ist nicht vollzogen | `ARC-012` stößt das Nachholen an, `ARC-007` veranlasst es über `ARC-008`, `ARC-009` eskaliert bei Misserfolg; `ARC-008` hält Erweiterungen der Bindung bis dahin zurück | Bindung, Eintrag |
-| Eigene Ressource ohne Freigabe | `ARC-006` verlangt die Löschvorgabe, `ARC-009` zeigt die Exposition und eskaliert; ein nach der Sicherung angelegtes Objekt ist im Fremdbestand nicht unterschieden (`SPEC-034`) | Bindung, Ressource oder Anzahl |
+| Eigene Ressource ohne Freigabe | `ARC-006` verlangt die Löschvorgabe oder, wenn das Löschen Zugriff öffnen kann, einen Bedarf ohne erlaubende Inhalte, `ARC-009` zeigt die Exposition und eskaliert; ein nach der Sicherung angelegtes Objekt ist im Fremdbestand nicht unterschieden (`SPEC-034`) | Bindung, Ressource oder Anzahl |
 
 ## 6. Vertrauensgrenzen und Datenflüsse
 
