@@ -62,14 +62,19 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 
 - **Ganze Ressource:** Der Bedarf verlangt `ABSENT`.
 - **Einzelne Inhalte:** Der Bedarf nennt in `absentEntries` die Einträge und in `absentMembers` die Mitglieder, die
-  fehlen sollen, mit `presence = PRESENT`. Das geht nur, wenn die Klasse die Operation dafür freigibt und sie
-  nachgewiesen ist (`unprovenOperations`, LH-FA-13.a, Schritt 5), das Feld `UNION`, nicht `secret` und nicht das Feld
-  nach `partField` ist und das Entfernen keinen Zugriff öffnen kann (`removalGrants`, `memberRemovalGrants`). NET prüft
-  das vor der Transaktion aus Schritt 2. Fehlt eine Voraussetzung, entzieht es die ganze Ressource. Ein solcher Bedarf
-  hält die Ressource nicht am Leben; entfällt ihr letzter anderer Bedarf, gilt LH-FA-05.a.
+  fehlen sollen, mit `presence = PRESENT`. Das geht nur, wenn die Klasse die Operation dafür freigibt, das Feld `UNION`,
+  nicht `secret` und nicht das Feld nach `partField` ist und das Entfernen keinen Zugriff öffnen kann (`removalGrants`,
+  `memberRemovalGrants`). NET prüft das vor der Transaktion aus Schritt 2. Fehlt eine Voraussetzung, entzieht es die
+  ganze Ressource. Endet der Auftrag für einzelne Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation
+  fehlt, ändert NET die Schutzmaßnahme, sobald es das liest, so, dass sie die ganze Ressource entzieht. Die anordnende
+  Person erfährt schon bei der Anordnung, dass das auch andere Freigaben der Ressource treffen kann. Ein Bedarf für
+  einzelne Inhalte hält die Ressource nicht am Leben; entfällt ihr letzter anderer Bedarf, gilt LH-FA-05.a.
 - **Ganze Ressource bei `absenceGrants = true`:** Einen Bedarf mit `ABSENT` erfasst NET hier nicht. Es ersetzt in der
   Transaktion aus Schritt 2 alle Bedarfe der Ressource durch einen einzigen ohne erlaubende Inhalte (LH-FA-05.a) und
   leitet keinen anderen für sie ab, solange die Anordnung gilt.
+- **Ohne nachgewiesenen Entzug:** Endet auch der Entzug der ganzen Ressource mit `CAPABILITY_MISSING`, bleibt die
+  Anordnung bestehen. NET sagt der anordnenden Person, dass sie nicht wirkt, und eskaliert sofort; der Betreiber sperrt
+  den Zugriff im Ziel.
 - **Noch nicht vorhandene Ressource bei `absenceGrants = true`:** NET legt sie nicht an. Es sagt der anordnenden Person,
   dass die Anordnung bis zu einer Freigabe nichts sperrt und dass der Workload ohne diese Regel offen sein kann, und
   führt die Anordnung so lange als noch nicht wirksam. Verlangt später eine Freigabe die Ressource, erfasst NET für sie
@@ -135,14 +140,26 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   unterscheiden; die BLF meldet es erst mit `TARGET_OCCUPIED`, wenn das Warten anhält (`open-iam:SPEC-677` Nr. 9 e)).
   Einen Fehlversuch, den die BLF zwischen zwei Lesungen selbst behebt, meldet es nicht.
 
-**Ungeklärtes Fehlen:** Meldet die BLF mit `absenceUnconfirmed`, dass sie das Fehlen eines Objekts nicht sicher
-feststellen kann, etwa nach der Freigabe einer neuen Version oder nach einem Wechsel des Zugangs, bleibt der Entzug
-offen.
+**Ungeklärtes Fehlen:** Mit `absenceUnconfirmed` meldet die BLF, dass sie das Fehlen eines Objekts nicht sicher
+feststellen kann, etwa nach der Freigabe einer neuen Version oder nach einem Wechsel des Zugangs. Bis das geklärt ist,
+bleibt ein Entzug offen, und eine weiter verlangte Regel wird nicht wieder angelegt.
 
-- NET zeigt die Ressource und eskaliert. Zwei verschiedene berechtigte Personen können das Fehlen über `confirmAbsence`
-  bestätigen (`open-iam:SPEC-675` Nr. 6). Jede stellt vorher unabhängig vom Adapter fest, dass das Objekt im Ziel fehlt,
-  auch unter anderem Namen.
-- Danach liest die BLF erneut. Erst dieses Lesen erfüllt den Entzug.
+- NET zeigt jede solche Ressource und eskaliert, auch wenn kein Entzug offen ist. Zwei verschiedene berechtigte Personen
+  können das Fehlen über `confirmAbsence` bestätigen (`open-iam:SPEC-675` Nr. 6). Jede stellt vorher unabhängig vom
+  Adapter fest, dass das Objekt im Ziel fehlt, auch unter anderem Namen.
+- Danach liest die BLF erneut. Erst dieses Lesen erfüllt einen Entzug. Bei einer Klasse mit `absenceGrants = true` gilt
+  zusätzlich der folgende Absatz.
+
+**Fehlende Regel, deren Fehlen Zugriff öffnet:** Fehlt bei einer Klasse mit `absenceGrants = true` eine Ressource, die
+ein Bedarf verlangt, kann der Workload offen sein. Das gilt auch für einen Bedarf ohne erlaubende Inhalte und unabhängig
+davon, ob der Entzug einzelner Inhalte als verifiziert gilt.
+
+- NET zeigt eine offene Exposition und eskaliert (LH-FA-10), bis die Regel wieder besteht und `ResourceView.inSync` wahr
+  ist oder eine andere verifizierte verwaltete Ressource die Isolation herstellt. Ein ungeklärtes Fehlen zählt dabei als
+  Fehlen.
+- Die BLF legt eine fehlende Regel nur nach der Entscheidung `RESTORE` wieder an (`open-iam:SPEC-677` Nr. 7 e)). NET
+  verlangt sie von einer dafür berechtigten Person (LH-FA-09) und nennt ihr und den beiden Personen, die das Fehlen
+  bestätigen, die mögliche Öffnung.
 
 **Vollständigkeitsbeleg:** Nach der ersten Inbetriebnahme und nach jeder unvollständigen Ermittlung übergibt NET alle
 Bedarfe eines Mandanten in einer Transaktion. Bis dahin hält die BLF Entfernungen zurück (`open-iam:SPEC-676` Nr. 1 a)
@@ -377,8 +394,9 @@ Fehler-Code (§4). **Schritte:**
    - NET zeigt der freigebenden Person auch `unprovenOperations`: je Klasse die freigegebenen Operationen, deren
      Nachweis fehlt (`open-iam:SPEC-675` Nr. 3), etwa weil der Adapter für eine Anlage `PTC-CT-14`, `PTC-CT-22` oder
      `PTC-CT-24` oder für eine Änderung `PTC-CT-23` nicht bestanden hat. Eine Erweiterung läuft damit erst nach einer
-     neuen Fassung, ein Entzug erst, wenn der Nachweis vorliegt. Stimmt die Liste bei der Freigabe nicht mehr, weist die
-     BLF sie mit `CAPABILITY_MISSING` ab, und die Bindung ist neu vorzulegen.
+     neuen Fassung, ein Entzug erst, wenn der Nachweis vorliegt. Fehlt er für einen Entzug, zeigt NET, dass es in der
+     Klasse nichts freischaltet (Schritt 6). Stimmt die Liste bei der Freigabe nicht mehr, weist die BLF sie mit
+     `CAPABILITY_MISSING` ab, und die Bindung ist neu vorzulegen.
    - Die Freigabe löscht die letzte Bestätigung der Umgebung in der BLF. NET liest die Zielumgebung danach erneut und
      bestätigt sie nach Schritt 7; bis dahin ruhen die erweiternden Aufträge.
    - Hat sich `connectorId`, `connectorVersion` oder der `configurationDigest` geändert, stößt NET danach einen
@@ -391,9 +409,17 @@ Fehler-Code (§4). **Schritte:**
      (`current` in `SPEC-004`) und das Netzwerkprofil. Jeder Teil, den er nennt, muss zur geltenden Fassung gehören,
      sonst gilt `PARTS_NOT_COVERED`. Er darf nur Fähigkeiten nutzen, die die Bindung verlangt und die damit nachgewiesen
      sind; ein IPv6-Bedarf braucht also `ADDRESS_FAMILY_IPV6` in `requiredCapabilities`. Sonst gilt
-     `CAPABILITY_NOT_EVIDENCED`, ebenso für einen Bedarf, der einer Klasse in `unguardedClasses` etwas hinzufügt oder
-     zum Erweitern eine Operation aus `unprovenOperations` braucht. Trifft eine Einschränkung des Profils zu
+     `CAPABILITY_NOT_EVIDENCED`, ebenso für einen Bedarf, der einer Klasse in `unguardedClasses` etwas hinzufügt, und
+     wenn der Nachweis einer benötigten Operation fehlt (nächster Punkt). Trifft eine Einschränkung des Profils zu
      (`SPEC-001`), gilt `PARAMETER_NOT_SUPPORTED`. In allen Fällen zeichnet NET den Bedarf nicht auf.
+   - **Nachweis der Operationen.** Ein erweiternder Bedarf braucht den Nachweis jeder Operation, mit der die BLF ihn
+     umsetzt, und jeder, mit der sie das Hinzugefügte später wieder entzieht: für einzelne Einträge und Mitglieder
+     `UPDATE` und `REMOVE_MEMBER`, für die ganze Ressource `DELETE`, bei `absenceGrants = true` statt `DELETE` die
+     Operationen, die sie leeren. So entsteht kein Zugriff, den NET nicht beenden kann. Der Nachweis fehlt, wenn
+     `unprovenOperations` der geltenden Fassung die Operation nennt oder `findings` der Bindung `CAPABILITY_MISSING`
+     enthält (`open-iam:SPEC-675` Nr. 5 f)). `findings` sagt nicht, welche Operation betroffen ist; NET zeichnet dann in
+     keiner Klasse der Bindung einen erweiternden Bedarf auf. Entzüge und Bedarfe ohne erlaubende Inhalte zeichnet es
+     immer auf.
    - **Entfernen.** Endet der letzte Bedarf einer Ressource durch Entzug, Ablauf oder ausbleibende Rezertifizierung,
      erteilt NET die Löschvorgabe nach LH-FA-05.a. Die Ressourcenklassen von NET tragen dafür `onLastDemand = REMOVE`
      und ein freigegebenes `DELETE`. Den Vollständigkeitsbeleg stellt NET durch den Aufbau aus seinem eigenen Bestand
@@ -939,3 +965,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Bindungsnachweis je Fassung, Abgleich der Ursachen, Schutz beim Notfallentzug   |
 | 2026-12-23 | Freigabe über `approvedVersion`, Entzug einzelner Inhalte, gescheiterte Entzüge |
 | 2026-12-23 | Nicht nachgewiesene Operationen, ungeklärtes Fehlen, Frist für offene Entzüge   |
+| 2026-12-23 | Kein Zugriff ohne nachgewiesenen Entzug, fehlende Regel als offene Exposition   |
