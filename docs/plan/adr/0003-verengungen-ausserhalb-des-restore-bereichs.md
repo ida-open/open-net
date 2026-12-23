@@ -15,13 +15,11 @@
 [ADR-0001](0001-modulschnitt-nach-nutzern.md)
 
 **Schärft:** [`LH-FA-11.a`](../../../spec/specification.md#lh-fa-11a--abgleich-mit-verengungen-nach-einem-restore),
-[`LH-FA-05.a`](../../../spec/specification.md#lh-fa-05a--aufzeichnen-und-entfall-von-bedarfen),
-[`ARC-003`](../../../spec/architecture.md#1-komponenten-übersicht),
-[`ARC-004`](../../../spec/architecture.md#1-komponenten-übersicht),
-[`ARC-005`](../../../spec/architecture.md#1-komponenten-übersicht),
-[`ARC-006`](../../../spec/architecture.md#1-komponenten-übersicht),
+[`SPEC-033`](../../../spec/specification.md#spec-033--eintrag-des-verengungsprotokolls),
+[`SPEC-030`](../../../spec/specification.md#6-externe-verträge),
 [`ARC-008`](../../../spec/architecture.md#1-komponenten-übersicht),
-[`ARC-021`](../../../spec/architecture.md#3-externe-abhängigkeiten)
+[`ARC-021`](../../../spec/architecture.md#3-externe-abhängigkeiten),
+[`ARC-022`](../../../spec/architecture.md#1-komponenten-übersicht)
 
 **Regeln:** Baseline-Regelwerk `modul-04-adrs.md`
 §Ziel-Form: ADR (MADR).
@@ -41,13 +39,11 @@
 Ein Restore setzt die Datenhaltung auf einen älteren Stand zurück. Eine danach widerrufene Freigabe gilt dort wieder,
 und eine danach verengte Regel oder Zuordnung hat wieder ihren alten Umfang.
 [`LH-FA-11`](../../../spec/lastenheft.md#lh-fa-11--wiederherstellung) verlangt, dass eine alte Freigabe nicht unzulässig
-neu eingerichtet wird, und verweist auf Nachweise außerhalb des Restore-Bereichs.
+neu eingerichtet wird, und sperrt Schreiboperationen, wenn maßgebliche Nachweise fehlen.
 
-**Verengung** heißt hier wie in
-[`LH-FA-11.a`](../../../spec/specification.md#lh-fa-11a--abgleich-mit-verengungen-nach-einem-restore): das vorzeitige
-Ende einer Freigabe und jede verengende Änderung einer Freigabe, Regel, Priorität, Zielabbildung oder Zuordnung zu
-Endpunkt, Workload, Dienst oder Zone. Eine Änderung zählt auch dann, wenn sie zugleich etwas erweitert, etwa eine
-ausgetauschte Adresse.
+**Verengung** ist in
+[`LH-FA-11.a`](../../../spec/specification.md#lh-fa-11a--abgleich-mit-verengungen-nach-einem-restore)
+abschließend bestimmt. Dazu gehören auch Schutzmaßnahmen und Sperren einer Zielbindung.
 
 Was die BLF beiträgt (`open-iam:SPEC-680`):
 
@@ -57,70 +53,55 @@ Was die BLF beiträgt (`open-iam:SPEC-680`):
 - Nach der Freigabe arbeitet sie mit dem dann geltenden Sollzustand von Open NET. Ob etwas inzwischen verengt war, weiß
   sie nicht.
 
-Offen ist der Speicher. Die BLF hat für Einschränkungen eine Ablage außerhalb der Datenhaltung (`open-iam:SPEC-982`).
-Deren Arten von Einträgen sind aber eine geschlossene Menge für IAM
-([`SPEC-030`](../../../spec/specification.md#6-externe-verträge)).
-
 Annahmen, mit denen die Entscheidung steht und fällt:
 
+- Ein Restore ist selten. Ein Halt aller Erweiterungen eines Mandanten, bis Personen seinen Bestand geprüft haben, ist
+  dann vertretbar.
 - Eine beendete Freigabe lebt nicht wieder auf. Wer den Zugriff erneut braucht, erhält eine neue Freigabe mit eigener
   Kennung.
-- Open NET kann eigene Datensätze in derselben Transaktion schreiben wie die Verengung. Das ist noch nicht zugesagt
+- Open NET kann eigene Datensätze in derselben Transaktion schreiben wie die Verengung
   ([`SPEC-026`](../../../spec/specification.md#6-externe-verträge)).
-- Die BLF kann erweiternde Aufträge je Bindung zurückhalten, auch solche aus dem wiederhergestellten Stand. Das ist noch
-  nicht zugesagt ([`SPEC-023`](../../../spec/specification.md#6-externe-verträge)). Bis dahin gibt Open NET keine
-  Bindung frei.
+- Die BLF kann erweiternde Aufträge je Bindung zurückhalten
+  ([`SPEC-023`](../../../spec/specification.md#6-externe-verträge)), und zwar ab dem Start und auch ohne Restore-Angabe
+  ([`SPEC-032`](../../../spec/specification.md#6-externe-verträge)). Beides setzt die Spezifikation voraus, bevor Open
+  NET eine Bindung freigibt.
 
-**Bedrohung:** Eine Verengung, deren Nachweis beim Verlust der Datenhaltung noch nicht im äußeren Speicher steht, fehlt
-nach dem Restore, und der alte Umfang gilt wieder. Die Grenze ist
-[`ARC-021`](../../../spec/architecture.md#3-externe-abhängigkeiten). Das Risiko ist tragbar, weil das Zeitfenster im
-Normalfall kurz ist, Open NET den Rückstand meldet und erweiternde Aufträge nach einem angegebenen Restore auf die
-Freigabe durch eine Person warten.
+**Bedrohungen** an der Grenze [`ARC-021`](../../../spec/architecture.md#3-externe-abhängigkeiten) und ihr Ausgang:
+
+| Bedrohung | Ausgang |
+|---|---|
+| Eine Verengung war beim Datenverlust noch nicht übertragen | Restore angegeben: Der ganze Mandant wird geprüft, und die prüfende Person erfährt, dass Einträge fehlen können. Nicht angegeben: unerkannt, wenn auch keine andere Verengung seit der Sicherung übertragen wurde; getragen, weil der Betreiber jeden Restore angeben muss und der Rückstand gemeldet wird |
+| Das Protokoll ist gelöscht, gekürzt oder älter als die Datenhaltung | Erkannt, weil ihm übertragene Einträge fehlen; der Mandant ist ungeprüft |
+| Das Protokoll ist nicht lesbar | Der Mandant ist ungeprüft; Entzüge laufen |
+| Protokoll und Datenhaltung sind gemeinsam zurückgesetzt | Restore angegeben: Der ganze Mandant wird geprüft. Nicht angegeben: unerkannt; getragen, weil der Betreiber beide getrennt sichern muss |
 
 ## Entscheidung
 
-Wir wählen **einen Nachweis je Verengung in einem Speicher außerhalb des Restore-Bereichs und den Abgleich damit bei
-jeder Initialisierung; was der Abgleich nicht selbst klären kann, erweitert nichts, bis es bestätigt ist**.
+Wir wählen **ein Protokoll aller Verengungen außerhalb des Restore-Bereichs und nach einem angegebenen oder erkannten
+Restore die Prüfung des ganzen Mandanten; bis dahin ruht jede Erweiterung**.
 
-1. **Festhalten.** Jede Verengung schreibt in ihrer Transaktion einen ausstehenden Nachweis. Nach dem Commit überträgt
-   Open NET ihn in den äußeren Speicher und wiederholt das bis zum Erfolg. Die Verengung scheitert nie an diesem
-   Speicher; ein Rückstand wird gemeldet. Lässt sich eine Verengung nicht ausschließen, gilt die Änderung als eine.
-2. **Inhalt.** Der Nachweis nennt Mandant, Kennung und Version des Objekts, Art und Zeitpunkt, aber keine Netzwerkdaten
-   und keine Personen ([`LH-QA-09`](../../../spec/lastenheft.md#lh-qa-09--schutz-von-audit-und-netzwerkmetadaten)).
-3. **Erkennen.** Die Datenhaltung führt zu jedem Nachweis einen Vermerk, geschrieben in derselben Transaktion. Fehlt er,
-   enthält der Bestand die Verengung nicht. Ein Vergleich der Versionen genügt nicht, weil sie nach einem Restore erneut
-   vergeben werden.
-4. **Abgleichen.** Bei jeder Initialisierung, auch ohne Restore-Angabe, gleichen
-   [`ARC-003`](../../../spec/architecture.md#1-komponenten-übersicht),
-   [`ARC-004`](../../../spec/architecture.md#1-komponenten-übersicht) und
-   [`ARC-005`](../../../spec/architecture.md#1-komponenten-übersicht) ihren eigenen Bestand ab, bevor die BLF Aufträge
-   bearbeitet. Eine Freigabe, deren vorzeitiges Ende fehlt, wird beendet. Fehlt eine andere Verengung, ist das Objekt
-   unbestätigt. [`ARC-006`](../../../spec/architecture.md#1-komponenten-übersicht) führt den Stand des Abgleichs
-   zusammen.
-5. **Bestätigen.** Eine berechtigte Person bestätigt den Stand des Objekts oder legt ihn neu fest; Open NET auditiert
-   das. Gilt danach wieder der weitere Umfang, braucht das die für eine Erweiterung vorgeschriebene Genehmigung
-   ([`LH-FA-03`](../../../spec/lastenheft.md#lh-fa-03--deklarative-regeln-und-konflikte),
-   [`LH-FA-04`](../../../spec/lastenheft.md#lh-fa-04--governance-und-lebenszyklus)). Bei einer Zuordnung genügt statt
-   der Person eine neue Lieferung ihrer vertrauenswürdigen Quelle
-   ([`LH-FA-01`](../../../spec/lastenheft.md#lh-fa-01--netzwerkobjekte-und-verwaltungsbereiche)).
-6. **Zurückhalten.** Solange ein Objekt unbestätigt ist, zeichnet Open NET daraus keinen neuen erweiternden Bedarf auf.
-   Zugleich lässt es die erweiternden Aufträge der betroffenen Bindungen durch die BLF zurückhalten
-   ([`SPEC-023`](../../../spec/specification.md#6-externe-verträge)), weil deren wiederhergestellter Stand schon Bedarfe
-   im alten Umfang enthält. Das gilt, bevor die BLF Aufträge bearbeitet, und unabhängig von einer Umgebungssperre
-   derselben Bindung: Endet der eine Grund, wirkt der andere weiter. Entzüge laufen weiter. Ein Aufbau des
-   Bedarfsbestands übergibt die schon aufgezeichneten Bedarfe des Objekts unverändert, damit der Vollständigkeitsbeleg
-   entsteht und die BLF Entfernungen nicht aufhält
-   ([`LH-FA-05.a`](../../../spec/specification.md#lh-fa-05a--aufzeichnen-und-entfall-von-bedarfen)).
-7. **Restore-Sperre.** `ProvisioningAuthority` erlaubt ihre Freigabe erst, wenn der Abgleich gelungen und kein Objekt
-   unbestätigt ist.
-8. **Nicht lesbare Nachweise.** Sind Nachweise nicht lesbar oder widersprechen sie sich, gilt Nr. 6 für alle Bindungen
-   des Mandanten, und eine Restore-Sperre bleibt bestehen. Die Initialisierung läuft weiter, und Open NET meldet den
-   Zustand, bis der Abgleich gelungen ist.
-9. **Keine Ausnahme je Auftrag.** Open NET meldet der BLF keine Einschränkung als belegt (`RestrictionLedger`). Eine
-   solche Meldung ließe einen erweiternden Auftrag schon vor der Freigabe laufen, obwohl an derselben Ressource noch
-   andere Freigaben hängen können.
-10. **Speicher.** Open NET erreicht ihn über einen Port und legt kein Produkt fest. Vorrang hat die Ablage der BLF,
-    sobald sie Einträge anderer Fachdomänen trägt ([`SPEC-030`](../../../spec/specification.md#6-externe-verträge)).
+1. **Protokoll.** Jede Verengung schreibt in ihrer Transaktion einen Eintrag nach
+   [`SPEC-033`](../../../spec/specification.md#spec-033--eintrag-des-verengungsprotokolls). Nach dem Commit überträgt
+   Open NET ihn. Die Verengung scheitert nie an diesem Speicher.
+2. **Erkennen.** Bei jeder Initialisierung vergleicht [`ARC-022`](../../../spec/architecture.md#1-komponenten-übersicht)
+   Protokoll und Datenhaltung über die Kennungen der Einträge, in beide Richtungen. Jede Abweichung, ein nicht lesbares
+   Protokoll und jeder angegebene Restore machen den Mandanten ungeprüft.
+3. **Einheit ist der Mandant.** Es gibt keinen Zustand je Objekt. Das Protokoll sagt der prüfenden Person, was sie
+   einzeln entscheiden muss; der übrige Bestand wird im Ganzen bestätigt.
+4. **Zurückhalten.** Solange der Mandant ungeprüft ist, ruhen die Erweiterungen aller seiner Bindungen. Entzüge laufen.
+   Belegte vorzeitige Enden von Freigaben setzt Open NET ohne Person um.
+5. **Bestätigen.** Den Umfang eines wiederhergestellten Objekts trotz belegter Verengung beizubehalten, ist eine
+   Erweiterung und braucht deren Genehmigung. Mit der Bestätigung übernimmt die Datenhaltung die unbekannten Einträge;
+   ein weiterer Neustart findet keine Abweichung mehr.
+6. **Restore-Sperre.** Sie ist erst freigebbar, wenn der Mandant geprüft ist. Open NET meldet der BLF keine
+   Einschränkung als belegt (`RestrictionLedger`), weil an derselben Ressource andere Freigaben hängen können.
+7. **Lesefehler.** Er beendet die Initialisierung nicht, damit Entzüge weiterlaufen.
+8. **Speicher.** Open NET erreicht ihn über einen eigenen Port und legt kein Produkt fest. Die Ablage der BLF kommt als
+   Umsetzung nur infrage, wenn sie Einträge anderer Fachdomänen trägt und Nr. 7 einhält
+   ([`SPEC-030`](../../../spec/specification.md#6-externe-verträge)).
+
+Den Ablauf im Einzelnen legt fest:
+[`LH-FA-11.a`](../../../spec/specification.md#lh-fa-11a--abgleich-mit-verengungen-nach-einem-restore).
 
 ## Verglichene Alternativen
 
@@ -131,35 +112,32 @@ Entscheidungsprotokoll, und im Review nicht verteidigbar (Baseline-Regelwerk
 
 | Option | Pro | Contra |
 |---|---|---|
-| A — Nichts tun: allein die Restore-Sperre der BLF | Kein zusätzlicher Speicher | Die freigebende Person sieht nicht, was inzwischen verengt war; mit der Freigabe richtet die BLF es wieder ein, entgegen [`LH-FA-11`](../../../spec/lastenheft.md#lh-fa-11--wiederherstellung) |
+| A — Nichts tun: allein die Restore-Sperre der BLF | Kein zusätzlicher Speicher | Die freigebende Person sieht nicht, was inzwischen verengt war; ein nicht angegebener Restore bleibt immer unbemerkt, entgegen [`LH-FA-11`](../../../spec/lastenheft.md#lh-fa-11--wiederherstellung) |
 | B — Nur vorzeitig beendete Freigaben festhalten | Sehr kleiner Bestand; der Abgleich braucht keine Person | Verengte Freigaben, Regeln und Zuordnungen gelten nach dem Restore unbemerkt im alten Umfang |
-| C — Den neuen Umfang mit festhalten und selbst wiederherstellen | Keine Bestätigung nötig; auch ein verlorener Entzug lässt sich nachholen | Adressen, Selektoren und Regeln lägen in einem zweiten Speicher, der wie die Datenhaltung zu schützen wäre; er würde zur zweiten führenden Quelle |
-| D — Nach jedem Restore alle Freigaben neu genehmigen lassen | Kein zusätzlicher Speicher | Jede Erweiterung steht still, und bei vielen Freigaben wird die Prüfung zur Formalität; ein nicht angegebener Restore bleibt unbemerkt |
+| C — Den neuen Umfang mit festhalten und selbst wiederherstellen | Keine Prüfung durch Personen nötig; auch ein verlorener Entzug lässt sich nachholen | Adressen, Selektoren und Regeln lägen in einem zweiten Speicher, der wie die Datenhaltung zu schützen wäre; er würde zur zweiten führenden Quelle |
+| D — Nach jedem Restore alle Freigaben einzeln neu genehmigen lassen | Kein zusätzlicher Speicher | Bei vielen Freigaben wird die Prüfung zur Formalität; ein nicht angegebener Restore bleibt unbemerkt |
 | E — Verengungen nach dem Restore aus dem Audit lesen | Kein zusätzlicher Nachweis | Liegt das Audit in derselben Datenhaltung, geht es mit ihr zurück |
-| **F — Jede Verengung ohne Netzwerkdaten festhalten, offene bestätigen lassen (gewählt)** | Kein belegter Fall wird unbemerkt rückgängig gemacht; keine Netzwerkdaten außerhalb | Viele Nachweise bei häufig wechselnden Zuordnungen; Handarbeit nach dem Restore, außer bei Zuordnungen mit liefernder Quelle; ein Nachweis im Rückstand kann verloren gehen |
+| F — Je Objekt abgleichen und nur betroffene Bindungen zurückhalten | Nach dem Restore ruht weniger | Ein eigener Zustand je Objekt mit vielen Randfällen: fehlende Objekte, erneute Lieferungen, Aufbau des Bedarfsbestands; ein nicht übertragener Eintrag bleibt auch nach einem angegebenen Restore unbemerkt |
+| **G — Protokoll ohne Netzwerkdaten, Prüfung je Mandant (gewählt)** | Ein Zustand je Mandant; nach einem angegebenen Restore wird alles geprüft, auch bei verlorenen Einträgen; keine Netzwerkdaten außerhalb | Alle Erweiterungen des Mandanten ruhen bis zur Bestätigung; mehr Handarbeit nach dem Restore |
 
 ## Konsequenzen
 
-- Positiv: Eine übertragene Verengung wird nach jedem Restore erkannt, auch wenn der Betreiber den Restore nicht
-  angegeben hat.
-- Positiv: Abgelaufene Freigaben brauchen keinen Nachweis, weil ihr Ende in den wiederhergestellten Daten steht.
-- Negativ: Der Nachweis sagt, dass etwas verengt wurde, aber nicht worauf. Die bestätigende Person muss den letzten
-  Umfang aus anderer Quelle kennen.
+- Positiv: Ein Restore wird auch ohne Angabe erkannt, sobald seit der Sicherung eine Verengung übertragen wurde.
+- Positiv: Abgelaufene Freigaben brauchen keinen Eintrag, weil ihr Ende in den wiederhergestellten Daten steht.
+- Negativ: Eine einzige Abweichung hält alle Erweiterungen des Mandanten auf, auch in unbeteiligten Bindungen.
+- Negativ: Das Protokoll sagt, dass etwas verengt wurde, aber nicht worauf. Die prüfende Person muss den letzten Umfang
+  aus anderer Quelle kennen.
 - Negativ: War eine Verengung beim Datenverlust im Ziel noch nicht umgesetzt, bleibt der alte Zugriff dort bis zur
-  Klärung bestehen. Open NET kennt den neuen Umfang nicht und kann den Entzug nicht ableiten; es zeigt die Exposition
-  als offen.
-- Negativ: Wechseln Zuordnungen oft, entstehen viele Nachweise. Nach einem Restore klärt sie die nächste Lieferung der
-  Quelle; Handarbeit bleibt nur, wo eine Zuordnung keine solche Quelle hat oder die Quelle nicht liefert.
-- Negativ: Ein unbestätigtes Objekt hält alle Erweiterungen der betroffenen Bindungen auf. Nach einem angegebenen
-  Restore hält es über die Restore-Sperre alle Erweiterungen des Mandanten auf.
-- Negativ: Ist der äußere Speicher bei einem gewöhnlichen Neustart nicht lesbar, ruht jede Erweiterung.
-- Negativ: Freigaben, die nach der Sicherung genehmigt wurden, fehlen und müssen neu beantragt werden.
-- Negativ: Der Betreiber muss den äußeren Speicher getrennt sichern. Die Nachweise müssen länger bestehen als die
-  älteste Sicherung, die noch eingespielt werden kann.
-- Folgepflicht: Bei open-iam anfragen, ob die Ablage Einträge anderer Fachdomänen aufnimmt
-  ([`SPEC-030`](../../../spec/specification.md#6-externe-verträge)) und ob das Zurückhalten je Bindung
-  ([`SPEC-023`](../../../spec/specification.md#6-externe-verträge)) zwei unabhängige Gründe trägt und vor der ersten
-  Auftragsbearbeitung greift.
+  Prüfung bestehen. Open NET zeigt die Exposition als offen.
+- Negativ: Ist das Protokoll bei einem gewöhnlichen Neustart nicht lesbar, ruht jede Erweiterung, bis ein späterer
+  Vergleich ohne Befund gelingt.
+- Negativ: Freigaben, die nach der Sicherung genehmigt wurden, fehlen und müssen neu beantragt werden. Ihre Regeln im
+  Ziel sind verwaist und werden nach
+  [`LH-FA-05.a`](../../../spec/specification.md#lh-fa-05a--aufzeichnen-und-entfall-von-bedarfen) behandelt.
+- Negativ: Der Betreiber muss jeden Restore angeben, das Protokoll getrennt sichern und seine Aufbewahrungsfrist länger
+  wählen als das Alter jeder Sicherung, die er noch einspielen kann.
+- Folgepflicht: Bei open-iam klären, ob die Ablage der BLF den Port umsetzen kann
+  ([`SPEC-030`](../../../spec/specification.md#6-externe-verträge)).
 - Folgepflicht: Mit der Umsetzung entstehen die Prüfungen nach dem nächsten Abschnitt.
 
 ## Fitness Function (falls maschinell prüfbar)
@@ -168,15 +146,16 @@ Es gibt noch keinen Code und kein Target dafür. Geprüft wird Verhalten, keine 
 
 | Tooling | Regel | Make-Target |
 |---|---|---|
-| Restore-Test am simulierten Ziel | Restore vor ein übertragenes vorzeitiges Ende, mit und ohne Restore-Angabe: Die Freigabe ist nach der Initialisierung beendet, und ihre Regel entsteht nicht neu | noch keines, Folgepflicht |
-| Restore-Test am simulierten Ziel | Restore vor eine andere übertragene Verengung, je Objektart, mit und ohne Restore-Angabe und mit einem offenen erweiternden Auftrag im Stand: Bis zur Bestätigung erreicht keine Erweiterung das Ziel, und die Restore-Sperre ist nicht freigebbar; ein Entzug läuft | noch keines, Folgepflicht |
-| Restore-Test am simulierten Ziel | Zweiter Restore, nachdem eine Version erneut vergeben wurde: Die fehlende Verengung wird erkannt | noch keines, Folgepflicht |
-| Restore-Test am simulierten Ziel | Nachweise nicht lesbar, mit und ohne Restore-Angabe: Die Initialisierung läuft weiter, keine Erweiterung erreicht das Ziel, Entzüge laufen, der Zustand wird gemeldet | noch keines, Folgepflicht |
-| Test am simulierten Ziel | Umgebungssperre und unbestätigtes Objekt an derselben Bindung: Endet ein Grund, bleiben Erweiterungen zurückgehalten | noch keines, Folgepflicht |
-| Test mit Fehlereinjektion | Speicher nicht erreichbar: Die Verengung wirkt, der Rückstand wird gemeldet und später übertragen; eine zurückgerollte Transaktion hinterlässt keinen Nachweis | noch keines, Folgepflicht |
-| Restore-Test am simulierten Ziel | Unbestätigte Zuordnung: Eine neue Lieferung der vertrauenswürdigen Quelle beendet das Zurückhalten ohne Person, eine Lieferung aus dem wiederhergestellten Stand nicht | noch keines, Folgepflicht |
-| Restore-Test am simulierten Ziel | Aufbau des Bedarfsbestands bei unbestätigtem Objekt: Der Vollständigkeitsbeleg entsteht, und eine Entfernung läuft | noch keines, Folgepflicht |
-| Test des Nachweises | Er enthält nur die Felder aus Nr. 2 | noch keines, Folgepflicht |
+| Restore-Test am simulierten Ziel | Restore vor ein übertragenes vorzeitiges Ende, mit und ohne Restore-Angabe: Die Freigabe ist beendet, und ihre Regel entsteht nicht neu | noch keines, Folgepflicht |
+| Restore-Test am simulierten Ziel | Restore vor eine andere übertragene Verengung, je Art, mit und ohne Restore-Angabe und mit einem offenen erweiternden Auftrag im Stand: Bis zur Bestätigung erreicht keine Erweiterung ein Ziel des Mandanten, und die Restore-Sperre ist nicht freigebbar; ein Entzug läuft; ein anderer Mandant ist nicht betroffen | noch keines, Folgepflicht |
+| Restore-Test am simulierten Ziel | Angegebener Restore, die einzige Verengung war nicht übertragen: Der Mandant ist ungeprüft | noch keines, Folgepflicht |
+| Restore-Test am simulierten Ziel | Objekt eines unbekannten Eintrags fehlt im wiederhergestellten Stand: Der Mandant ist bestätigbar | noch keines, Folgepflicht |
+| Restore-Test am simulierten Ziel | Neustart nach der Bestätigung: Der Mandant bleibt geprüft; zweiter Restore: Die Abweichung wird erneut erkannt | noch keines, Folgepflicht |
+| Restore-Test am simulierten Ziel | Von einer Person verengte Zuordnung: Eine neue Lieferung der Quelle ersetzt die Entscheidung nicht | noch keines, Folgepflicht |
+| Test am simulierten Ziel | Protokoll nicht lesbar, geleert oder auf älterem Stand: Die Initialisierung läuft weiter, keine Erweiterung erreicht das Ziel, Entzüge laufen, der Zustand wird gemeldet | noch keines, Folgepflicht |
+| Test am simulierten Ziel | Umgebungssperre in einem ungeprüften Mandanten: Endet ein Grund, bleiben Erweiterungen zurückgehalten | noch keines, Folgepflicht |
+| Test mit Fehlereinjektion | Protokoll nicht erreichbar: Die Verengung wirkt, der Rückstand wird gemeldet und später übertragen; eine zurückgerollte Transaktion hinterlässt keinen Eintrag | noch keines, Folgepflicht |
+| Test des Eintrags | Er enthält nur die Felder aus `SPEC-033` | noch keines, Folgepflicht |
 
 ## Re-Evaluierungs-Trigger
 
@@ -187,15 +166,13 @@ unbefristet weiter, auch wenn ihre Voraussetzung weg ist (Baseline-Regelwerk
 
 Eine dieser Bedingungen genügt:
 
-- open-iam öffnet die Ablage für andere Fachdomänen oder lehnt das ab
-  ([`SPEC-030`](../../../spec/specification.md#6-externe-verträge)).
 - open-iam sagt eigene Datensätze in der Transaktion der Bedarfe
-  ([`SPEC-026`](../../../spec/specification.md#6-externe-verträge)) oder das Zurückhalten je Bindung
-  ([`SPEC-023`](../../../spec/specification.md#6-externe-verträge)) nicht zu.
+  ([`SPEC-026`](../../../spec/specification.md#6-externe-verträge)) oder das Zurückhalten ab dem Start
+  ([`SPEC-023`](../../../spec/specification.md#6-externe-verträge),
+  [`SPEC-032`](../../../spec/specification.md#6-externe-verträge)) nicht zu.
 - Eine beendete Freigabe soll wieder aufleben können.
-- Die Zahl der Nachweise aus wechselnden Zuordnungen oder der Bestätigungen von Hand ist im Betrieb nicht zu bewältigen.
-- Die Bedrohung oben ist nicht mehr tragbar: Der Rückstand besteht im Betrieb regelmäßig länger, oder ein Restore hat
-  eine Verengung verloren.
+- Restores kommen im Betrieb regelmäßig vor, oder die Prüfung eines Mandanten ist nicht zu bewältigen.
+- Der gemeldete Rückstand der Übertragung besteht im Betrieb regelmäßig länger.
 
 ## Geschichte
 
