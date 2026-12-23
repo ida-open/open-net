@@ -90,6 +90,7 @@ flowchart TB
     GOV --> NARROW
     BIND --> NARROW
     LINK --> NARROW
+    DESIRED --> NARROW
     OPS --> NARROW
     TIME --> NARROW
     KIT --> CONTRACT
@@ -150,7 +151,7 @@ Innerhalb von `open-net-core` gilt:
 | `ARC-022` | Protokoll | Verengungen festhalten und vergleichen | `ARC-002`, `ARC-010`, BLF-Kern | alle übrigen Komponenten |
 | `ARC-003`, `ARC-004`, `ARC-005` | Fachbestand | Objekte, Regeln und Freigaben führen | `ARC-002`, `ARC-010`, `ARC-022`, BLF-Kern | die übrigen Komponenten, einander |
 | `ARC-007` | Eignung | Ziele beurteilen | `ARC-001`, `ARC-002`, `ARC-010`, `ARC-022`, BLF-Kern, Datentypen aus `blf-provisioning-api` | `ARC-006`, `ARC-008`, Ports der BLF-Provisionierung |
-| `ARC-006` | Ableitung | Bedarfe bilden | Fachbestand, `ARC-001`, `ARC-002`, `ARC-007`, `ARC-010`, BLF-Kern | `ARC-008`, `blf-provisioning-api` |
+| `ARC-006` | Ableitung | Bedarfe bilden | Fachbestand, `ARC-001`, `ARC-002`, `ARC-007`, `ARC-010`, `ARC-022`, BLF-Kern | `ARC-008`, `blf-provisioning-api` |
 | `ARC-008` | Anbindung | BLF-Provisionierung aufrufen und ihr antworten | `ARC-002`, `ARC-005`, `ARC-006`, `ARC-007`, `ARC-010`, `ARC-022`, BLF-Kern, `blf-provisioning-api` | Zielsysteme, `ARC-009` |
 | `ARC-009` | Betrieb | Zustand zeigen, eskalieren | alle darüber, `ARC-002`, `ARC-010`, BLF-Kern | Zielsysteme, Ports der BLF-Provisionierung |
 | `ARC-011`, `ARC-012` | Rand | Bausteine bereitstellen, Profile prüfen, anstoßen | alle darüber, `ARC-001`, `ARC-002`, `ARC-010`, BLF-Kern; `ARC-011` auch `blf-provisioning-api` | Entscheidungen über Freigaben, Bedarfe oder Eignung |
@@ -164,7 +165,8 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Löschvorgabe, Schutzmaßnahme, vollständiger Bedarfsbestand |
 | `ARC-007` | `ARC-008` | Vorlage und Freigabe einer Bindung, Beginn und Ende der Umgebungssperre (`SPEC-023`) |
-| `ARC-022` | `ARC-008` | Mandant ist ungeprüft oder wieder geprüft: Erweiterungen aller seiner Bindungen zurückhalten oder fortsetzen (`SPEC-023`, `SPEC-032`) |
+| `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jede Bestätigung: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten (`SPEC-023`, `SPEC-032`) |
+| `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |
 
 **Rückfragen der BLF.** `ARC-008` nimmt sie entgegen und fragt bei jeder die Komponente, die den Stand führt:
 
@@ -176,7 +178,8 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | Darf die Restore-Sperre freigegeben werden? | `ARC-022`, nur für einen geprüften Mandanten (LH-FA-11.a), dazu die Autorisierung des BLF-Kerns (`ARC-015`) |
 
 **Verengungsprotokoll.** `ARC-003`, `ARC-004`, `ARC-005` und `ARC-007` melden jede Verengung ihres Bestands in deren
-Transaktion an `ARC-022`. Nur `ARC-022` spricht über den Port aus `ARC-010` mit dem Speicher (`ARC-021`).
+Transaktion an `ARC-022`, eine Sperre oder Stilllegung einer Bindung schon davor (LH-FA-11.a). Nur `ARC-022` spricht
+über den Port aus `ARC-010` mit dem Speicher (`ARC-021`).
 
 **Transaktion.** Fachliche Änderung, abgeleitete Bedarfe und Auftragsabsicht entstehen in einer gemeinsamen Transaktion
 (LH-FA-06), dazu der Eintrag einer Verengung. Die Löschvorgabe an die BLF läuft davor in einer eigenen Transaktion;
@@ -368,8 +371,14 @@ sequenceDiagram
     Store-->>Nar: Einträge oder nicht lesbar
     Nar->>Nar: vergleichen, Mandant geprüft oder ungeprüft
     Note over Comp,Blf: Startsignal, ab hier nimmt die BLF Aufrufe an
-    Nar->>Link: Mandant ungeprüft
-    Link->>Blf: Erweiterungen aller Bindungen zurückhalten (SPEC-023)
+    alt Mandant geprüft
+        Nar->>Link: Mandant geprüft
+        Link->>Blf: Erweiterungen fortsetzen (SPEC-023)
+    else Mandant ungeprüft
+        Nar->>Link: Mandant ungeprüft
+        Link->>Blf: Erweiterungen aller Bindungen zurückhalten (SPEC-023)
+    end
+    Note over App,Blf: weiter nur bei ungeprüftem Mandanten
     Time->>Nar: Welche vorzeitigen Enden sind belegt?
     Nar-->>Time: Freigaben
     Time->>Fach: Freigaben beenden (technische Identität)
