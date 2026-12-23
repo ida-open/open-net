@@ -46,14 +46,17 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 
 1. NET prüft die Berechtigung, gibt der Anordnung eine zufällige Kennung und auditiert sie. Eine Anordnung kann auch
    eine Ressource nennen, die es noch nicht gibt.
-2. Es beendet die Freigabe und erfasst in derselben Transaktion einen Bedarf mit `protective = true`
-   (`open-iam:SPEC-676` Nr. 3), auch wenn für die Ressource ein Konflikt besteht. Seine `priority` liegt über der jedes
-   anderen Bedarfs; Kundenregeln können diesen Wert nicht vergeben. Je Ressource führt NET höchstens einen solchen
-   Bedarf und fasst mehrere Anordnungen darin zusammen. Davor erteilt es für jede Ressource, die ganz entfernt werden
-   soll, die Löschvorgabe wie in LH-FA-05.a, Schritt 2. Scheitert sie, erfasst NET die Schutzmaßnahme trotzdem und
-   wiederholt die Vorgabe (`SPEC-031`).
-3. Hält die BLF die Schutzmaßnahme auf, zeigt NET die verbleibende Exposition als offen und eskaliert (LH-FA-10).
-4. Eine Anordnung gilt, bis eine berechtigte Person sie aufhebt. Verlangt eine gültige Freigabe, was die Anordnung
+2. Es beendet die Freigabe, lässt deren Bedarfe entfallen und erfasst in derselben Transaktion einen Bedarf mit
+   `protective = true` (`open-iam:SPEC-676` Nr. 3), auch wenn für die Ressource ein Konflikt besteht. Seine `priority`
+   liegt über der jedes anderen Bedarfs; Kundenregeln können diesen Wert nicht vergeben. Je Ressource führt NET
+   höchstens einen solchen Bedarf und fasst mehrere Anordnungen darin zusammen.
+3. Unmittelbar nach dieser Transaktion erteilt NET für jede Ressource, die ganz entfernt werden soll, die Löschvorgabe
+   über `releaseRemoval` (`SPEC-031`). Eine früher erteilte genügt nicht. Scheitert der Aufruf oder bricht NET vorher
+   ab, wiederholt es ihn, auch nach einem Neustart, bis er gelungen ist. Eine Einschränkung einzelner Inhalte braucht
+   keine Löschvorgabe.
+4. Der Zugriff gilt als offen, bis der Entzug verifiziert ist. Hält die BLF die Schutzmaßnahme auf, eskaliert NET
+   (LH-FA-10).
+5. Eine Anordnung gilt, bis eine berechtigte Person sie aufhebt. Verlangt eine gültige Freigabe, was die Anordnung
    einschränkt, ist die Aufhebung eine Erweiterung und braucht die Genehmigung nach LH-FA-04. Bei jeder neuen Freigabe
    für die Ressource zeigt NET, dass die Schutzmaßnahme sie aufhält.
 
@@ -89,9 +92,15 @@ und e)); NET zeigt sie als offen.
 
 **Verwaiste Ressource:** Eine eigene Ressource, zu der es keine Freigabe gibt, meldet die BLF mit `ORPHANED`. Das
 geschieht etwa nach einem Restore, wenn die Freigabe erst nach der Sicherung entstand. NET zeigt den Zugriff als offene
-Exposition und erteilt die Löschvorgabe, in einem ungeprüften Mandanten erst nach der Bestätigung (LH-FA-11.a). Ob
-daraus ein Löschauftrag entsteht, ist noch nicht zugesagt (`SPEC-031`). Bis dahin eskaliert NET, und der Betreiber
-entfernt die Regel im Ziel. Kann das Ziel eigene Regeln nicht kennzeichnen, erscheint sie als Fremdbestand (LH-FA-08.a).
+Exposition und eskaliert (LH-FA-10), bis die Ressource entfernt ist.
+
+- **Mit `resourceId`:** Die Ressource steht im Bestand der BLF. NET erteilt die Löschvorgabe, in einem ungeprüften
+  Mandanten erst nach der Bestätigung (LH-FA-11.a). Solange daraus kein Löschauftrag zugesagt ist (`SPEC-031`), entfernt
+  der Betreiber die Regel im Ziel.
+- **Ohne `resourceId`:** Die Ressource wurde erst nach der Sicherung angelegt. NET kann sie weder benennen noch
+  entfernen (`SPEC-034`). Der Betreiber prüft das Ziel und entfernt dort, was keine Freigabe hat
+  (LH-FA-11.a, Schritt 5).
+- Kann das Ziel eigene Regeln nicht kennzeichnen, erscheint sie als Fremdbestand (LH-FA-08.a).
 
 **Komplexität:** linear in der Zahl der betroffenen Bedarfe, beim Aufbau in der aller Bedarfe des Mandanten,
 **Fehlermodi:** Ein ausstehender Entfall bleibt sichtbar und wird eskaliert (LH-FA-10), bis er übergeben ist.
@@ -128,8 +137,9 @@ Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, we
    Bindung oder legt es sie still, führt die BLF die Transaktion. NET schreibt den Eintrag dann vorher in einer eigenen.
    Nach der Sperre oder Stilllegung vermerkt NET am Eintrag, dass sie vollzogen ist. Fehlt der Vermerk beim Start, etwa
    nach einem Abbruch oder einem Restore, holt NET sie nach. Bis dahin ruhen die erweiternden Aufträge dieser Bindung.
-   Weist die BLF sie ab, etwa die Stilllegung einer noch genutzten Bindung, vermerkt NET das; dann ist nichts
-   nachzuholen.
+   Scheitert das Nachholen, wiederholt NET es und eskaliert (LH-FA-10). Ohne Sperre oder Stilllegung erledigt ist der
+   Eintrag nur in zwei Fällen: Die BLF lehnt eine Stilllegung ab, weil die Bindung noch genutzt wird, oder eine
+   berechtigte Person hat die Bindung danach erneut freigegeben (LH-FA-13.a, Schritt 5). NET vermerkt das am Eintrag.
 2. **Übertragen.** Nach dem Commit überträgt NET den Eintrag in das Protokoll, wiederholt das bis zum Erfolg und
    vermerkt ihn dann als übertragen. Die Verengung wirkt unabhängig davon; einen Rückstand meldet NET.
 3. **Vergleichen.** Bei jeder Initialisierung vergleicht NET je Mandant Datenhaltung und Protokoll. Einträge, die älter
@@ -162,6 +172,9 @@ Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, we
    - Kein eigener Entscheid ist nötig, wenn die Datenhaltung ein anderes Objekt nicht enthält, wenn NET die Freigabe
      nach Schritt 4 beendet hat oder wenn eine Quelle die Zuordnung verengt hatte (`origin = SOURCE`) und sie nach
      dieser Initialisierung neu geliefert hat.
+   - Der Betreiber weist je Zielbindung nach, dass er im Ziel geprüft hat, was seit der Sicherung angelegt wurde. NET
+     zeigt dazu, wie viele eigene Objekte ohne `resourceId` die Bestandsaufnahme meldet (`SPEC-034`). Ohne diesen
+     Nachweis scheitert die Bestätigung.
    - Mit der Bestätigung des ganzen Bestands übernimmt NET in einer Transaktion die unbekannten Einträge in die
      Datenhaltung, stellt fehlende Einträge des Protokolls zur erneuten Übertragung an, beendet den ungeprüften Zustand
      und auditiert das. Sie scheitert, solange ein unbekannter Eintrag nicht entschieden ist, auch wenn er erst nach der
@@ -217,12 +230,13 @@ Fehler-Code (§4). **Schritte:**
      werden, andere eingebundene Adapter bleiben nutzbar.
    - Mit einer `ACTIVE` Bindung dieses Zieltyps scheitert die Initialisierung der Installation mit
      `PORT_NOT_CONFIGURED` (`open-iam:SPEC-675` Nr. 3 b)); kein Adapter schreibt.
-3. **Bindung vorlegen.** NET legt die Bindung über `proposeBinding` (`open-iam:SPEC-675` Nr. 5) mit der Fachdomäne
-   `net` vor und führt zu ihr den Bindungsnachweis (`SPEC-004`). Eine vorgelegte Bindung schreibt nicht. Zur Vorlage
-   gehört der Nachweis des Betreibers, dass er für den Verwaltungsbereich exklusiv oder koordiniert schreibt, auch
-   gegenüber anderen Installationen und externen Verwaltungsinstanzen (LH-FA-08). Kann das Entfernen einer Regel im
-   Ziel Zugriff öffnen (`removalMayExpose` in `SPEC-001`), weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_SUPPORTED`
-   ab, solange der BLF-Vertrag diesen Fall nicht trägt (`SPEC-024`).
+3. **Bindung vorlegen.** NET legt die Bindung über `proposeBinding` (`open-iam:SPEC-675` Nr. 5) mit der Fachdomäne `net`
+   vor und führt zu ihr den Bindungsnachweis (`SPEC-004`). Die `bindingId` vergibt NET; sie enthält keine Angaben über
+   Ziel oder Netz. Eine vorgelegte Bindung schreibt nicht. Zur Vorlage gehört der Nachweis des Betreibers, dass er für
+   den Verwaltungsbereich exklusiv oder koordiniert schreibt, auch gegenüber anderen Installationen und externen
+   Verwaltungsinstanzen (LH-FA-08). Kann das Entfernen einer Regel im Ziel Zugriff öffnen (`removalMayExpose` in
+   `SPEC-001`), weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_SUPPORTED` ab, solange der BLF-Vertrag diesen Fall nicht
+   trägt (`SPEC-024`).
 4. **Eignungsprüfung.** NET liest die Zielumgebung über die Umgebungsabfrage und prüft jede verlangte Fähigkeit nach
    `SPEC-003`. Ein Nachweis zählt nur, wenn er auf die eingebundene `connectorId` und `connectorVersion`, die eben
    gelesene Zielumgebung und den Prüfwert der geprüften Bindungskonfiguration (`SPEC-018`) lautet. Für die Garantien des
@@ -627,8 +641,10 @@ open-iam angefragt. NET ersetzt sie nicht durch eine eigene Auftragslogik (LH-FA
 | `SPEC-028` | Prüfwert der freigegebenen Bindungskonfiguration führen und die tatsächlich genutzte dagegen prüfen | `SPEC-018`, LH-FA-13.a, Schritt 9 | NET führt den Prüfwert allein |
 | `SPEC-029` | Vertragsmodul der eigenen Fachdomäne als erlaubte Abhängigkeit eines Connectors | `SPEC-001`, `SPEC-002`, `SPEC-018` | Vorbehalt der Klarstellung |
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
-| `SPEC-031` | Löschauftrag aus einer Löschvorgabe, die erst nach dem Entfall des letzten Bedarfs oder nach dem Erfassen einer Schutzmaßnahme erteilt wird | LH-FA-04.a, Schritt 2; LH-FA-05.a, verwaiste Ressource | NET eskaliert, der Betreiber entfernt die Regel |
+| `SPEC-031` | Löschauftrag aus einer Löschvorgabe, die erst nach dem Entfall des letzten Bedarfs oder nach dem Erfassen einer Schutzmaßnahme erteilt wird | LH-FA-04.a, Schritt 3; LH-FA-05.a, verwaiste Ressource | NET eskaliert, der Betreiber entfernt die Regel |
 | `SPEC-032` | Erweiternde Aufträge ab dem Start zurückhalten, bis die Fachdomäne sie freigibt, auch ohne `RestoreNotice` | LH-FA-11.a, Schritt 4; LH-FA-13.a, Schritt 7 | Keine Freigabe einer Bindung |
+| `SPEC-034` | Eigene Objekte im Ziel, die der Bestand der BLF nach einem Restore nicht kennt, einzeln nennen und entfernen | LH-FA-05.a, verwaiste Ressource; LH-FA-11.a, Schritt 5 | Der Betreiber prüft das Ziel und weist das nach |
+| `SPEC-035` | Stilllegung einer Bindung | LH-FA-11.a, Schritt 1 | NET sperrt die Bindung |
 
 ## 7. Festlegungen der Harness-Werkzeuge
 
@@ -663,3 +679,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Abgleich auf alle Verengungen erweitert, ein `container` je Bindung             |
 | 2026-12-23 | Restore-Prüfung je Mandant mit Verengungsprotokoll, ausstehender Entfall        |
 | 2026-12-23 | Schutzmaßnahmen und Bindungen in der Restore-Prüfung, Vergleich ohne Fehlalarm  |
+| 2026-12-23 | Löschvorgabe nach der Schutzmaßnahme, Prüfung des Ziels nach einem Restore      |

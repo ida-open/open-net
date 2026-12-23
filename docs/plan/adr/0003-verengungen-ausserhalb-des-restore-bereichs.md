@@ -1,6 +1,6 @@
 # ADR-0003: Verengungen außerhalb des Restore-Bereichs festhalten
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Datum:** 2026-12-23
 
@@ -74,7 +74,7 @@ Annahmen, mit denen die Entscheidung steht und fällt:
 | Das Protokoll ist gelöscht, gekürzt oder älter als die Datenhaltung | Erkannt, weil ihm übertragene Einträge fehlen; der Mandant ist ungeprüft |
 | Das Protokoll ist nicht lesbar | Der Mandant ist ungeprüft; Entzüge laufen |
 | Das Protokoll enthält gefälschte Einträge oder die einer anderen Installation | Ein Eintrag kann Zugriff nur verringern oder Erweiterungen aufhalten, nie erweitern. Einträge mit fremder Kennung beenden keine Freigabe. Gefälschte mit eigener Kennung können gültige Freigaben beenden; getragen, weil dafür Schreibrecht am Speicher nötig ist, das der Betreiber allein dieser Installation gibt, und jedes Ende auditiert wird |
-| Unbefugte lesen das Protokoll | Einträge enthalten nur Kennungen, Art, Herkunft und Zeitpunkt; daraus lassen sich weder Adressen, Ports noch Personen gewinnen. Erkennbar bleibt, wann und wie oft ein Mandant verengt; getragen |
+| Unbefugte lesen das Protokoll | Einträge enthalten nur Kennungen, Art, Herkunft und Zeitpunkt; daraus lassen sich weder Adressen, Ports noch Personen gewinnen. Erkennbar bleibt, wann und wie oft ein Mandant verengt; getragen, weil der Betreiber den Lesezugriff auf diese Installation beschränkt und die Angabe allein keinen Zugriff ermöglicht |
 | Protokoll und Datenhaltung sind gemeinsam zurückgesetzt | Restore angegeben: Der ganze Mandant wird geprüft. Nicht angegeben: unerkannt; getragen, weil der Betreiber beide getrennt sichern muss |
 
 ## Entscheidung
@@ -138,6 +138,9 @@ Entscheidungsprotokoll, und im Review nicht verteidigbar (Baseline-Regelwerk
   Prüfung bestehen. Open NET zeigt die Exposition als offen.
 - Negativ: Ist das Protokoll bei einem gewöhnlichen Neustart nicht lesbar, ruht jede Erweiterung, bis ein späterer
   Vergleich ohne Befund gelingt.
+- Negativ: Regeln, die erst nach der Sicherung angelegt wurden, kennt der wiederhergestellte Stand nicht. Open NET kann
+  sie weder benennen noch entfernen ([`SPEC-034`](../../../spec/specification.md#6-externe-verträge)). Der Betreiber
+  muss nach jedem Restore die Ziele prüfen; ohne Nachweis darüber lässt sich der Mandant nicht bestätigen.
 - Negativ: Freigaben, die nach der Sicherung genehmigt wurden, fehlen und müssen neu beantragt werden. Ihre Regeln im
   Ziel sind verwaist und werden nach
   [`LH-FA-05.a`](../../../spec/specification.md#lh-fa-05a--aufzeichnen-und-entfall-von-bedarfen) behandelt.
@@ -166,6 +169,7 @@ Es gibt noch keinen Code und kein Target dafür. Geprüft wird Verhalten, keine 
 | Test am simulierten Ziel | Protokoll nicht lesbar, geleert oder auf älterem Stand: Die Initialisierung läuft weiter, keine Erweiterung erreicht das Ziel, Entzüge laufen, der Zustand wird gemeldet | noch keines, Folgepflicht |
 | Test am simulierten Ziel | Umgebungssperre in einem ungeprüften Mandanten: Endet ein Grund, bleiben Erweiterungen zurückgehalten | noch keines, Folgepflicht |
 | Test mit Fehlereinjektion | Protokoll nicht erreichbar: Die Verengung wirkt, der Rückstand wird gemeldet und später übertragen; eine zurückgerollte Transaktion hinterlässt keinen Eintrag | noch keines, Folgepflicht |
+| Restore-Test am simulierten Ziel | Regel im Ziel, die erst nach der Sicherung angelegt wurde: Ohne Nachweis der Prüfung im Ziel scheitert die Bestätigung | noch keines, Folgepflicht |
 | Test des Eintrags | Er enthält nur die Felder aus `SPEC-033` | noch keines, Folgepflicht |
 
 ## Re-Evaluierungs-Trigger
@@ -184,12 +188,15 @@ Eine dieser Bedingungen genügt:
 - Eine beendete Freigabe soll wieder aufleben können.
 - Restores kommen im Betrieb regelmäßig vor, oder die Prüfung eines Mandanten ist nicht zu bewältigen.
 - Der gemeldete Rückstand der Übertragung besteht im Betrieb regelmäßig länger.
+- Unbefugte haben das Protokoll gelesen, oder ein Betreiber stuft Zeitpunkt und Häufigkeit der Verengungen als
+  schutzbedürftig ein.
 
 ## Geschichte
 
 | Datum | Ereignis | Verweis |
 |---|---|---|
 | 2026-12-23 | Proposed | — |
+| 2026-12-23 | Accepted | — |
 
 Nach `Accepted` wird diese Datei **nicht mehr inhaltlich überschrieben**.
 Spätere Korrekturen oder Schärfungen entstehen als neue ADR mit
