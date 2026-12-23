@@ -162,6 +162,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | Von | An | Was |
 | --- | --- | --- |
 | `ARC-003`, `ARC-004`, `ARC-005` | `ARC-006` | Freigabe, Regel oder Zuordnung ist geändert; `ARC-006` leitet neu ab |
+| `ARC-007` | `ARC-006` | Fassung einer Bindung ist übernommen, oder der Entzug einer Klasse ist wieder gesichert; `ARC-006` leitet die Freigaben der Bindung neu ab |
 | `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand |
 | `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
@@ -433,8 +434,8 @@ sequenceDiagram
     end
 ```
 
-Das Verfahren legt LH-FA-11.a fest. Die Ursache des Starts endet erst, wenn auch die Umgebung gelesen ist. Den Bestand
-und die Einträge, über die zu entscheiden ist, zeigt `ARC-009`.
+Das Verfahren legt LH-FA-11.a fest. Die Ursache des Starts endet erst, wenn auch die Umgebung und danach die
+Bindung gelesen sind (`SPEC-037`). Den Bestand und die Einträge, über die zu entscheiden ist, zeigt `ARC-009`.
 
 ## 5. Fehlermodelle und Resilienz
 
@@ -451,7 +452,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Regel betrifft einen Teil außerhalb des Verwaltungsbereichs | `ARC-016` schreibt nicht, auch keinen Entzug, `ARC-009` zeigt die Exposition und eskaliert | Code der BLF, Bindung, Ressource |
 | Freigabe einer Bindung bricht zwischen BLF und Bindungsnachweis ab | `ARC-007` vermerkt die Freigabe vorher, klärt sie am zuletzt freigegebenen Stand der BLF und holt die Übernahme nach oder zeigt sie als nicht abgeschlossen; bis dahin ruhen Erweiterungen (`SPEC-037`) | Bindung, Fassung |
 | Adapterversion hat gewechselt | `ARC-016` sperrt die Bindung, `ARC-009` zeigt blockierte Entzüge | Code der BLF, Bindung, Adapterversion |
-| Operation nicht nachgewiesen, mit der ein Zugriff entsteht oder endet | `ARC-007` zeigt sie vor der Freigabe, `ARC-006` zeichnet keinen erweiternden Bedarf auf, `ARC-016` hält schon aufgezeichnete zurück (`SPEC-037`), `ARC-009` eskaliert einen Entzug, der deshalb nicht läuft | Code, Bindung, Klasse |
+| Operation nicht nachgewiesen, mit der ein Zugriff entsteht oder endet | `ARC-007` zeigt sie vor der Freigabe, `ARC-006` zeichnet keinen erweiternden Bedarf auf, `ARC-016` hält schon aufgezeichnete zurück (`SPEC-037`), `ARC-009` eskaliert einen Entzug, der deshalb nicht läuft, und bestehenden Zugriff, dessen Entzug nicht gesichert ist | Code, Bindung, Klasse |
 | Fähigkeit nicht deklariert oder nicht nachgewiesen | `ARC-007` verweigert die Freigabe, `ARC-006` zeichnet den Bedarf nicht auf | Code, Bindung, Fähigkeit |
 | Ziel kann einen Parameter nicht darstellen | `ARC-006` zeichnet den Bedarf nicht auf und ersetzt ihn nicht durch einen weiteren | Code, Bindung, Parameterform |
 | Zuordnung mehrdeutig oder abgelaufen | `ARC-003` lässt sie keine Freigabe begründen, `ARC-006` leitet den Entzug ab | Objekt, Herkunft, Gültigkeit |
@@ -459,7 +460,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
 | Entzug hat noch nicht gewirkt oder sein Ausgang ist ungeklärt | `ARC-016` setzt ihn fort, `ARC-009` meldet ihn bei der nächsten Lesung und eskaliert nach Ablauf der Frist (LH-FA-05.a) | Exposition, Zustand und Code der BLF |
-| Bestätigte Regel fehlt im Ziel, und ihr Fehlen kann Zugriff öffnen | `ARC-009` zeigt die Exposition, eskaliert und verlangt eine Entscheidung, `ARC-016` legt die Regel danach wieder an (LH-FA-05.a) | Ressource, entscheidende Person |
+| Bestätigte Regel fehlt im Ziel, und ihr Fehlen kann Zugriff öffnen | `ARC-009` zeigt die Exposition, eskaliert und verlangt eine Entscheidung, `ARC-016` legt die Regel danach wieder an, außer wenn eine Schutzmaßnahme oder ruhende Erweiterungen das aufhalten; dann bietet `ARC-009` den Entzug der ganzen Ressource an (LH-FA-05.a) | Ressource, entscheidende Person |
 | Fehlen eines Objekts ist nicht sicher feststellbar | `ARC-016` lässt den Entzug offen, `ARC-009` zeigt ihn und nimmt die Bestätigung zweier Personen entgegen, `ARC-008` gibt sie weiter (LH-FA-05.a) | Ressource, beide Personen |
 | Entzug scheitert dauerhaft | `ARC-009` hält die Exposition offen, eskaliert und verlangt eine Entscheidung, `ARC-008` gibt sie an die BLF weiter | Exposition, Ursache, Zustellversuche |
 | Betriebsgrenze überschritten | `ARC-009` macht die Überschreitung sichtbar und eskaliert | Grenze, Messwert |

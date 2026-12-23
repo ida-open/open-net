@@ -155,9 +155,11 @@ bleibt ein Entzug offen, und eine weiter verlangte Regel wird nicht wieder angel
   zusätzlich der folgende Absatz.
 
 **Fehlende Regel, deren Fehlen Zugriff öffnet:** Fehlt bei einer Klasse mit `absenceGrants = true` eine schon einmal
-bestätigte Ressource, die ein Bedarf verlangt, kann der Workload offen sein. NET erkennt das an `absenceUnconfirmed`, an
-einer Abweichung mit `presenceDiffers` und an einem Auftrag, der mit `DRIFT_DETECTED` in `QUARANTINED` steht. Eine noch
-nie angelegte Regel zählt nicht dazu; sie weist der Gesamtstatus als nicht umgesetzt aus.
+bestätigte Ressource, die ein Bedarf verlangt, kann der Workload offen sein. NET erkennt das an `absenceUnconfirmed` und
+an einer Abweichung mit `presenceDiffers`. Ein Auftrag, der mit `DRIFT_DETECTED` in `QUARANTINED` steht, kann dieselbe
+Ursache haben oder daran liegen, dass er den letzten Eintrag einer bestehenden Regel entfernen müsste
+(`open-iam:SPEC-677` Nr. 7 g)); NET nennt dann beide Ursachen und verlangt dieselbe Entscheidung. Eine noch nie
+angelegte Regel zählt nicht dazu; sie weist der Gesamtstatus als nicht umgesetzt aus.
 
 - NET zeigt eine offene Exposition und eskaliert (LH-FA-10), bis die Regel wieder besteht und `ResourceView.inSync` wahr
   ist oder eine andere verifizierte verwaltete Ressource die Isolation herstellt. Das gilt auch für einen Bedarf ohne
@@ -168,6 +170,10 @@ nie angelegte Regel zählt nicht dazu; sie weist der Gesamtstatus als nicht umge
 - Schränkt eine Schutzmaßnahme ein, was ein anderer Bedarf weiter verlangt, legt die BLF die Regel auch nach `RESTORE`
   nicht an (`open-iam:SPEC-676` Nr. 3). NET sagt das und bietet an, den Entzug der ganzen Ressource anzuordnen
   (LH-FA-04.a). Danach steht nur noch ein Bedarf ohne erlaubende Inhalte, und `RESTORE` stellt die Isolation her.
+- Ruhen die Erweiterungen der Bindung (`SPEC-037`), legt die BLF nach `RESTORE` nur eine Regel ohne erlaubende Inhalte
+  aus einer Klasse mit `presenceGrants = false` an; eine andere wartet in `HELD`. NET nennt den Grund und bietet auch
+  dann an, den Entzug der ganzen Ressource anzuordnen. Die Freigaben der Ressource wirken nicht, solange die Anordnung
+  gilt.
 
 **Vollständigkeitsbeleg:** Nach der ersten Inbetriebnahme und nach jeder unvollständigen Ermittlung übergibt NET alle
 Bedarfe eines Mandanten in einer Transaktion. Bis dahin hält die BLF Entfernungen zurück (`open-iam:SPEC-676` Nr. 1 a)
@@ -266,10 +272,10 @@ Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, we
 4. **Zurückhalten.** Ab jeder Initialisierung ruhen die erweiternden Aufträge aller Zielbindungen mit der Ursache
    `NET_START_CHECK` (`SPEC-037`). Ist der Mandant nach dem Vergleich ungeprüft, setzt NET `NET_RESTORE_UNCONFIRMED`,
    bevor es `NET_START_CHECK` beendet. Diese Ursache endet, wenn der Mandant durch Schritt 5 oder einen späteren
-   Vergleich nach Schritt 3 geprüft ist. Entzüge laufen weiter. NET zeichnet Entscheidungen und Bedarfe weiter auf; ihre
-   Erweiterungen warten. Eine gültige Freigabe, deren vorzeitiges Ende ein Eintrag dieser Installation belegt, beendet
-   NET selbst nach LH-FA-05.a. Ein Eintrag mit fremder `installationId` beendet nichts; über ihn entscheidet eine Person
-   in Schritt 5.
+   Vergleich nach Schritt 3 geprüft ist. Entzüge laufen weiter. NET zeichnet Entscheidungen weiter auf, Bedarfe nach
+   LH-FA-13.a, Schritt 6; ihre Erweiterungen warten. Eine gültige Freigabe, deren vorzeitiges Ende ein Eintrag dieser
+   Installation belegt, beendet NET selbst nach LH-FA-05.a. Ein Eintrag mit fremder `installationId` beendet nichts;
+   über ihn entscheidet eine Person in Schritt 5.
 5. **Prüfen und bestätigen.** NET legt einer berechtigten Person den Bestand des Mandanten vor, dazu jeden Eintrag, den
    die Datenhaltung nicht kennt, die verwaisten Ressourcen und den Hinweis, dass zuletzt nicht übertragene Verengungen
    fehlen können.
@@ -365,6 +371,9 @@ Fehler-Code (§4). **Schritte:**
    - Kann das Entfernen einer Regel im Ziel Zugriff öffnen (`removalMayExpose` in `SPEC-001`), muss die betroffene
      Klasse das mit `absenceGrants`, `memberRemovalGrants` oder `removalGrants` angeben (`open-iam:SPEC-675` Nr. 1).
      Nennt keine Klasse eine solche Wirkung, weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_DECLARED` ab.
+   - Erlaubt eine Regel ohne erlaubende Inhalte nichts, deklariert NET ihre Klasse mit `presenceGrants = false`. Die BLF
+     legt eine solche Regel dann auch an, während Erweiterungen der Bindung ruhen (`open-iam:SPEC-677` Nr. 1 b) und Nr.
+     6).
    - Die Zugangsdaten zum Schreiben ordnet allein der Betreiber zu (`DOMAIN_TARGET`, `open-iam:SPEC-357` Nr. 2 b)). NET
      kennt sie nicht. Ohne passende Zuordnung warten alle Aufträge der Bindung mit `BINDING_VIOLATION`; NET zeigt das.
 4. **Eignungsprüfung.** NET liest die Zielumgebung über die Umgebungsabfrage und prüft jede verlangte Fähigkeit nach
@@ -422,11 +431,10 @@ Fehler-Code (§4). **Schritte:**
      für einen erweiternden Bedarf, dem der nächste Punkt entgegensteht. Trifft eine Einschränkung des Profils zu
      (`SPEC-001`), gilt `PARAMETER_NOT_SUPPORTED`. In allen Fällen zeichnet NET den Bedarf nicht auf.
    - **Gesicherter Entzug.** NET zeichnet einen erweiternden Bedarf nur auf, wenn der Entzug seiner Klasse gesichert ist
-     und die Operation nachgewiesen ist, mit der die BLF ihn umsetzt. So entsteht kein Zugriff, den NET nicht beenden
-     kann.
+     und die Operation, mit der die BLF ihn umsetzt, freigegeben und nachgewiesen ist. So entsteht kein Zugriff, den NET
+     nicht beenden kann.
      - Zum Entzug einer Klasse gehören `DELETE`, außer bei `absenceGrants = true`, `UPDATE`, wenn sie ein Feld mit
-       `grants` führt, das `UNION` ist, `narrowToWide` nennt oder bei `absenceGrants = true` geleert werden muss, und
-       `REMOVE_MEMBER`, wenn sie `membersGrant` trägt.
+       `grants` führt, und `REMOVE_MEMBER`, wenn sie `membersGrant` trägt.
      - Gesichert ist er, wenn die Klasse jede dieser Operationen mit `released` deklariert, `unprovenOperations` der
        geltenden Fassung keine davon nennt und `findings` der Bindung kein `CAPABILITY_MISSING` enthält
        (`open-iam:SPEC-675` Nr. 5 f)). `findings` sagt nicht, welche Operation betroffen ist; der Entzug gilt dann in
@@ -435,6 +443,10 @@ Fehler-Code (§4). **Schritte:**
        auch schon aufgezeichnete Erweiterungen der Bindung (`NET_REMOVAL_NOT_EVIDENCED`, `SPEC-037`), und NET eskaliert,
        wenn in einer dieser Klassen Zugriff besteht. Feiner als je Bindung lässt sich nicht zurückhalten.
      - Entzüge und Bedarfe ohne erlaubende Inhalte zeichnet NET immer auf.
+     - **Nachholen:** Eine genehmigte Freigabe, deren Bedarf NET deshalb nicht aufzeichnet, bleibt gültig und erscheint
+       mit `CAPABILITY_NOT_EVIDENCED` als nicht umgesetzt. NET leitet alle gültigen Freigaben der Bindung neu ab, wenn
+       eine Klasse aus `unsecuredClasses` entfällt, wenn es eine Fassung übernimmt und nach jedem Start. Eine erneute
+       Genehmigung ist dafür nicht nötig.
    - **Entfernen.** Endet der letzte Bedarf einer Ressource durch Entzug, Ablauf oder ausbleibende Rezertifizierung,
      erteilt NET die Löschvorgabe nach LH-FA-05.a. Die Ressourcenklassen von NET tragen dafür `onLastDemand = REMOVE`
      und ein freigegebenes `DELETE`. Den Vollständigkeitsbeleg stellt NET durch den Aufbau aus seinem eigenen Bestand
@@ -834,14 +846,15 @@ Nr. 6). Jede Ursache wirkt für sich; endet eine, wirken die anderen weiter.
 - **Der Stand von NET führt.** Jede Ursache außer `NET_START_CHECK` folgt allein aus dem festgeschriebenen Stand von
   NET. NET schreibt zuerst seinen Stand fest und gleicht danach die Ursachen der Bindung in der BLF an, auch wenn eine
   Ursache beginnt. Einen anderen Weg, eine Ursache zu setzen oder zu beenden, gibt es nicht.
-- **Abgleich:** NET liest die Bindung mit `ExtensionHold.version`, schreibt eine geänderte Liste `unsecuredClasses` fest
-  und liest danach seinen Stand. Es setzt zuerst alle fehlenden Ursachen und beendet erst dann andere. So folgt auf das
-  Ende von `NET_APPROVAL_PENDING` keine Lücke. Eine begründete Ursache, die in der BLF fehlt, setzt es; eine
-  unbegründete beendet es mit der gelesenen `version`. Beginnt eine Ursache mit einer Änderung des Stands, setzt NET sie
-  unmittelbar danach auch dann, wenn die BLF sie schon führt: Das erhöht `version`, und ein gleichzeitiges Beenden mit
-  dem älteren Stand scheitert. Nach dem Beenden liest es seinen Stand erneut und setzt die Ursache wieder, wenn sie
-  inzwischen begründet ist. Nach einem Fehler beginnt der Abgleich mit dem Lesen neu. `NET_START_CHECK` beendet er nur,
-  wenn die Bedingung aus der Tabelle in dieser Instanz erfüllt ist.
+- **Abgleich:** NET liest seinen Stand, danach die Bindung mit `ExtensionHold.version`. Eine geänderte Liste
+  `unsecuredClasses` schreibt es nur gegen die zuerst gelesene `version` des Bindungsnachweises fest; hat sich diese
+  geändert, beginnt es neu. Danach liest es seinen Stand erneut. Es setzt zuerst alle fehlenden Ursachen und beendet
+  erst dann andere. So folgt auf das Ende von `NET_APPROVAL_PENDING` keine Lücke. Eine begründete Ursache, die in der
+  BLF fehlt, setzt es; eine unbegründete beendet es mit der gelesenen `version`. Beginnt eine Ursache mit einer Änderung
+  des Stands, setzt NET sie unmittelbar danach auch dann, wenn die BLF sie schon führt: Das erhöht `version`, und ein
+  gleichzeitiges Beenden mit dem älteren Stand scheitert. Nach dem Beenden liest es seinen Stand erneut und setzt die
+  Ursache wieder, wenn sie inzwischen begründet ist. Nach einem Fehler beginnt der Abgleich mit dem Lesen neu.
+  `NET_START_CHECK` beendet er nur, wenn die Bedingung aus der Tabelle in dieser Instanz erfüllt ist.
 - Der Abgleich läuft nach jeder Änderung des Stands, nach dem Start und für jede Bindung mindestens alle
   `NET_HOLD_RECONCILE_INTERVAL`. Bindungen in `RETIRED` nimmt er aus. Schreibt NET vor einem Abbruch nur seinen Stand
   fest, wirkt die Ursache spätestens nach dieser Zeit oder ab dem nächsten Start.
@@ -883,7 +896,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-005` | `NET_PROFILE_MISSING` | Adapter ohne Netzwerkprofil | Nicht an BLF übergeben |
 | `SPEC-006` | `NET_CONTRACT_INCOMPATIBLE` | Profilprüfung (LH-FA-13.a, Schritt 2) scheitert | Nicht an BLF übergeben |
 | `SPEC-007` | `CAPABILITY_NOT_DECLARED` | Profilwert erfüllt Fähigkeit nicht (`SPEC-003`) | Keine Freigabe |
-| `SPEC-008` | `CAPABILITY_NOT_EVIDENCED` | Kein passender `Evidence`-Eintrag; bei einem erweiternden Bedarf auch eine Klasse in `unguardedClasses`, ohne gesicherten Entzug oder ohne Nachweis der umsetzenden Operation (LH-FA-13.a, Schritt 6) | Keine Freigabe, Bedarf nicht aufzeichnen |
+| `SPEC-008` | `CAPABILITY_NOT_EVIDENCED` | Kein passender `Evidence`-Eintrag; bei einem erweiternden Bedarf auch eine Klasse in `unguardedClasses`, ohne gesicherten Entzug oder ohne freigegebene und nachgewiesene umsetzende Operation (LH-FA-13.a, Schritt 6) | Keine Freigabe, Bedarf nicht aufzeichnen |
 | `SPEC-009` | *zurückgezogen* | Gemeldet als `CONNECTOR_VERSION_CHANGED` der BLF (`open-iam:SPEC-681`) | — |
 | `SPEC-010` | `TARGET_ENVIRONMENT_CHANGED` | Zielumgebung weicht von der freigegebenen ab | Umgebungssperre bis zur Bestätigung |
 | `SPEC-011` | `TARGET_ENVIRONMENT_UNREADABLE` | Zielumgebung nicht lesbar | Keine Freigabe, Umgebungssperre |
@@ -988,3 +1001,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Nicht nachgewiesene Operationen, ungeklärtes Fehlen, Frist für offene Entzüge   |
 | 2026-12-23 | Kein Zugriff ohne nachgewiesenen Entzug, fehlende Regel als offene Exposition   |
 | 2026-12-23 | Gesicherter Entzug je Klasse, eigene Ursache zum Zurückhalten                   |
+| 2026-12-23 | Abgewiesene Bedarfe nachholen, Isolation trotz ruhender Erweiterungen           |
