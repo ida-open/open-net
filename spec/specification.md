@@ -138,8 +138,9 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   belegtes Ziel erkennt NET allein an `waitingSince`, nicht an den Zählern `attempts` und `readRetries`.
 - **Noch nicht gewirkt:** Zeigt eine Lesung den Auftrag in `RETRYABLE` oder `RECONCILING`, meldet NET das der
   Betriebsstelle mit der Ursache nach „Lesen“, je Sollversion einmal und erneut, wenn sich Zustand, Code oder Grund
-  ändert. In `RECONCILING` ist die Wirkung ungeklärt. Die BLF setzt beide selbst fort. Steigt `attempts` oder
-  `readRetries`, meldet NET auch einen Fehlversuch, den die BLF zwischen zwei Lesungen selbst wiederholt hat.
+  ändert. In `RECONCILING` ist die Wirkung ungeklärt. Die BLF setzt beide selbst fort. NET zeigt `attempts` und
+  `readRetries` an, schließt aus ihnen aber nicht auf einen Fehlversuch: `attempts` steigt schon mit dem ersten
+  Schreibaufruf, und nach `RESUME` beginnen beide neu.
 - **Zu lange offen:** Ist ein Entzug nach `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht verifiziert, eskaliert NET
   (LH-FA-10), gleich in welchem Zustand sein Auftrag steht und auch ohne offenen Auftrag.
 - **`QUARANTINED`:** Die BLF wiederholt nicht mehr. NET eskaliert sofort und verlangt von einer berechtigten Person die
@@ -147,10 +148,11 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   `SPEC-047`, „Fortsetzen“.
 - **`DISCARD`** beendet den Auftrag. Den Entzug gibt es nur auf, wenn kein Bedarf ohne `protective` lebt, und den einer
   Schutzmaßnahme nie. NET bietet es nur an, wenn die BLF das Objekt im Ziel nicht mehr als eigenes erkennt
-  (`OWNERSHIP_MISSING`). Vorher lässt NET einen Bedarf mit `ABSENT` entfallen (`open-iam:SPEC-675` Nr. 4 a)); gehört er
-  zu einer Schutzmaßnahme, hebt eine berechtigte Person zuerst die Anordnung auf. Danach zeigt NET den Zugriff weiter
-  als offen und eskaliert, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat.
-- **Grenze:** Ist ein Entzug zwischen zwei Lesungen nach einem Fehlversuch gelungen, meldet NET den Fehlversuch nicht.
+  (`OWNERSHIP_MISSING`) und `identityUnproven` falsch ist; sonst gilt „Verlorene Kennung“. Vorher lässt NET einen Bedarf
+  mit `ABSENT` entfallen (`open-iam:SPEC-675` Nr. 4 a)); gehört er zu einer Schutzmaßnahme, hebt eine berechtigte Person
+  zuerst die Anordnung auf. Danach zeigt NET den Zugriff weiter als offen und eskaliert, bis der Betreiber nachweist,
+  dass er das Objekt im Ziel geprüft hat.
+- **Grenze:** Einen Fehlversuch, den die BLF zwischen zwei Lesungen selbst wiederholt hat, meldet NET nicht.
 
 **Ungeklärtes Fehlen:** Mit `absenceUnconfirmed` meldet die BLF, dass sie das Fehlen eines Objekts nicht sicher
 feststellen kann, etwa nach der Freigabe einer neuen Version oder nach einem Wechsel des Zugangs. Bis das geklärt ist,
@@ -168,16 +170,23 @@ schreibt an der Ressource nicht mehr (`open-iam:SPEC-675` Nr. 4 f)). NET zeigt s
 
 - **Wert wieder eintragen:** Eine Person mit der Berechtigung `IDENTITY_DISCLOSE` ruft den erwarteten Wert über
   `expectedIdentity` ab. NET zeigt ihn allein ihr und hält ihn nirgends fest. Sie prüft im Ziel, dass es dasselbe Objekt
-  ist, lässt den Wert zeichengleich eintragen und setzt wartende Aufträge mit `RESUME` fort. Danach ist die Ressource
-  wieder verwaltbar.
+  ist, lässt den Wert zeichengleich eintragen und setzt wartende Aufträge mit `RESUME` fort, ohne Schreibverantwortung
+  nur Entzüge (`SPEC-047`). Danach ist die Ressource wieder verwaltbar.
 - **Entzug bestätigen:** Steht ein Entzug allein deshalb in `QUARANTINED`, kann eine Person mit der Berechtigung
   `REMOVAL_CONFIRM` ihn über `confirmRemoval` für genau den gelesenen Stand bestätigen (`open-iam:SPEC-675` Nr. 4 g)).
   NET zeigt ihr vorher aus `identityFinding` den gelesenen und den zuletzt bestätigten Stand und was entfernt oder
   verengt wird, geheime Felder allein mit Namen. Löscht der Auftrag, darf sie die Löschvorgabe nicht selbst erteilt
   haben. Die Bestätigung gilt nur für diesen Auftrag; die Kennung bleibt verloren, und Erweiterungen laufen nicht.
-- **Ohne Befund** ist der zweite Weg nicht möglich, etwa bei gemeinsamer `coordinationRef`, ohne den Nachweis
-  `PTC-CT-26` oder wenn das Objekt inzwischen sperren statt erlauben kann. Dann bleibt der erste Weg, oder der Betreiber
-  sperrt den Zugriff im Ziel.
+  Ändert sich das Objekt vor dem Schreiben, endet sie; nach `RESUME` liest die BLF neu, und der neue Befund ist neu zu
+  bestätigen. Besteht das Objekt nach dem Entzug weiter, bleibt `inSync` falsch, und NET zeigt die Exposition weiter,
+  bis die Kennung wieder eingetragen oder das Objekt gelöscht ist. Das sagt NET der Person vorher.
+- **Grenzen der Bestätigung:** Bei gemeinsamer `coordinationRef` oder wenn das Objekt inzwischen sperren statt erlauben
+  kann, entsteht kein Befund. Ohne den Nachweis `PTC-CT-26` entsteht er, aber die BLF weist die Bestätigung mit
+  `CAPABILITY_MISSING` ab. Dann bleibt der erste Weg, oder der Betreiber sperrt den Zugriff im Ziel. Ist ein Befund
+  entfallen, etwa durch eine neue Fassung, entsteht er nach `RESUME` neu.
+- **Anderes Objekt:** War das Objekt zwischendurch nachweislich abwesend, gilt das vorgefundene als ein anderes. Beide
+  Wege sind dann verschlossen (`OBJECT_VERSION_CONFLICT` bei `expectedIdentity`); der Betreiber klärt das Objekt im
+  Ziel.
 
 **Fehlende Regel, deren Fehlen Zugriff öffnet:** Fehlt bei einer Klasse mit `absenceGrants = true` eine schon einmal
 bestätigte Ressource, die ein Bedarf verlangt, kann der Workload offen sein. NET erkennt das an `absenceUnconfirmed` und
@@ -275,12 +284,14 @@ Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, we
    Eintrag dann vorher in einer eigenen. Nach der Sperre (`blockBinding`) oder Stilllegung (`retireBinding`) vermerkt
    NET am Eintrag, dass sie vollzogen ist. Fehlt der Vermerk beim Start, etwa nach einem Abbruch oder einem Restore,
    holt NET sie nach. Eine Stilllegung mit Rest (`abandonBinding`, LH-FA-13.a) holt es nicht selbst nach, weil zwei
-   Personen sie bestätigen; ihr Eintrag ist damit erledigt, und die Sperre, die ihr vorausging, wird nachgeholt. Bis
-   dahin ruhen die erweiternden Aufträge dieser Bindung (`SPEC-037`). Solange ein solcher Eintrag offen ist, gibt NET
-   weder die Bindung noch ihre Ablösung frei. Vor jedem Versuch liest NET die Bindung. Der Eintrag ist ohne weiteren
-   Aufruf erledigt, wenn sie schon `RETIRED` ist oder die BLF sie nicht kennt, wenn die BLF eine Stilllegung mit
-   `BINDING_IN_USE` ablehnt oder wenn eine Person über ihn nach Schritt 5 entschieden hat. NET vermerkt das am Eintrag.
-   Scheitert das Nachholen sonst, wiederholt NET es und eskaliert (LH-FA-10).
+   Personen sie bestätigen. NET schreibt ihren Eintrag erst unmittelbar vor der zweiten Bestätigung und führt in der
+   Datenhaltung, dass er diese Stilllegung meint. Nach dem Aufruf und nach einem Abbruch liest NET die Bindung: Ist sie
+   `RETIRED`, ist die Stilllegung vollzogen, sonst ist der Eintrag ohne Wirkung erledigt. Die Sperre, die ihr
+   vorausging, holt NET nach. Bis dahin ruhen die erweiternden Aufträge dieser Bindung (`SPEC-037`). Solange ein solcher
+   Eintrag offen ist, gibt NET weder die Bindung noch ihre Ablösung frei. Vor jedem Versuch liest NET die Bindung. Der
+   Eintrag ist ohne weiteren Aufruf erledigt, wenn sie schon `RETIRED` ist oder die BLF sie nicht kennt, wenn die BLF
+   eine Stilllegung mit `BINDING_IN_USE` ablehnt oder wenn eine Person über ihn nach Schritt 5 entschieden hat. NET
+   vermerkt das am Eintrag. Scheitert das Nachholen sonst, wiederholt NET es und eskaliert (LH-FA-10).
 2. **Übertragen.** Nach dem Commit überträgt NET den Eintrag in das Protokoll, wiederholt das bis zum Erfolg und
    vermerkt ihn dann als übertragen. Die Verengung wirkt unabhängig davon; einen Rückstand meldet NET.
 3. **Vergleichen.** Nach jeder Initialisierung vergleicht NET je Mandant Datenhaltung und Protokoll, ebenso eine
@@ -450,7 +461,8 @@ Fehler-Code (§4). **Schritte:**
      (`SPEC-047`), sei es mangels Nachweis oder wegen ihrer Deklaration, nennt NET die fehlende Bedingung und sagt der
      freigebenden Person, dass nach der Freigabe alle Erweiterungen der Bindung ruhen (`NET_REMOVAL_NOT_EVIDENCED`) und
      welcher bestehende Zugriff sich nicht beenden lässt. Liegt es an der Deklaration, hilft kein Nachweis; nötig ist
-     eine Fassung mit anders zugeschnittenen Klassen. Stimmt die Liste bei der Freigabe nicht mehr, weist die BLF sie
+     eine andere Bindung mit anders zugeschnittenen Klassen, bei bestehenden Ressourcen als Ablösung (LH-FA-13.b), weil
+     eine neue Fassung die Klassen nicht ändern kann. Stimmt die Liste bei der Freigabe nicht mehr, weist die BLF sie
      mit `CAPABILITY_MISSING` ab, und die Bindung ist neu vorzulegen.
    - Die Freigabe löscht die letzte Bestätigung der Umgebung in der BLF. NET liest die Zielumgebung danach erneut und
      bestätigt sie nach Schritt 7; bis dahin ruhen die erweiternden Aufträge.
@@ -534,13 +546,20 @@ bietet NET als letzten Ausweg die **Stilllegung mit Rest** über `abandonBinding
 Dabei kann Zugriff im Ziel bestehen bleiben.
 
 - Vorher sperrt eine berechtigte Person die Bindung, und kein Bedarf lebt mehr, auch keine Schutzmaßnahme. Solange ein
-  Entzug noch ausführbar ist, weist die BLF die Stilllegung mit `BINDING_IN_USE` ab.
+  Entzug noch ausführbar ist, weist die BLF die Stilllegung mit `BINDING_IN_USE` ab. Einen Entzug in `QUARANTINED` zählt
+  sie dabei nicht mit, auch wenn er nach `RESUME` liefe.
+- NET bietet die Stilllegung deshalb erst an, wenn jeder Entzug in `QUARANTINED` vor der Sperre mit `RESUME`, bei
+  verlorener Kennung auch mit `confirmRemoval`, erneut versucht wurde und wieder gescheitert ist oder `connectorCode`
+  nennt, warum der Adapter nicht brauchbar ist. Ein Versuch unter der Sperre zählt nicht, weil die BLF dort nichts
+  sendet.
 - NET zeigt den Rest aus `bindingRemainder` und je offener Ressource den Zugriff, der bestehen bleiben kann. Zwei
   verschiedene Personen mit der Berechtigung `BINDING_ABANDON` bestätigen genau diesen Rest. Ändert er sich dazwischen,
   beginnt die Bestätigung neu.
 - `lateEffectsExcluded` setzt NET nur, wenn beide Personen unabhängig vom Adapter festgestellt haben, dass kein offener
   Aufruf im Ziel mehr wirken kann. Ohne diese Angabe bleibt der Bereich belegt, solange `areaHeld` wahr ist; eine neue
-  Bindung darin ist `BINDING_OVERLAP`.
+  Bindung darin ist `BINDING_OVERLAP`. Zwei verschiedene Personen können die Feststellung auch nach der Stilllegung
+  treffen; dann gibt die BLF den Bereich frei. NET bietet das an, solange `areaHeld` wahr ist, und nennt `areaUntil`,
+  wenn ein Ende feststeht.
 - Danach führt NET jeden dieser Zugriffe in seinem Bestand weiter als offene Exposition und eskaliert, bis der Betreiber
   nachweist, dass er das Ziel bereinigt hat. Die BLF liest es nicht mehr.
 
@@ -946,8 +965,9 @@ ausführbar ist, `findings` der Bindung leer ist und die Schreibverantwortung gi
 **Ohne Schreibverantwortung** entzieht und verengt NET nur:
 
 - Es zeichnet keinen Bedarf auf, der eine Ressource anlegt oder ihr etwas hinzufügt, auch keinen ohne erlaubende
-  Inhalte; die Abweisung trägt `WRITE_RESPONSIBILITY_NOT_EVIDENCED`. Ersetzt ein solcher den Inhalt einer bestehenden
-  Ressource, ist er eine Verengung und erlaubt.
+  Inhalte; für erweiternde und neutrale Aufträge verlangt es kein `RESUME`. Die Abweisung trägt
+  `WRITE_RESPONSIBILITY_NOT_EVIDENCED`. Ersetzt ein solcher den Inhalt einer bestehenden Ressource, ist er eine
+  Verengung und erlaubt.
 - Eine Abweichung beantwortet es höchstens mit `RESTRICT` (`open-iam:SPEC-677` Nr. 7 d)), nie mit `RESTORE`. `RESTRICT`
   ändert ein Feld ohne `UNION` nur, wenn der verlangte Wert in `narrowToWide` vor dem gelesenen steht. Was danach vom
   Sollzustand abweicht und Zugriff öffnet, auch eine fehlende Regel, bleibt eine offene Exposition; NET sagt das der
