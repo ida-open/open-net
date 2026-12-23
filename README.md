@@ -62,9 +62,9 @@ Scope and limits are defined in the [requirements specification](spec/lastenheft
 - The [requirements specification](spec/lastenheft.md) is a draft (version 0.1.0) and has not been accepted. Open
   points include the binding operational limits and the load profile.
 - The [technical specification](spec/specification.md) covers how target adapters are integrated and replaced, and
-  individual procedures such as withdrawal and reconciliation after a restore. The rest is not detailed yet. No target
-  can be released for writing until the BLF can hold back access-widening orders per target binding; the specification
-  lists this and other missing capabilities. The [architecture view](spec/architecture.md) is a first draft.
+  individual procedures such as withdrawal and reconciliation after a restore. The rest is not detailed yet. No
+  target can be written to until the BLF provisioning is available as code; the specification lists the capabilities its
+  contract still lacks. The [architecture view](spec/architecture.md) is a first draft.
 - The [roadmap](docs/plan/planning/in-progress/roadmap.md) is still a template to be filled in.
 - The [architecture decisions](docs/plan/adr/README.md) are listed with their status in the index.
 - `make gates` checks the required tools, the documents and the integrity of the bundled rules and templates for the

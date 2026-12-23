@@ -63,9 +63,9 @@ Identitätsverwaltung. Umfang und Grenzen legt das [Lastenheft](spec/lastenheft.
 - Das [Lastenheft](spec/lastenheft.md) ist ein Entwurf (Version 0.1.0) und nicht abgenommen. Offen sind unter anderem
   die verbindlichen Betriebsgrenzen und das Lastprofil.
 - Die [Spezifikation](spec/specification.md) legt fest, wie Zieladapter eingebunden und gewechselt werden, dazu einzelne
-  Verfahren wie Entzug und Abgleich nach einem Restore. Der Rest ist noch nicht ausgearbeitet. Bis das BLF
-  erweiternde Aufträge je Zielbindung zurückhalten kann, wird kein Ziel zum Schreiben freigegeben; die Spezifikation
-  nennt diese und weitere fehlende Fähigkeiten. Die [Architektur](spec/architecture.md) ist ein erster Entwurf.
+  Verfahren wie Entzug und Abgleich nach einem Restore. Der Rest ist noch nicht ausgearbeitet. Solange es
+  die BLF-Provisionierung nicht als Code gibt, kann in kein Ziel geschrieben werden; die Spezifikation nennt, welche
+  Fähigkeiten ihrem Vertrag noch fehlen. Die [Architektur](spec/architecture.md) ist ein erster Entwurf.
 - Die [Roadmap](docs/plan/planning/in-progress/roadmap.md) ist noch eine unausgefüllte Vorlage.
 - Die [Architekturentscheidungen](docs/plan/adr/README.md) stehen mit ihrem Status im Index.
 - `make gates` prüft die benötigten Werkzeuge, die Dokumente und die Integrität der mitgelieferten Regeln und Vorlagen
