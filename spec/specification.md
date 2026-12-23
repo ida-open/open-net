@@ -55,17 +55,22 @@ Fehler-Code (§4). **Schritte:**
    - die laufende NET-Version liegt im Bereich `netCompatibility`.
 
    Fehlt das Profil oder gilt eine Bedingung nicht, gibt NET den Connector nicht an die BLF weiter. Für diesen
-   `targetKind` gibt es dann in der BLF keinen Connector, und keine seiner Bindungen schreibt. Andere eingebundene
-   Adapter bleiben nutzbar.
+   `targetKind` gibt es dann in der BLF keinen Connector:
+   - Ohne `ACTIVE` Bindung dieses Zieltyps startet die Installation. Keine Bindung des Zieltyps kann freigegeben
+     werden, andere eingebundene Adapter bleiben nutzbar.
+   - Mit einer `ACTIVE` Bindung dieses Zieltyps scheitert die Initialisierung der Installation mit
+     `PORT_NOT_CONFIGURED` (`open-iam:SPEC-675` Nr. 3 b)); kein Adapter schreibt.
 3. **Bindung vorlegen.** NET legt die Bindung über `proposeBinding` (`open-iam:SPEC-675` Nr. 5) mit der Fachdomäne
    `net` vor und führt zu ihr den Bindungsnachweis (`SPEC-004`). Eine vorgelegte Bindung schreibt nicht.
 4. **Eignungsprüfung.** NET liest die Zielumgebung über die Umgebungsabfrage und prüft jede verlangte Fähigkeit nach
-   `SPEC-003`. Ein Nachweis zählt nur, wenn er auf die eingebundene Adapterversion, die eben gelesene Zielumgebung und
-   den Konfigurations-Prüfwert der Bindung lautet. Für die Garantien des `ConnectorDescriptor` gilt die gleiche Regel
-   nach `open-iam:SPEC-678` Nr. 2.
-5. **Freigabe.** Erst nach bestandener Eignungsprüfung ruft NET `approveBinding` auf; die BLF prüft dabei die
-   Überschneidung (`BINDING_OVERLAP`) und das Vier-Augen-Prinzip. NET hält im Bindungsnachweis die freigegebene
-   Adapterversion und Zielumgebung fest.
+   `SPEC-003`. Ein Nachweis zählt nur, wenn er auf die eingebundene `connectorId` und `connectorVersion`, die eben
+   gelesene Zielumgebung und den Konfigurations-Prüfwert der Bindung lautet. Für die Garantien des
+   `ConnectorDescriptor` gilt die gleiche Regel nach `open-iam:SPEC-678` Nr. 2; die Nachweise dazu übergibt der
+   Consumer der BLF-Komposition.
+5. **Freigabe.** Erst nach bestandener Eignungsprüfung ruft NET `approveBinding` im Sicherheitskontext der
+   freigebenden Person auf. Die BLF prüft dabei die Überschneidung (`BINDING_OVERLAP`), das Vier-Augen-Prinzip und die
+   eingebundene Connector-Identität und -Version (`open-iam:SPEC-675` Nr. 5 b)); diese beiden führt allein die
+   BLF-Bindung. NET hält im Bindungsnachweis die freigegebene Zielumgebung fest.
 6. **Betrieb.** Aufträge adressieren Zielressourcen über `ResourceRef` (`open-iam:SPEC-675` Nr. 2). Gleiche
    `externalKey` in verschiedenen Bindungen ohne gemeinsame `coordinationRef` bezeichnen verschiedene Ressourcen; bei
    gemeinsamer `coordinationRef` trägt der Koordinationsnachweis nach LH-FA-08 die Zuordnung.
@@ -87,29 +92,54 @@ Adapter bedient mehrere Zielsysteminstanzen über je eigene Bindungen.
 verlangte Fähigkeit wird nicht durch eine andere Ausprägung ersetzt.
 
 **Grenze:** Der Verwaltungsbereich ist der BLF-`BindingScope` mit einem `container` je Bindung. Wie ein Adapter
-mehrteilige Bereiche abbildet, etwa mehrere Namespaces oder eine Tabelle mit Hooks, und wie zwei Zugangspunkte
-desselben Ziels als Überschneidung erkannt werden, legt dieser Abschnitt nicht fest.
+mehrteilige Bereiche abbildet, etwa mehrere Namespaces oder eine Tabelle mit Hooks, legt dieser Abschnitt nicht fest.
+Zwei Zugangspunkte desselben Ziels erkennt die BLF nur anhand der Zuordnung, die der Betreiber in der Komposition
+angibt; ist die Abgrenzung nicht sicher bestimmbar, verweigert sie die Freigabe (`open-iam:SPEC-675` Nr. 3 a)).
 
 ### LH-FA-13.b — Aktualisierung und Wechsel eines Adapters
 
-**Vorläufig:** Dieser Abschnitt wird an die Prüfung der Connector-Version angepasst, sobald der BLF-Vertrag
-(`SPEC-012`) sie festlegt. Bis dahin ist er nicht Grundlage einer Umsetzung.
+Das Verfahren gilt für eine neue Version des eingebundenen Adapters, für die Rückkehr zu einer früheren Version und
+für einen anderen Adapter desselben `targetKind`. Die Sperre und die Prüfung vor jedem Schreibaufruf liegen in der
+BLF; NET prüft die Eignung und führt durch die erneute Freigabe.
 
-**Eingabe:** eine neue Version des eingebundenen Adapters eines `targetKind` oder ein anderer Adapter für diesen
-Zieltyp. **Ausgabe:** die betroffenen Bindungen wieder `ACTIVE` oder `BLOCKED` mit Fehler-Code. **Schritte:**
+**Eingabe:** eine Komposition, in der sich `connectorId` oder `connectorVersion` des Adapters eines `targetKind`
+geändert hat, und Eignungsnachweise für diese Umsetzung. **Ausgabe:** je betroffener Bindung der BLF-Zustand `ACTIVE`
+mit der neuen Umsetzung oder eine fortbestehende Versionssperre. **Schritte:**
 
-1. Die neue Version ersetzt die bisherige beim Neustart der Installation und durchläuft die Profilprüfung aus
-   LH-FA-13.a, Schritt 2.
-2. Beim Start vergleicht NET je Bindung die eingebundene Adapterversion mit der freigegebenen im Bindungsnachweis
-   (`SPEC-004`). Weicht sie ab, setzt NET die Bindung über `blockBinding` auf `BLOCKED` (`ADAPTER_VERSION_CHANGED`).
-   Bindungen anderer Zieltypen bleiben `ACTIVE`.
-3. Je gesperrter Bindung werden offene Aufträge, Schreibsperren und unbekannte Ausgänge mit den Mechanismen der BLF
-   geklärt (`open-iam:SPEC-677` Nr. 3 und 5), ebenso Ressourcenidentitäten und Eigentumsnachweise.
-4. Die Bindung durchläuft Eignungsprüfung und Freigabe aus LH-FA-13.a, Schritte 4 und 5, für die eingebundene Version.
-   Nachweise der vorigen Version zählen nicht.
+1. **Austausch.** Der Betreiber beendet alle Instanzen der Installation und startet sie mit der neuen Komposition
+   (`open-iam:SPEC-675` Nr. 3 c)). Der Adapter durchläuft die Profilprüfung aus LH-FA-13.a, Schritt 2.
+2. **Versionssperre.** Bei der Initialisierung sperrt die BLF jede `ACTIVE` Bindung, deren freigegebene `connectorId`
+   oder `connectorVersion` von der eingebundenen abweicht, mit `BLOCKED` und `CONNECTOR_VERSION_CHANGED`
+   (`open-iam:SPEC-675` Nr. 3 b)). NET ruft dafür kein `blockBinding` auf: Das wäre eine manuelle Sperre, die nur über
+   `BINDING_REOPEN` endet. Bindungen anderer Zieltypen bleiben `ACTIVE`.
+3. **Bestandsaufnahme vor der Freigabe.** NET stellt je gesperrter Bindung die offenen Aufträge, Schreibsperren und
+   unbekannten Ausgänge sowie die Ressourcen und Eigentumsnachweise aus dem Bestand der BLF zusammen und legt sie den
+   Personen aus Schritt 4 vor. Dabei wird nichts aufgehoben und nicht ins Ziel geschrieben.
+4. **Erneute Vorlage und Freigabe.** Eine berechtigte Person legt dieselbe Bindung über `proposeBinding` erneut vor,
+   mit unveränderter `bindingId`, unverändertem Ziel, Bereich, Klassen und `coordinationRef`. Danach folgen
+   Eignungsprüfung und Freigabe aus LH-FA-13.a, Schritte 4 und 5, durch eine andere Person. Nachweise der vorigen
+   Umsetzung zählen nicht. Ressourcen, Aufträge, Eigentumsnachweise und Schreibsperren bleiben der Bindung zugeordnet
+   (`open-iam:SPEC-675` Nr. 5).
+5. **Klärung unbekannter Ausgänge.** Die Freigabe der Bindung ist keine Schreibfreigabe für eine Ressource mit
+   Schreibsperre. Deren Sperre endet erst unter der wieder `ACTIVE` Bindung, wenn die Nachweise der früheren und der
+   neuen Umsetzung die sichere Fortsetzung gemeinsam tragen (`open-iam:SPEC-677` Nr. 3). Fehlt ein solcher Nachweis,
+   bleibt die Ressource gesperrt; die übrigen Ressourcen der Bindung sind davon nicht betroffen.
+6. **Fortsetzung.** Vor dem ersten Schreibaufruf gleicht die BLF jede Ressource mit der neuen Umsetzung ab
+   (`open-iam:SPEC-675` Nr. 5 b)). Aufträge, die wegen der Versionssperre `QUARANTINED` sind, laufen erst nach einer
+   berechtigten Entscheidung `RESUME` weiter (`open-iam:SPEC-677` Nr. 5).
 
-**Fehlermodi:** Scheitert Schritt 1, gilt LH-FA-13.a, Schritt 2. Scheitern Schritt 3 oder 4, bleibt nur die betroffene
-Bindung `BLOCKED`.
+**Entzüge während der Sperre:** Auch einschränkende Aufträge schreiben bis zur Freigabe nicht. Die BLF meldet sie als
+unerledigt und zusätzlich mit `PROTECTIVE_MEASURE_BLOCKED` (`open-iam:SPEC-677` Nr. 2 a)).
+
+**Fehlermodi:** Scheitert Schritt 1, gilt LH-FA-13.a, Schritt 2: Solange eine Bindung des Zieltyps `ACTIVE` ist,
+startet die Installation erst mit einem kompatiblen Adapter, etwa der bisherigen Version. Scheitert Schritt 4, bleibt
+die Versionssperre der betroffenen Bindung bestehen. Besteht daneben ein anderer Sperrgrund, etwa eine manuelle Sperre
+oder `BINDING_OVERLAP`, muss auch er behoben sein, bevor die BLF freigibt.
+
+**Grenze:** Verglichen werden die Texte von `connectorId` und `connectorVersion`, nicht das Artefakt. Ein neu gebautes
+Artefakt mit unveränderter Version löst keine Sperre aus. Ein Adapterprojekt vergibt deshalb für jedes veröffentlichte
+Artefakt eine eigene `connectorVersion`, etwa über die Build-Metadaten; Herkunft und Integrität des Artefakts prüft der
+Build des Consumers.
 
 ---
 
@@ -127,11 +157,12 @@ Die Schemas nennen Felder und Typen in der Notation der BLF-Spezifikation, keine
 ### SPEC-001 — Netzwerkprofil eines Adapters
 
 Liefert der Adapter neben seinem `ConnectorDescriptor`. Das Profil ist Selbstauskunft und begründet allein keine
-Freigabe. Was der `ConnectorDescriptor` trägt, wiederholt es nicht.
+Freigabe. Identität und Version des Adapters stehen allein im `ConnectorDescriptor` (`connectorId`,
+`connectorVersion`); `targetKind` ordnet beide einander zu.
 
 ```text
 NetworkTargetProfile {
-  targetKind: Text, adapterVersion: Text, netContractVersion: Text, netCompatibility: Text,
+  targetKind: Text, netContractVersion: Text, netCompatibility: Text,
   ruleClasses: List<Text>, addressFamilies: Set<IPV4 | IPV6>, ruleCombination: Set<ADDITIVE | PRIORITY>,
   priorityRange: IntRange?, portRanges: Boolean, isolation: NONE | DEFAULT_DENY_IN_SCOPE,
   returnTraffic: STATEFUL | STATELESS | UNSUPPORTED,
@@ -160,8 +191,10 @@ NetworkEnvironmentProbe {
 EnvironmentResult = READ { values: Map<Text, Text> } | UNREADABLE { code: ErrorCode }
 ```
 
-`TargetSession` ist die der BLF (`open-iam:SPEC-678` Nr. 1). `READ.values` enthält genau die Schlüssel aus
-`environmentKeys`; fehlt einer oder kommt einer hinzu, gilt das Ergebnis als `UNREADABLE`.
+`TargetSession` ist die der BLF (`open-iam:SPEC-678` Nr. 1). Für die Umgebungsabfrage bildet NET sie selbst, auch für
+eine noch nicht freigegebene Bindung, und übergibt sie nur an die Umgebungsabfrage, nicht an den Connector.
+`READ.values` enthält genau die Schlüssel aus `environmentKeys`; fehlt einer oder kommt einer hinzu, gilt das Ergebnis
+als `UNREADABLE`.
 
 ### SPEC-003 — Verlangte Fähigkeiten
 
@@ -189,21 +222,22 @@ Führt NET je BLF-Bindung; die Bindung selbst ist das BLF-`TargetBinding`.
 ```text
 NetBindingRecord {
   bindingId: Text, targetKind: Text, configDigest: Text, requiredCapabilities: Set<Capability>,
-  approvedAdapterVersion: Text?, approvedEnvironment: Map<Text, Text>?, environmentCurrent: Boolean,
+  approvedEnvironment: Map<Text, Text>?, environmentCurrent: Boolean,
   evidence: List<Evidence>
 }
-Evidence { capability: Capability, adapterVersion: Text, targetEnvironment: Map<Text, Text>, configDigest: Text,
-           source: Text }
+Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, targetEnvironment: Map<Text, Text>,
+           configDigest: Text, source: Text }
 ```
 
 - `Capability` ist ein Wert aus `SPEC-003`.
 - `configDigest` ist der Prüfwert der Bindungskonfiguration ohne Zugangsdaten.
-- `approvedAdapterVersion` und `approvedEnvironment` setzt NET bei der Freigabe; vor der ersten Freigabe fehlen sie.
+- `approvedEnvironment` setzt NET bei jeder Freigabe; vor der ersten fehlt es. Die freigegebene `connectorId` und
+  `connectorVersion` stehen im BLF-`TargetBinding`.
 - `environmentCurrent` ist `false`, solange die gelesene Zielumgebung von `approvedEnvironment` abweicht oder nicht
   lesbar ist (LH-FA-13.a, Schritt 7).
-- Ein `Evidence`-Eintrag zählt bei einer Eignungsprüfung nur, wenn `adapterVersion` gleich der eingebundenen
-  Adapterversion, `targetEnvironment` gleich der eben gelesenen Zielumgebung und `configDigest` gleich dem der Bindung
-  ist. `source` nennt den Testlauf oder das Nachweisdokument.
+- Ein `Evidence`-Eintrag zählt bei einer Eignungsprüfung nur, wenn `connectorId` und `connectorVersion`
+  textgleich mit denen der eingebundenen Umsetzung sind, `targetEnvironment` gleich der eben gelesenen Zielumgebung und
+  `configDigest` gleich dem der Bindung ist. `source` nennt den Testlauf oder das Nachweisdokument.
 
 ## 3. Defaults und Konstanten
 <!-- 
@@ -228,7 +262,8 @@ sonst hätte eine ADR, die die Fehlerbehandlung schärft, kein Ziel
 -->
 
 Die Codes ergänzen die Fehlercodes der BLF-Provisionierung (`open-iam:SPEC-681`). Jede Abweisung wird auditiert und
-lässt andere Zieltypen und Bindungen unverändert.
+lässt andere Zieltypen und Bindungen unverändert; die Ausnahme bei `SPEC-005` und `SPEC-006` mit einer `ACTIVE` Bindung
+des Zieltyps steht in LH-FA-13.a, Schritt 2.
 
 | ID | Code | Bedingung | Aktion |
 | --- | --- | --- | --- |
@@ -236,7 +271,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-006` | `NET_CONTRACT_INCOMPATIBLE` | Profilprüfung (LH-FA-13.a, Schritt 2) scheitert | Nicht an BLF übergeben |
 | `SPEC-007` | `CAPABILITY_NOT_DECLARED` | Profilwert erfüllt Fähigkeit nicht (`SPEC-003`) | Keine Freigabe |
 | `SPEC-008` | `CAPABILITY_NOT_EVIDENCED` | Kein passender `Evidence`-Eintrag | Keine Freigabe |
-| `SPEC-009` | `ADAPTER_VERSION_CHANGED` | Eingebundene Version weicht von der freigegebenen ab | Bindung `BLOCKED` |
+| `SPEC-009` | *zurückgezogen* | Gemeldet als `CONNECTOR_VERSION_CHANGED` der BLF (`open-iam:SPEC-681`) | — |
 | `SPEC-010` | `TARGET_ENVIRONMENT_CHANGED` | Zielumgebung weicht von der freigegebenen ab | Keine Erweiterung |
 | `SPEC-011` | `TARGET_ENVIRONMENT_UNREADABLE` | Umgebungsabfrage liefert `UNREADABLE` | Keine Erweiterung |
 
@@ -253,7 +288,7 @@ Noch keine Festlegungen.
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
-| `SPEC-012` | `blf-provisioning-api` | open-iam `b2e6a5467` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
+| `SPEC-012` | `blf-provisioning-api` | open-iam `1f2fe8d6b` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen
 den diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -285,3 +320,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | Datum      | Änderung                                                                        |
 | ---------- | ------------------------------------------------------------------------------- |
 | 2026-12-19 | Einbindung, Aktualisierung und Wechsel von Adaptern auf der BLF-Provisionierung |
+| 2026-12-23 | Adapterwechsel auf die Connector-Version der BLF-Zielbindung gestützt           |
