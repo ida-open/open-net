@@ -51,9 +51,12 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 3. Unmittelbar nach dieser Transaktion erteilt NET für jede Ressource, die ganz entfernt werden soll, die Löschvorgabe
    nach LH-FA-05.a, Schritt 3. Gibt es zu ihr noch keinen Eigentumsnachweis, erteilt NET sie, sobald einer vorliegt.
    Eine Einschränkung einzelner Inhalte braucht keine Löschvorgabe. Solange der Vertrag dafür keine Form nennt
-   (`SPEC-036`), entfernt die Schutzmaßnahme die ganze Ressource.
-4. Der Zugriff gilt als offen, bis der Entzug verifiziert ist. Hält die BLF die Schutzmaßnahme auf, eskaliert NET
-   (LH-FA-10).
+   (`SPEC-036`), entfernt die Schutzmaßnahme die ganze Ressource. Für eine Klasse mit `absenceGrants = true` gelten
+   diese Löschvorgabe und der Bedarf mit `protective` nicht, weil beide auf das Löschen zielen und das Zugriff öffnen
+   kann. NET ersetzt dort in der Transaktion aus Schritt 2 alle Bedarfe der Ressource durch einen einzigen ohne
+   erlaubende Inhalte (LH-FA-05.a) und leitet keinen anderen für sie ab, solange die Anordnung gilt. Eine noch nicht
+   vorhandene Ressource legt NET dafür nicht an.
+4. Der Zugriff gilt als offen, bis der Entzug verifiziert ist. Hält die BLF den Entzug auf, eskaliert NET (LH-FA-10).
 5. Eine Anordnung gilt, bis eine berechtigte Person sie aufhebt. Verlangt eine gültige Freigabe, was die Anordnung
    einschränkt, ist die Aufhebung eine Erweiterung und braucht die Genehmigung nach LH-FA-04. Bei jeder neuen Freigabe
    für die Ressource zeigt NET, dass die Schutzmaßnahme sie aufhält.
@@ -68,7 +71,9 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
    aufgezeichnet. Die Genehmigung bleibt bestehen, und der Gesamtstatus weist sie als nicht umgesetzt aus.
 2. NET zeichnet die fachliche Änderung, die neuen und die entfallenen Bedarfe in einer Transaktion auf. Ein Entzug wird
    auch aufgezeichnet, wenn ein anderer Bedarf derselben Ableitung abgewiesen wurde. Änderungen an derselben Ressource
-   laufen nacheinander.
+   laufen nacheinander. Scheitert die Transaktion mit `FIELD_NOT_MANAGED`, etwa weil gleichzeitig eine neue Fassung der
+   Bindung freigegeben wurde, leitet NET neu ab. Kann ein neuer Bedarf auch dann nicht aufgezeichnet werden, zeichnet
+   NET die Entfälle ohne ihn auf.
 3. Hat eine Ressource danach keinen Bedarf mehr, der sie verlangt, erteilt NET unmittelbar nach dem Commit die
    Löschvorgabe über `releaseRemoval` (`open-iam:SPEC-675` Nr. 2 c)). Sie nennt genau die Bedarfe, die dann noch leben,
    also keinen oder die Schutzmaßnahme und die Bedarfe, denen sie vorgeht.
@@ -79,10 +84,12 @@ der jeweils aktuellen Liste, auch nach `OBJECT_VERSION_CONFLICT` und nach einem 
 über `bindingResources` mit `openOnly`. Entsteht vorher ein neuer Bedarf für die Ressource, ist nichts zu löschen.
 
 **Entfernen, das Zugriff öffnet:** Bei einer Klasse mit `absenceGrants = true` kann das Löschen einer Regel Zugriff
-öffnen, etwa weil ein Workload nur isoliert ist, solange ihn eine Regel auswählt.
+öffnen, etwa weil ein Workload nur isoliert ist, solange ihn eine Regel auswählt. Das gilt für jeden Weg zum Löschen,
+auch für den Notfallentzug (LH-FA-04.a) und für verwaiste Ressourcen.
 
 - NET lässt den letzten Bedarf einer solchen Ressource nicht ersatzlos entfallen. Es ersetzt ihn in derselben
-  Transaktion durch einen Bedarf ohne erlaubende Inhalte. Damit endet der Zugriff, und die Isolation bleibt.
+  Transaktion durch einen Bedarf ohne erlaubende Inhalte, den das Ziel als „nichts erlaubt“ umsetzt. Damit endet der
+  Zugriff, und die Isolation bleibt.
 - Diesen Bedarf lässt NET erst entfallen, wenn eine andere verifizierte verwaltete Ressource die Isolation herstellt
   oder eine berechtigte Person die Öffnung nach LH-FA-04 genehmigt hat. Danach folgt die Löschvorgabe.
 
@@ -98,6 +105,8 @@ und e)); NET zeigt sie als offen.
 - Entsteht kein Beleg, weil die Menge der BLF abweicht, übergibt NET die Bedarfe je Ressource (`open-iam:SPEC-676`
   Nr. 1 a) (2)). So hält eine Abweichung nur die Entfernungen ihrer eigenen Ressource auf. NET meldet diese Ressource
   und eskaliert (LH-FA-10).
+- Dasselbe gilt für jede später angelegte Ressource, die die BLF mit `removalWithheld` meldet. NET ermittelt sie einzeln
+  nach, sobald es das liest.
 
 **Verwaiste Ressource:** Eine eigene Ressource, zu der es keine Freigabe gibt, meldet die BLF mit `ORPHANED`. Das
 geschieht etwa nach einem Restore, wenn die Freigabe erst nach der Sicherung entstand. NET zeigt den Zugriff als offene
@@ -105,7 +114,8 @@ Exposition und eskaliert (LH-FA-10), bis die Ressource entfernt ist.
 
 - **Mit `resourceId`:** Die Ressource steht im Bestand der BLF. NET erteilt die Löschvorgabe mit leerer Liste, in einem
   ungeprüften Mandanten erst nach der Bestätigung (LH-FA-11.a). Hat der Restore einen beendeten Bedarf zurückgebracht,
-  lässt NET ihn vorher erneut entfallen.
+  lässt NET ihn vorher erneut entfallen. Bei einer Klasse mit `absenceGrants = true` erfasst NET statt der Löschvorgabe
+  einen Bedarf ohne erlaubende Inhalte; für ihn gilt der Absatz „Entfernen, das Zugriff öffnet“.
 - **Ohne `resourceId`:** Die Ressource wurde erst nach der Sicherung angelegt. NET kann sie weder benennen noch
   entfernen (`SPEC-034`). Der Betreiber prüft das Ziel und entfernt dort, was keine Freigabe hat
   (LH-FA-11.a, Schritt 5).
@@ -146,10 +156,10 @@ Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, we
    Bindung, legt es sie still oder gibt es eine neue Fassung frei, führt die BLF die Transaktion. NET schreibt den
    Eintrag dann vorher in einer eigenen. Nach der Sperre (`blockBinding`) oder Stilllegung (`retireBinding`) vermerkt
    NET am Eintrag, dass sie vollzogen ist. Fehlt der Vermerk beim Start, etwa nach einem Abbruch oder einem Restore,
-   holt NET sie nach. Bis dahin ruhen die erweiternden Aufträge dieser Bindung (`SPEC-037`). Scheitert das Nachholen,
-   wiederholt NET es und eskaliert (LH-FA-10). Ohne Sperre oder Stilllegung erledigt ist der Eintrag nur in zwei Fällen:
-   Die BLF lehnt eine Stilllegung mit `BINDING_IN_USE` ab, oder eine berechtigte Person hat die Bindung danach erneut
-   freigegeben (LH-FA-13.a, Schritt 5). NET vermerkt das am Eintrag.
+   holt NET sie nach. Bis dahin ruhen die erweiternden Aufträge dieser Bindung (`SPEC-037`). Solange ein solcher Eintrag
+   offen ist, gibt NET weder die Bindung noch ihre Ablösung frei. Vor jedem Versuch liest NET die Bindung. Ist sie schon
+   `RETIRED`, ist der Eintrag erledigt, ebenso wenn die BLF eine Stilllegung mit `BINDING_IN_USE` ablehnt. NET vermerkt
+   das am Eintrag. Scheitert das Nachholen sonst, wiederholt NET es und eskaliert (LH-FA-10).
 2. **Übertragen.** Nach dem Commit überträgt NET den Eintrag in das Protokoll, wiederholt das bis zum Erfolg und
    vermerkt ihn dann als übertragen. Die Verengung wirkt unabhängig davon; einen Rückstand meldet NET.
 3. **Vergleichen.** Nach jeder Initialisierung vergleicht NET je Mandant Datenhaltung und Protokoll. Einträge, die älter
@@ -179,14 +189,18 @@ Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, we
    - Fehlt eine belegte Schutzmaßnahme im wiederhergestellten Stand, ordnet die Person sie neu an, auch für eine noch
      nicht vorhandene Ressource, oder sie hebt sie auf. Welche Ressource gemeint war, sagt der Eintrag nicht. Die
      Aufhebung braucht deshalb immer die Genehmigung nach LH-FA-04.
+   - Ein unbekannter Eintrag zu einer Bindung verlangt immer einen Entscheid, auch wenn die Datenhaltung sie nicht
+     kennt. Sie kann eine Bindung abgelöst haben, die der Restore zurückgebracht hat (LH-FA-13.b). Die Person
+     entscheidet dann für jede Bindung am selben Ziel, ob die Verengung auch sie betrifft.
    - Kein eigener Entscheid ist nötig, wenn die Datenhaltung ein anderes Objekt nicht enthält, wenn NET die Freigabe
      nach Schritt 4 beendet hat oder wenn eine Quelle die Zuordnung verengt hatte (`origin = SOURCE`) und sie nach
      dieser Initialisierung neu geliefert hat.
    - Der Betreiber weist je Zielbindung nach, dass er im Ziel geprüft hat, was seit der Sicherung angelegt wurde. NET
      zeigt dazu, wie viele fremde Objekte die Bestandsaufnahme zählt; eigene, die der Bestand der BLF nicht kennt, sind
      darin nicht unterschieden (`SPEC-034`). Ohne diesen Nachweis scheitert die Bestätigung.
-   - Eine Genehmigung, die vor dem Restore erteilt und noch nicht verbraucht ist, gilt erst, wenn sie erneut erteilt ist
-     (`open-iam:SPEC-446` Nr. 7 e)).
+   - Eine noch nicht verbrauchte Genehmigung gilt nur weiter, wenn sie erteilt wurde, nachdem NET den Mandanten als
+     ungeprüft festgestellt hat; jede ältere ist neu zu erteilen. Bei einem angegebenen Restore erkennt NET ältere auch
+     an `lastRestoreId` (`open-iam:SPEC-446` Nr. 7 e)).
    - Mit der Bestätigung des ganzen Bestands übernimmt NET in einer Transaktion die unbekannten Einträge in die
      Datenhaltung, stellt fehlende Einträge des Protokolls zur erneuten Übertragung an, beendet den ungeprüften Zustand
      und auditiert das. Sie scheitert, solange ein unbekannter Eintrag nicht entschieden ist, auch wenn er erst nach der
@@ -267,20 +281,26 @@ Fehler-Code (§4). **Schritte:**
    Connector-Identität und -Version und deren Nachweise für den `configurationDigest` (`open-iam:SPEC-675` Nr. 5 b)).
    - NET zeigt der freigebenden Person die Klassen in `unguardedClasses`. Dort laufen nur Entzüge, und ein Entzug kann
      einen fremden Bereich treffen, der unmittelbar vorher hinzukam.
-   - NET hält im Bindungsnachweis die bei der Eignungsprüfung gelesene Zielumgebung als freigegeben fest. Ist die Lesung
-     dabei älter als `NET_ENVIRONMENT_MAX_AGE` oder der Bindungsnachweis inzwischen geändert, wiederholt NET zuerst
-     Schritt 4.
+   - Die geprüfte Fassung und die dabei gelesene Zielumgebung stehen vor dem Aufruf als `proposed` im Bindungsnachweis.
+     Ist die Lesung älter als `NET_ENVIRONMENT_MAX_AGE` oder der Bindungsnachweis inzwischen geändert, wiederholt NET
+     zuerst Schritt 4.
+   - Erst nach der Freigabe durch die BLF macht NET `proposed` zu `current` und löscht `confirmationRequired`. Bricht
+     NET dazwischen ab, liest es beim Start und im laufenden Betrieb die Bindung: Gilt in der BLF die Fassung aus
+     `proposed`, holt NET die Übernahme nach; sonst bleibt `current` unverändert. Bis dahin ruhen die erweiternden
+     Aufträge.
+   - Vor dem Ende des Vergleichs nach LH-FA-11.a, Schritt 3 gibt NET keine Bindung frei.
    - Die Freigabe löscht die letzte Bestätigung der Umgebung in der BLF. NET liest die Zielumgebung danach erneut und
      bestätigt sie nach Schritt 7; bis dahin ruhen die erweiternden Aufträge.
 6. **Betrieb.** Aufträge adressieren Zielressourcen über `ResourceRef` (`open-iam:SPEC-675` Nr. 2). Gleiche
    `externalKey` in verschiedenen Bindungen ohne gemeinsame `coordinationRef` bezeichnen verschiedene Ressourcen; bei
    gemeinsamer `coordinationRef` trägt der Koordinationsnachweis nach LH-FA-08 die Zuordnung.
-   - **Prüfung eines Bedarfs.** Bevor NET einen Bedarf aufzeichnet, prüft es ihn gegen Bindung und Netzwerkprofil. Er
-     darf nur Fähigkeiten nutzen, die die Bindung verlangt und die damit nachgewiesen sind; ein IPv6-Bedarf braucht
-     also `ADDRESS_FAMILY_IPV6` in `requiredCapabilities`. Sonst gilt `CAPABILITY_NOT_EVIDENCED`, ebenso für
-     einen Bedarf, der einer Klasse in `unguardedClasses` etwas hinzufügt. Trifft eine
-     Einschränkung des Profils zu (`SPEC-001`), gilt `PARAMETER_NOT_SUPPORTED`. In beiden Fällen zeichnet NET den Bedarf
-     nicht auf.
+   - **Prüfung eines Bedarfs.** Bevor NET einen Bedarf aufzeichnet, prüft es ihn gegen die geltende Fassung der Bindung
+     (`current` in `SPEC-004`) und das Netzwerkprofil. Jeder Teil, den er nennt, muss zur geltenden Fassung gehören,
+     sonst gilt `PARTS_NOT_COVERED`. Er darf nur Fähigkeiten nutzen, die die Bindung verlangt und die damit nachgewiesen
+     sind; ein IPv6-Bedarf braucht also `ADDRESS_FAMILY_IPV6` in `requiredCapabilities`. Sonst gilt
+     `CAPABILITY_NOT_EVIDENCED`, ebenso für einen Bedarf, der einer Klasse in `unguardedClasses` etwas hinzufügt. Trifft
+     eine Einschränkung des Profils zu (`SPEC-001`), gilt `PARAMETER_NOT_SUPPORTED`. In allen Fällen zeichnet NET den
+     Bedarf nicht auf.
    - **Entfernen.** Endet der letzte Bedarf einer Ressource durch Entzug, Ablauf oder ausbleibende Rezertifizierung,
      erteilt NET die Löschvorgabe nach LH-FA-05.a. Die Ressourcenklassen von NET tragen dafür `onLastDemand = REMOVE`
      und ein freigegebenes `DELETE`. Den Vollständigkeitsbeleg stellt NET durch den Aufbau aus seinem eigenen Bestand
@@ -303,11 +323,12 @@ Fehler-Code (§4). **Schritte:**
    Ist sie nicht belegt, gilt die **Umgebungssperre** der Bindung:
    - Die Isolationsaussage der Bindung ist nicht mehr aktuell (LH-FA-07). NET zeigt sie nur mit dem Zeitpunkt der
      letzten Lesung an.
-   - Kein erweiternder Schreibaufruf wird mehr freigegeben, auch keiner aus einer Driftkorrektur. Entzüge und verengende
-     Korrekturen laufen weiter. Aufhalten und Fortsetzen der Aufträge ist Aufgabe der BLF (`open-iam:SPEC-677` Nr. 6):
-     Jede übereinstimmende Lesung meldet NET mit `confirmEnvironment` und ihrem Beginn als `observedAt`; bleibt sie
-     länger als `confirmationMaxAge` aus, hält die BLF von selbst auf. Für die übrigen Fälle setzt NET die Ursachen nach
-     `SPEC-037`.
+   - Bei einer Abweichung und einem abgelaufenen Nachweis wird sofort kein erweiternder Schreibaufruf mehr freigegeben,
+     auch keiner aus einer Driftkorrektur. Ist die Umgebung nur nicht lesbar, gilt das spätestens, wenn die letzte
+     Bestätigung älter als `NET_ENVIRONMENT_MAX_AGE` ist. Entzüge und verengende Korrekturen laufen weiter. Aufhalten
+     und Fortsetzen der Aufträge ist Aufgabe der BLF (`open-iam:SPEC-677` Nr. 6): Jede übereinstimmende Lesung meldet
+     NET mit `confirmEnvironment` und ihrem Beginn als `observedAt`; bleibt sie länger als `confirmationMaxAge` aus,
+     hält die BLF von selbst auf. Für Abweichung und abgelaufenen Nachweis setzt NET die Ursache nach `SPEC-037`.
    - NET zeichnet genehmigte Bedarfe und Entzüge weiter auf. `ReleaseCheck` (`open-iam:SPEC-674` Nr. 3 b)) antwortet
      allein nach der fachlichen Freigabe, weil er für eine ganze Sollversion gilt und sonst auch deren Entzüge verwürfe.
    - Die BLF-Bindung bleibt `ACTIVE`.
@@ -327,6 +348,10 @@ Fehler-Code (§4). **Schritte:**
    - Ein Teil lässt sich nur entfernen, wenn ihn keine Ressource mit lebendem Bedarf und keine offene berührt, sonst
      `BINDING_IN_USE`. NET zeigt vorher, welche Freigaben daran hängen. `leftParts` nutzt NET nicht, weil danach Regeln
      ohne Verwaltung im Ziel stehen blieben.
+
+   - Ändern sich allein `requiredCapabilities`, `writeResponsibility` oder `probeSecrets`, ändert sich in der BLF
+     nichts. NET führt die Änderung dann als `proposed`, prüft nach Schritt 4 und übernimmt sie mit einer Bestätigung
+     nach Schritt 8. Entzieht der Betreiber die Schreibverantwortung, gilt das für `current` sofort.
 
 **Mehrere Adapter und Instanzen:** Eine Installation bindet Adapter verschiedener `targetKind` nebeneinander ein. Ein
 Adapter bedient mehrere Zielsysteminstanzen über je eigene Bindungen.
@@ -389,12 +414,15 @@ mit der neuen Umsetzung oder eine fortbestehende Versionssperre. **Schritte:**
    unbekannten Ausgänge sowie die Ressourcen und Eigentumsnachweise zusammen und legt sie den Personen aus Schritt 4
    vor. Es liest sie über `binding` und `bindingResources` (`open-iam:SPEC-675` Nr. 5 f)). Dabei wird nichts aufgehoben
    und nicht ins Ziel geschrieben.
-4. **Erneute Vorlage und Freigabe.** Eine berechtigte Person legt dieselbe Bindung über `proposeBinding` erneut vor,
-   mit unveränderter `bindingId`, unverändertem Ziel, unveränderten Klassen und unveränderter `coordinationRef`. Danach
+4. **Erneute Vorlage und Freigabe.** Eine berechtigte Person legt dieselbe Bindung über `proposeBinding` erneut vor, mit
+   unveränderter `bindingId`, unverändertem Ziel, unveränderten Klassen und unveränderter `coordinationRef`. Danach
    folgen Eignungsprüfung und Freigabe aus LH-FA-13.a, Schritte 4 und 5, durch eine andere Person. Nachweise der vorigen
    Umsetzung zählen nicht. Zusätzlich muss belegt sein, dass die neue Umsetzung die Objekte der bisherigen wiederfindet
-   (`PTC-CT-08`), sonst `CAPABILITY_MISSING`. Ressourcen, Aufträge, Eigentumsnachweise und Schreibsperren bleiben der
-   Bindung zugeordnet (`open-iam:SPEC-675` Nr. 5).
+   (`PTC-CT-08`). Die BLF verlangt das bei anderer `connectorId` oder anderem `configurationDigest`, sonst
+   `CAPABILITY_MISSING`. Ändert sich allein die `connectorVersion`, prüft NET den Nachweis selbst (`successions` in
+   `SPEC-004`), sonst `SUCCESSION_NOT_EVIDENCED`. Kehrt die zuletzt freigegebene Umsetzung zurück, ist keiner nötig.
+   Ressourcen, Aufträge, Eigentumsnachweise und Schreibsperren bleiben der Bindung zugeordnet (`open-iam:SPEC-675` Nr.
+   5).
 5. **Klärung unbekannter Ausgänge.** Die Freigabe der Bindung ist keine Schreibfreigabe für eine Ressource mit
    Schreibsperre. Deren Sperre endet erst unter der wieder `ACTIVE` Bindung, wenn die Nachweise der früheren und der
    neuen Umsetzung die sichere Fortsetzung gemeinsam tragen (`open-iam:SPEC-677` Nr. 3). Ein Entzug läuft trotz der
@@ -405,13 +433,17 @@ mit der neuen Umsetzung oder eine fortbestehende Versionssperre. **Schritte:**
 
 **Ablösung:** Bei geänderten Klassen legt eine berechtigte Person eine neue Bindung am selben Ziel mit denselben Teilen
 und derselben `coordinationRef` vor, die in `replaces` die bisherige nennt (`open-iam:SPEC-675` Nr. 7). Vorher gilt
-Schritt 3, danach LH-FA-13.a, Schritte 4 und 5.
+Schritt 3, danach LH-FA-13.a, Schritte 4 und 5. Zwei Bedingungen prüft die BLF zusätzlich (`open-iam:SPEC-675`
+Nr. 7 b)): Der Nachweis `PTC-CT-08` gilt für die bisherige und die neue Umsetzung, sonst `CAPABILITY_MISSING`. Und der
+Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisherige welche hatte, sonst
+`BINDING_VIOLATION`. Ändert sich dabei die `connectorVersion`, gilt auch hier die Prüfung durch NET nach Schritt 4.
 
 - Mit der Freigabe wird die bisherige `RETIRED`. Ressourcen, Bedarfe, Eigentum, Aufträge und Sperren gehen auf die neue
   über, `resourceId` bleibt.
 - Hat eine geänderte Klasse noch eine offene Ressource, ist die Freigabe `BINDING_IN_USE`. NET zeigt, was offen ist.
 - NET führt den Bindungsnachweis der neuen Bindung neu und überträgt keine Nachweise. Einträge des Verengungsprotokolls
-  zur bisherigen Bindung gelten für die neue mit.
+  zur bisherigen Bindung gelten für die neue mit. Die Ursachen für das Zurückhalten gehen mit über; NET gleicht sie
+  danach ab (`SPEC-037`).
 
 **Entzüge während der Sperre:** Auch einschränkende Aufträge schreiben während der Versionssperre nicht; danach gilt für
 sie Schritt 6. NET erkennt blockierte Entzüge am Stand der Ressource (`bindingResources` mit `openOnly`), nicht an
@@ -533,11 +565,16 @@ Führt NET je BLF-Bindung; die Bindung selbst ist das BLF-`TargetBinding`.
 
 ```text
 NetBindingRecord {
-  bindingId: Text, targetKind: Text, requiredCapabilities: Set<Capability>,
-  probeSecrets: SecretRef, writeResponsibility: WriteResponsibility?, approvedEnvironment: Map<Text, Text>?,
-  lastReading: EnvironmentReading?, confirmationRequired: Boolean,
-  evidence: List<Evidence>, version: Long
+  bindingId: Text, targetKind: Text, current: BindingRevision?, proposed: BindingRevision?,
+  lastReading: EnvironmentReading?, confirmationRequired: Boolean, version: Long
 }
+BindingRevision {
+  connectorId: Text, connectorVersion: Text, scope: BindingScope, configDigest: Text?,
+  requiredCapabilities: Set<Capability>, probeSecrets: SecretRef, writeResponsibility: WriteResponsibility?,
+  approvedEnvironment: Map<Text, Text>?, evidence: List<Evidence>, successions: List<SuccessionEvidence>
+}
+SuccessionEvidence { fromConnectorId: Text, fromConnectorVersion: Text, toConnectorId: Text, toConnectorVersion: Text,
+                     source: Text }
 EnvironmentReading { startedAt: Instant, result: MATCH | DEVIATION | UNREADABLE }
 WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: BindingScope, configDigest: Text?,
                       coordinationRef: Text?, source: Text }
@@ -545,18 +582,26 @@ Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, ta
            configDigest: Text?, bindingId: Text?, validUntil: Instant?, source: Text }
 ```
 
+- `current` gehört zur geltenden Fassung der Bindung, `proposed` zur vorgelegten. Bedarfe, Lesungen und die
+  Umgebungssperre richten sich allein nach `current`; vor der ersten Freigabe fehlt es. Eignungsprüfung und Freigabe
+  gelten `proposed`, die Bestätigung nach LH-FA-13.a, Schritt 8 gilt `current`.
+- `connectorId`, `connectorVersion`, `scope` und `configDigest` hält NET fest, um nach einem Abbruch die freigegebene
+  Fassung wiederzuerkennen und die bisherige Umsetzung zu kennen. Maßgeblich für jedes Schreiben ist das
+  BLF-`TargetBinding`.
+- Ein `successions`-Eintrag belegt `PTC-CT-08` für den Wechsel von der einen auf die andere Umsetzung. Er zählt nur,
+  wenn beide Angaben textgleich mit `current` und `proposed` sind, bei einer Ablösung mit `current` der bisherigen
+  Bindung.
 - `Capability` ist ein Wert aus `SPEC-003`.
 - `probeSecrets` verweist auf eine eigene technische Identität, die im Ziel nur lesen darf, nie auf die
   Schreibidentität, die der Betreiber der Bindung zuordnet. Die Rechte der Identitäten im Ziel vergibt der Betreiber.
 - `writeResponsibility` gilt nur, wenn `target` und `scope` denen der Bindung gleichen, `configDigest` dem
   `configurationDigest` der geprüften Fassung und bei `COORDINATED` auch `coordinationRef`. `source` nennt das
   Nachweisdokument des Betreibers.
-- `approvedEnvironment` setzt NET bei jeder Freigabe und jeder Bestätigung (LH-FA-13.a, Schritte 5, 8 und 9). Vor der
-  ersten Freigabe fehlt es. Freigegebene `connectorId`, `connectorVersion` und Konfiguration stehen allein im
-  BLF-`TargetBinding`.
-- `lastReading` ist das Ergebnis der zuletzt **begonnenen** Lesung gegen `approvedEnvironment`; das Ergebnis einer
-  früher begonnenen überschreibt es nicht. `DEVIATION` setzt `confirmationRequired` in derselben Transaktion, gleich
-  welche Lesung zuletzt begann.
+- `approvedEnvironment` ist in `proposed` die bei der Eignungsprüfung gelesene Umgebung und in `current` die
+  freigegebene. Eine Bestätigung setzt sie in `current` neu (LH-FA-13.a, Schritt 8).
+- `lastReading` ist das Ergebnis der zuletzt **begonnenen** Lesung gegen `approvedEnvironment` in `current`; das
+  Ergebnis einer früher begonnenen überschreibt es nicht. `DEVIATION` setzt `confirmationRequired` in derselben
+  Transaktion, gleich welche Lesung zuletzt begann.
 - `confirmationRequired` löscht nur eine Freigabe oder Bestätigung.
 - Jede Änderung am Bindungsnachweis nutzt den erwarteten Stand `version` und erhöht ihn. Eine Freigabe oder Bestätigung
   auf einem überholten Stand scheitert, damit sie keine neuere Abweichung überdeckt.
@@ -623,19 +668,23 @@ Nr. 6). Jede Ursache wirkt für sich; endet eine, wirken die anderen weiter.
 
 | Ursache | Beginnt | Endet |
 | --- | --- | --- |
-| `NET_START_CHECK` | bei jeder Initialisierung, für jede Bindung | wenn nach dem Zeitpunkt der Ursache der Vergleich nach LH-FA-11.a, Schritt 3 abgeschlossen ist, eine danach begonnene Umgebungslesung `MATCH` oder `DEVIATION` ergab und jede daraus folgende Ursache gesetzt ist |
+| `NET_START_CHECK` | bei jeder Initialisierung, für jede Bindung | wenn dieselbe Instanz seit ihrer letzten Initialisierung den Vergleich nach LH-FA-11.a, Schritt 3 begonnen und abgeschlossen hat, eine von ihr danach begonnene Umgebungslesung `MATCH` oder `DEVIATION` ergab und jede daraus folgende Ursache gesetzt ist |
 | `NET_RESTORE_UNCONFIRMED` | wenn der Mandant ungeprüft ist | wenn er geprüft ist (LH-FA-11.a, Schritte 3 und 5) |
 | `NET_ENVIRONMENT_UNCONFIRMED` | mit `confirmationRequired` (`SPEC-004`) | mit der Bestätigung oder Freigabe, die `confirmationRequired` löscht |
 | `NET_BINDING_LOCK_PENDING` | wenn eine eingetragene Sperre oder Stilllegung nicht vollzogen ist | wenn sie vollzogen oder der Eintrag erledigt ist (LH-FA-11.a, Schritt 1) |
 
 - `NET_START_CHECK` nennt NET über `InitializationHoldCheck` (`open-iam:SPEC-674` Nr. 3 e)). So ruht jede Erweiterung,
-  bevor die BLF nach dem Start Aufträge bearbeitet. Beenden darf sie jede laufende Instanz, die die Bedingungen erfüllt
-  findet.
+  bevor die BLF nach dem Start Aufträge bearbeitet. Vergleich und Lesung zählen nur, wenn die beendende Instanz sie im
+  laufenden Prozess ausgeführt hat; was die Datenhaltung darüber führt, kann aus einer Sicherung stammen.
 - Setzt die BLF `INITIALIZATION_CHECK_FAILED`, behandelt NET diese Ursache wie `NET_START_CHECK`.
-- NET beendet eine Ursache erst, nachdem es seinen eigenen Stand festgeschrieben hat, und setzt sie, bevor es den
-  Zustand meldet, aus dem sie folgt. Scheitert ein Aufruf, wiederholt NET ihn.
-- Eine neu freigegebene Bindung hat keine Ursache aus einem früheren Start; ist ihr Mandant ungeprüft, setzt NET
-  `NET_RESTORE_UNCONFIRMED` vor der Freigabe.
+- Beginnt eine Ursache, setzt NET sie vor dem Festschreiben seines eigenen Stands. Endet sie, schreibt NET zuerst
+  seinen Stand fest.
+- **Abgleich:** NET vergleicht nach jeder solchen Änderung, nach dem Start und danach wiederkehrend für jede Bindung die
+  gesetzten Ursachen mit seinem Stand. Es liest zuerst `ExtensionHold.version`, dann den eigenen Stand. Eine fehlende
+  Ursache setzt es, eine ohne Grund beendet es mit der gelesenen `version`. Nach `OBJECT_VERSION_CONFLICT` und jedem
+  anderen Fehler beginnt der Abgleich dieser Bindung mit dem Lesen neu; ein Aufruf wird nie unverändert wiederholt.
+- Ist der Mandant ungeprüft, setzt NET `NET_RESTORE_UNCONFIRMED` auch für eine neu vorgelegte Bindung, und zwar vor
+  ihrer Freigabe.
 
 ## 3. Defaults und Konstanten
 <!-- 
@@ -679,6 +728,8 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-019` | *zurückgezogen* | Den Fall trägt der BLF-Vertrag; siehe `SPEC-038` | — |
 | `SPEC-025` | *zurückgezogen* | Geänderte Klassen trägt die Ablösung (LH-FA-13.b) | — |
 | `SPEC-038` | `REMOVAL_EFFECT_NOT_DECLARED` | `removalMayExpose = true`, aber keine Klasse nennt ein erweiterndes Entfernen | Keine Vorlage |
+| `SPEC-040` | `SUCCESSION_NOT_EVIDENCED` | Neue `connectorVersion` ohne passenden `successions`-Eintrag (`SPEC-004`) | Keine Freigabe |
+| `SPEC-041` | `PARTS_NOT_COVERED` | Bedarf nennt einen Teil außerhalb der geltenden Fassung | Bedarf nicht aufzeichnen |
 
 ## 5. Metriken und Tracing-Felder
 
@@ -711,9 +762,10 @@ eigene Auftragslogik (LH-FA-12).
 | --- | --- | --- | --- |
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
 | `SPEC-034` | Eigene Objekte im Ziel, die der Bestand der BLF nach einem Restore nicht kennt, einzeln nennen und entfernen | LH-FA-05.a, verwaiste Ressource; LH-FA-11.a, Schritt 5 | Der Betreiber prüft das Ziel und weist das nach |
-| `SPEC-036` | Bedarf, der nur deaktiviert oder einzelne Einträge entzieht, etwa für eine Schutzmaßnahme | LH-FA-04.a, Schritt 3 | Die Schutzmaßnahme entfernt die ganze Ressource |
+| `SPEC-036` | Bedarf, der nur deaktiviert oder einzelne Einträge entzieht, etwa für eine Schutzmaßnahme | LH-FA-04.a, Schritt 3 | Die Schutzmaßnahme entfernt die ganze Ressource; bei `absenceGrants = true` ersetzt NET alle ihre Bedarfe durch einen ohne erlaubende Inhalte |
+| `SPEC-042` | Freigabe einer neuen `connectorVersion` nur mit dem Nachweis, dass sie die bisherigen Objekte wiederfindet | LH-FA-13.b, Schritt 4 | NET verlangt den Nachweis selbst (`SPEC-040`) |
 
-**Erfüllte Zusagen.** Diese Kennungen bezeichneten fehlende Fähigkeiten; der Vertrag trägt sie am genannten Stand.
+**Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
 | ID | Fähigkeit | Getragen durch |
 | --- | --- | --- |
@@ -765,3 +817,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Schutzmaßnahmen und Bindungen in der Restore-Prüfung, Vergleich ohne Fehlalarm  |
 | 2026-12-23 | Löschvorgabe nach der Schutzmaßnahme, Prüfung des Ziels nach einem Restore      |
 | 2026-12-23 | Abgleich mit dem BLF-Vertrag: Zurückhalten, Teile, Fassungen, Ablösung          |
+| 2026-12-23 | Bindungsnachweis je Fassung, Abgleich der Ursachen, Schutz beim Notfallentzug   |
