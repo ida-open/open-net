@@ -162,7 +162,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | Von | An | Was |
 | --- | --- | --- |
 | `ARC-003`, `ARC-004`, `ARC-005` | `ARC-006` | Freigabe, Regel oder Zuordnung ist geändert; `ARC-006` leitet neu ab |
-| `ARC-007` | `ARC-006` | Abgleich einer Bindung ist abgeschlossen, auch nach einem Start; `ARC-006` leitet gültige Freigaben neu ab, die am fehlenden Nachweis gescheitert sind und jetzt umsetzbar sind |
+| `ARC-007` | `ARC-006` | Abgleich einer Bindung ist abgeschlossen, auch nach einem Start; `ARC-006` leitet gültige Freigaben und Anordnungen neu ab, zu denen ein Bedarf nicht aufgezeichnet ist (`SPEC-047`) |
 | `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand |
 | `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
@@ -175,14 +175,15 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | --- | --- |
 | Gilt die Freigabe dieser Sollversion noch? | `ARC-006` mit dem aktuellen Stand aus `ARC-005` |
 | Darf diese Person die Operation auslösen? | Autorisierung des BLF-Kerns (`ARC-015`) |
-| Soll eine Abweichung korrigiert werden? | `ARC-006` mit der autorisierten Entscheidung nach LH-FA-09; ohne sie wird nur gemeldet |
+| Soll eine Abweichung korrigiert werden? | `ARC-006` mit der autorisierten Entscheidung nach LH-FA-09; ohne sie wird nur gemeldet, ohne Schreibverantwortung höchstens verengt (`SPEC-047`) |
 | Gibt es beim Start eine Ursache, Erweiterungen einer Bindung zurückzuhalten? | `ARC-008` selbst: immer ja, bis der Vergleich dieses Starts abgeschlossen ist (`SPEC-037`) |
 | Darf die Restore-Sperre freigegeben werden? | `ARC-022`, nur für einen geprüften Mandanten (LH-FA-11.a), dazu die Autorisierung des BLF-Kerns (`ARC-015`) |
 
 **Stand der BLF.** Was `ARC-008` in der BLF liest, gibt es an die Komponente weiter, die den Stand führt: nicht
 nachgewiesene Operationen und Befunde einer Bindung an `ARC-007`, den Ausgang eines Entzugs an `ARC-006`. `ARC-006`
-fragt vor jedem erweiternden Bedarf bei `ARC-007`, ob der Entzug gesichert ist (`SPEC-004`), und ändert eine
-Schutzmaßnahme, deren Entzug am fehlenden Nachweis scheitert (LH-FA-04.a).
+fragt vor jedem Bedarf, der etwas anlegt oder hinzufügt, und vor jeder Entscheidung über eine Abweichung bei `ARC-007`,
+was ausführbar ist und ob die Schreibverantwortung gilt (`SPEC-047`). Es ändert eine Schutzmaßnahme, deren Entzug am
+fehlenden Nachweis scheitert (LH-FA-04.a).
 
 **Verengungsprotokoll.** `ARC-003`, `ARC-004`, `ARC-005` und `ARC-007` melden jede Verengung ihres Bestands in deren
 Transaktion an `ARC-022`, eine Sperre oder Stilllegung einer Bindung schon davor (LH-FA-11.a). Die Anordnung einer
@@ -446,7 +447,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | --- | --- | --- |
 | Netzwerkprofil fehlt oder passt nicht | `ARC-011` gibt den Connector nicht für die BLF heraus; eine `ACTIVE` Bindung des Zieltyps schreibt nicht, `ARC-009` zeigt offene Entzüge und eskaliert | Code, `targetKind`, Adapterversion |
 | Verlangter Port fehlt in der Komposition | `ARC-011` meldet ihn bei der Initialisierung; die Installation wird nicht betriebsbereit | Name des Ports |
-| Nachweis der Schreibverantwortung fehlt oder gilt nicht | `ARC-007` verweigert die Freigabe | Code, Bindung |
+| Nachweis der Schreibverantwortung fehlt oder gilt nicht | `ARC-007` verweigert die Freigabe. Entfällt er später, hält `ARC-016` Erweiterungen zurück, und `ARC-006` zeichnet nur noch Entzüge und Verengungen auf (`SPEC-047`) | Code, Bindung |
 | Verwaltungsbereiche überschneiden sich | `ARC-016` verweigert die Freigabe, `ARC-009` zeigt die Bindung | Code der BLF, Bindung |
 | Zuordnung der Zugangsdaten fehlt oder passt nicht | `ARC-016` lässt die Aufträge warten, `ARC-009` zeigt die Bindung | Code der BLF, Bindung |
 | Regel betrifft einen Teil außerhalb des Verwaltungsbereichs | `ARC-016` schreibt nicht, auch keinen Entzug, `ARC-009` zeigt die Exposition und eskaliert | Code der BLF, Bindung, Ressource |
