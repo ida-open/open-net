@@ -23,6 +23,95 @@ Lastenheft-IDs (Baseline-Regelwerk `grundlagen-source-precedence.md`
 trägt eine `SPEC-<NNN>` — siehe §2 bis §7.
 -->
 
+### LH-FA-03.a — Vorschau vor der Aktivierung einer Regel
+
+**Eingabe:** eine geprüfte neue Version einer Regel, Priorität oder Zielabbildung und die gültigen Freigaben.
+**Ausgabe:** die aktivierte Version oder eine Abweisung. **Schritte:**
+
+1. NET leitet den Sollzustand aus den gültigen Freigaben mit der neuen Version ab, ohne ihn aufzuzeichnen.
+2. Es vergleicht ihn mit dem geltenden Sollzustand und nennt die betroffenen Freigaben und jede Erweiterung.
+3. Ohne Erweiterung wird die Version aktiviert. Mit Erweiterung braucht sie die dafür vorgeschriebene Genehmigung.
+4. Haben sich Freigaben oder Zuordnungen seit Schritt 1 geändert, beginnt das Verfahren vor der Aktivierung neu.
+
+**Komplexität:** linear in der Zahl der betroffenen Freigaben, **Fehlermodi:** Ist die Wirkung nicht bestimmbar, wird
+die Version nicht aktiviert.
+
+### LH-FA-04.a — Notfallentzug
+
+**Eingabe:** eine Freigabe oder Ressource und die Anordnung einer dafür berechtigten Person. **Ausgabe:** die beendete
+Freigabe und eine Schutzmaßnahme. **Schritte:**
+
+1. NET prüft die Berechtigung und auditiert die Anordnung.
+2. Es beendet die Freigabe und erfasst in derselben Transaktion einen Bedarf mit `protective = true`
+   (`open-iam:SPEC-676`), auch wenn für die Ressource ein Konflikt besteht.
+3. Hält die BLF die Schutzmaßnahme auf, zeigt NET die verbleibende Exposition als offen und eskaliert (LH-FA-10).
+
+**Komplexität:** linear in der Zahl der betroffenen Ressourcen, **Fehlermodi:** Ohne Berechtigung ändert sich nichts.
+
+### LH-FA-05.a — Aufzeichnen und Entfall von Bedarfen
+
+**Eingabe:** eine geänderte, beendete oder neue Freigabe. **Ausgabe:** erfasste und entfallene Bedarfe. **Schritte:**
+
+1. NET leitet die Bedarfe ab und prüft jeden nach LH-FA-13.a, Schritt 6. Ein abgewiesener Bedarf wird nicht
+   aufgezeichnet. Die Genehmigung bleibt bestehen, und der Gesamtstatus weist sie als nicht umgesetzt aus.
+2. Verliert eine Ressource ihren letzten Bedarf, erteilt NET zuerst die Löschvorgabe über `releaseRemoval` in einer
+   eigenen Transaktion. Sie wirkt nicht, solange ein Bedarf die Ressource verlangt.
+3. NET zeichnet die fachliche Änderung, die neuen und die entfallenen Bedarfe in einer Transaktion auf. Ein Entzug wird
+   auch aufgezeichnet, wenn ein anderer Bedarf derselben Ableitung abgewiesen wurde.
+
+**Vollständigkeitsbeleg:** Nach der ersten Inbetriebnahme und nach jeder unvollständigen Ermittlung übergibt NET alle
+gültigen Bedarfe eines Mandanten in einer Transaktion. Bis dahin hält die BLF Entfernungen zurück
+(`open-iam:SPEC-676` Nr. 1 a) und e)); NET zeigt sie als offen.
+
+**Komplexität:** linear in der Zahl der betroffenen Bedarfe, beim Aufbau in der aller Bedarfe des Mandanten,
+**Fehlermodi:** Scheitert die Löschvorgabe, endet die Freigabe trotzdem. Der Entzug bleibt offen sichtbar, und NET holt
+die Löschvorgabe nach.
+
+### LH-FA-08.a — Umgang mit Fremdbestand
+
+**Eingabe:** eine fremde Ressource aus einem Bestandslauf. **Ausgabe:** eine Meldung. **Schritte:**
+
+1. NET meldet die Ressource mit Bindung und Zeitpunkt der Beobachtung und ändert sie nicht.
+2. Eine Übernahme bietet NET nicht an: Es ruft `adopt` nicht auf, und `ProvisioningAuthority` verweigert `ADOPT`.
+
+**Komplexität:** linear in der Zahl der gelesenen Ressourcen, **Fehlermodi:** Aus einem unvollständigen Lauf folgt keine
+Aussage über fehlende Ressourcen (LH-FA-09).
+
+### LH-FA-11.a — Abgleich mit Verengungen nach einem Restore
+
+**Eingabe:** der gespeicherte Bestand an Freigaben, Regeln und Zuordnungen und die Nachweise außerhalb des
+Restore-Bereichs. **Ausgabe:** ein abgeglichener Bestand oder zurückgehaltene Erweiterungen. **Schritte:**
+
+1. **Festhalten.** Jede Verengung erzeugt in ihrer Transaktion einen ausstehenden Nachweis: das vorzeitige Ende einer
+   Freigabe und jede verengende Änderung einer Freigabe, Regel, Priorität, Zielabbildung oder Zuordnung. Er nennt
+   Mandant, Kennung und Version des Objekts, Art und Zeitpunkt, aber keine Netzwerkdaten und keine Personen.
+2. **Übertragen.** Nach dem Commit überträgt NET den Nachweis in den Speicher außerhalb des Restore-Bereichs und
+   wiederholt das bis zum Erfolg. Die Verengung wirkt unabhängig davon; einen Rückstand meldet NET.
+3. **Abgleichen.** Bei jeder Initialisierung, auch ohne gemeldeten Restore, vergleicht NET Bestand und Nachweise,
+   bevor die BLF Aufträge bearbeitet. Ob der Bestand eine Verengung enthält, erkennt NET an einem Vermerk je Nachweis,
+   der in der Transaktion der Verengung entsteht; die Version genügt nicht, weil sie nach einem Restore erneut
+   vergeben wird.
+   - Eine gültige Freigabe, zu der ein vorzeitiges Ende belegt ist, beendet NET und zeichnet den Entfall nach
+     LH-FA-05.a auf.
+   - Enthält der Bestand eine andere belegte Verengung nicht, ist das Objekt **unbestätigt**.
+4. **Bestätigen.** Ein unbestätigtes Objekt bestätigt eine berechtigte Person oder legt es neu fest; NET auditiert das.
+   Gilt danach wieder der weitere Umfang, ist das eine Erweiterung und braucht die Genehmigung nach LH-FA-03 oder
+   LH-FA-04. Bei einer Zuordnung genügt eine Lieferung ihrer vertrauenswürdigen Quelle, die nach dieser
+   Initialisierung eintrifft (LH-FA-01).
+5. **Zurückhalten.** Solange ein Objekt unbestätigt ist, zeichnet NET daraus keinen neuen erweiternden Bedarf auf und
+   lässt die erweiternden Aufträge der betroffenen Bindungen zurückhalten (`SPEC-023`). Entzüge laufen weiter. Ein
+   Aufbau des Bedarfsbestands übergibt die schon aufgezeichneten Bedarfe des Objekts unverändert, damit der
+   Vollständigkeitsbeleg entsteht (LH-FA-05.a). Hält auch die Umgebungssperre (LH-FA-13.a, Schritt 7) dieselbe Bindung
+   zurück, endet das Zurückhalten erst, wenn beide Gründe entfallen sind.
+6. **Restore-Sperre.** `ProvisioningAuthority` erlaubt einer berechtigten Person die Freigabe (`RESTORE_RELEASE`,
+   `open-iam:SPEC-680` Nr. 3) erst, wenn der Abgleich gelungen und kein Objekt unbestätigt ist. NET meldet der BLF
+   keine Einschränkung als belegt (`RestrictionLedger`), damit kein erweiternder Auftrag vor dieser Freigabe läuft.
+
+**Komplexität:** linear in der Zahl der Nachweise, **Fehlermodi:** Sind Nachweise nicht lesbar oder widersprechen sie
+sich, gilt Schritt 5 für alle Bindungen des Mandanten, und die Restore-Sperre bleibt bestehen. Die Initialisierung läuft
+weiter, und NET meldet den Zustand. Ein beim Datenverlust noch nicht übertragener Nachweis fehlt nach dem Restore; NET
+erkennt das nicht.
+
 ### LH-FA-13.a — Einbindung eines Zielsystemadapters
 
 Das Verfahren, mit dem ein Consumer einen extern entwickelten Adapter einbindet und eine Zielbindung bis zur
@@ -129,16 +218,15 @@ Adapter bedient mehrere Zielsysteminstanzen über je eigene Bindungen.
 **Fehlermodi:** Abweisungen von NET tragen die Codes aus §4, Abweisungen durch `approveBinding` die der BLF. Eine
 verlangte Fähigkeit wird nicht durch eine andere Ausprägung ersetzt.
 
-**Verwaltungsbereich:** Er ist der BLF-`BindingScope` mit einem `container` je Bindung. Ein Bereich darf aus mehreren
-Teilen bestehen, etwa aus mehreren Namespaces eines Clusters oder mehreren Ports eines Switches:
+**Verwaltungsbereich:** Er ist der BLF-`BindingScope` mit einem `container` je Bindung:
 
-- `container` benennt dann den Bereich, und `scopeParts` (`SPEC-004`) zählt seine Teile abschließend auf. Der Betreiber
-  gibt dieselbe Aufzählung in der Zuordnung der BLF-Komposition an, gegen die sie Überschneidungen prüft
-  (`open-iam:SPEC-675` Nr. 3 a)).
-- `scopeParts` ist nach der Vorlage unveränderlich. Ein anderer Umfang ist eine andere Bindung mit eigener Vorlage und
-  Freigabe.
-- Der Adapter schreibt nur in den aufgezählten Teilen. Was innerhalb eines Teils einstellbar ist, etwa die Ketten und
-  Hooks einer Tabelle, gehört in die Bindungskonfiguration (`SPEC-018`).
+- Der `container` enthält jede Ressource der Bindung vollständig, mit allen Orten, an denen sie wirkt. Kann eine Regel
+  mehrere Ports oder Interfaces betreffen, ist der Bereich so groß zu wählen, dass er sie alle umfasst, notfalls die
+  ganze Zielinstanz. In einem Kubernetes-Cluster ist er ein Namespace, bei nftables eine Tabelle.
+- Mehrere Namespaces brauchen je eine eigene Bindung. Eine Bindung über eine Aufzählung von Teilen trägt der
+  BLF-Vertrag nicht (`SPEC-027`).
+- Der Adapter schreibt nur im `container`. Was darin einstellbar ist, etwa die Ketten und Hooks einer Tabelle, gehört
+  in die Bindungskonfiguration (`SPEC-018`).
 
 **Grenzen:**
 
@@ -271,8 +359,8 @@ Liefert der Adapter. Sie liest allein und schreibt nie ins Ziel.
 NetworkEnvironmentProbe {
   environment(session: EnvironmentSession): EnvironmentResult
 }
-EnvironmentSession { tenantId: TenantId, target: TargetRef, scope: BindingScope, scopeParts: List<Text>,
-                     config: BindingConfig, secrets: SecretRef }
+EnvironmentSession { tenantId: TenantId, target: TargetRef, scope: BindingScope, config: BindingConfig,
+                     secrets: SecretRef }
 EnvironmentResult = READ { values: Map<Text, Text> } | UNREADABLE { code: ErrorCode }
 ```
 
@@ -309,25 +397,24 @@ Führt NET je BLF-Bindung; die Bindung selbst ist das BLF-`TargetBinding`.
 
 ```text
 NetBindingRecord {
-  bindingId: Text, targetKind: Text, scopeParts: List<Text>, requiredCapabilities: Set<Capability>,
+  bindingId: Text, targetKind: Text, requiredCapabilities: Set<Capability>,
   probeSecrets: SecretRef, writeSecrets: SecretRef, writeResponsibility: WriteResponsibility?,
   approvedConfig: BindingConfig?, approvedEnvironment: Map<Text, Text>?,
   lastReading: EnvironmentReading?, confirmationRequired: Boolean,
   evidence: List<Evidence>, version: Long
 }
 EnvironmentReading { startedAt: Instant, result: MATCH | DEVIATION | UNREADABLE }
-WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: BindingScope, scopeParts: List<Text>,
-                      configDigest: Text, coordinationRef: Text?, source: Text }
+WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: BindingScope, configDigest: Text,
+                      coordinationRef: Text?, source: Text }
 Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, targetEnvironment: Map<Text, Text>,
            configDigest: Text, bindingId: Text?, validUntil: Instant?, source: Text }
 ```
 
 - `Capability` ist ein Wert aus `SPEC-003`.
-- `scopeParts` zählt die Teile des Verwaltungsbereichs auf; bei einem ungeteilten Bereich ist die Liste leer.
 - `probeSecrets` verweist auf eine eigene technische Identität, die im Ziel nur lesen darf, `writeSecrets` auf die
   Schreibzugangsdaten, die die BLF in `TargetSession.secrets` verwendet. Sind beide Verweise gleich, weist NET die
   Vorlage mit `PROBE_SECRETS_NOT_SEPARATE` ab. Die Rechte der Identitäten im Ziel vergibt der Betreiber.
-- `writeResponsibility` gilt nur, wenn `target`, `scope` und `scopeParts` denen der Bindung gleichen, `configDigest` dem
+- `writeResponsibility` gilt nur, wenn `target` und `scope` denen der Bindung gleichen, `configDigest` dem
   der geprüften Konfiguration und bei `COORDINATED` auch `coordinationRef`. `source` nennt das Nachweisdokument des
   Betreibers.
 - `approvedEnvironment` setzt NET bei jeder Freigabe und jeder Bestätigung (LH-FA-13.a, Schritte 5, 8 und 9),
@@ -430,16 +517,21 @@ den diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Ke
 neuerer Stand wird vor Übernahme gegen alle `open-iam:`-Zitate dieser Datei gehalten. Bis zur Veröffentlichung kann NET
 keinen Auftrag über einen Adapter ausführen (LH-RB-02).
 
-**Fehlende Zusagen.** Der Vertrag trägt am genannten Stand folgende Fähigkeiten nicht. Sie sind bei open-iam angefragt;
-NET ersetzt sie nicht durch eine eigene Auftragslogik (LH-FA-12).
+**Fehlende Zusagen.** Der Vertrag trägt am genannten Stand folgende Fähigkeiten nicht. Außer `SPEC-030` sind sie bei
+open-iam angefragt. NET ersetzt sie nicht durch eine eigene Auftragslogik (LH-FA-12).
 
 | ID | Fehlende Fähigkeit | Betroffen | Bis dahin |
 | --- | --- | --- | --- |
 | `SPEC-020` | Bindung lesen; Ressourcen, Sperren und Aufträge je Bindung auflisten | LH-FA-13.b, Schritte 3, 4 | Kein Adapterwechsel mit `ACTIVE` Bindung |
 | `SPEC-021` | Wechsel des Connectors mit geänderten Klassen | LH-FA-13.b | Vorlage abgewiesen |
 | `SPEC-022` | Start der Installation ohne den Connector einer `ACTIVE` Bindung | LH-FA-13.a, Schritt 2 | Installation startet nicht |
-| `SPEC-023` | Erweiternde Aufträge je Bindung zurückhalten und fortsetzen | LH-FA-13.a, Schritte 7, 8 | Keine Freigabe einer Bindung |
+| `SPEC-023` | Erweiternde Aufträge je Bindung zurückhalten und fortsetzen, mit mehreren unabhängigen Gründen und wirksam vor der ersten Auftragsbearbeitung nach dem Start | LH-FA-11.a, Schritt 5; LH-FA-13.a, Schritte 7, 8 | Keine Freigabe einer Bindung |
 | `SPEC-024` | Entfernen als erweiternd einstufen; Regel ohne offene Zwischenphase ersetzen | LH-FA-13.a, Schritt 3 | Vorlage abgewiesen |
+| `SPEC-026` | Eigene Datensätze einer externen Fachdomäne, die nur ihre Anwendungsfälle schreiben, in der Transaktion der Bedarfe | `SPEC-004`, LH-FA-01, LH-FA-04, LH-FA-11.a | NET speichert keine eigenen Daten |
+| `SPEC-027` | Verwaltungsbereich aus mehreren Teilen, mit Prüfung auf Überschneidung und allen betroffenen Teilen je Ressource | LH-FA-13.a, Verwaltungsbereich | Ein `container` je Bindung |
+| `SPEC-028` | Prüfwert der freigegebenen Bindungskonfiguration führen und die tatsächlich genutzte dagegen prüfen | `SPEC-018`, LH-FA-13.a, Schritt 9 | NET führt den Prüfwert allein |
+| `SPEC-029` | Vertragsmodul der eigenen Fachdomäne als erlaubte Abhängigkeit eines Connectors | `SPEC-001`, `SPEC-002`, `SPEC-018` | Vorbehalt der Klarstellung |
+| `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen | LH-FA-11.a, Schritt 2 | Eigener Port für den Speicher |
 
 ## 7. Festlegungen der Harness-Werkzeuge
 
@@ -469,3 +561,6 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Adapterwechsel auf die Connector-Version der BLF-Zielbindung gestützt           |
 | 2026-12-23 | Umgebungssperre, Schreibverantwortung und auswertbare Einschränkungen ergänzt   |
 | 2026-12-23 | Bindungskonfiguration, geteilte Bereiche und fehlende BLF-Zusagen ausgewiesen   |
+| 2026-12-23 | Fehlende Zusage für eigene Datensätze ausgewiesen (`SPEC-026`)                  |
+| 2026-12-23 | Vorschau, Notfallentzug, Entfall, Fremdbestand und Restore-Abgleich festgelegt  |
+| 2026-12-23 | Abgleich auf alle Verengungen erweitert, ein `container` je Bindung             |
