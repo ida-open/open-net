@@ -1391,9 +1391,10 @@ Fehler-Code (§4). **Schritte:**
        Fehlen zu behaupten, und eine Liste als unvollständig. Die BLF schreibt dann nicht, auch keinen Entzug einer
        sichtbaren Regel und keine Schutzmaßnahme. NET zeigt sie als offen und eskaliert wie bei jedem nicht ausgeführten
        Entzug (LH-FA-05.a); bis das Leserecht wieder belegt ist, sperrt der Betreiber den Zugriff im Ziel;
-     - gelten in `apply` die betroffenen Teile als nicht bestimmbar, und der Adapter weist vor dem ersten Schreiben ab
-       (`WRITE_LOCKED`, `open-iam:SPEC-678` Nr. 1). Er schließt nicht aus dem, was er sieht, dass kein fremder Teil
-       betroffen ist;
+     - gelten in `apply` die betroffenen Teile als nicht bestimmbar; der Adapter schließt nicht aus dem, was er sieht,
+       dass kein fremder Teil betroffen ist. Eine Operation, die ändert, welche Teile die Regel betrifft, vor allem eine
+       Anlage, weist er vor dem ersten Schreiben ab (`WRITE_LOCKED`). Für jede andere, auch einen Entzug, gilt
+       `open-iam:SPEC-678` Nr. 1 unverändert;
      - liefert die Umgebungsabfrage `UNREADABLE` statt Werten (`SPEC-002`). Die Umgebung gilt dann als nicht belegt.
 
      Meldet ein Ziel jedes fehlende Leserecht als Fehler, belegt eine Antwort ohne diesen Fehler das Leserecht. Das
