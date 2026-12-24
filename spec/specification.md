@@ -842,8 +842,9 @@ zutreffende Punkt:
   Isolationsaussage ist höchstens `UNPROVEN`. Dauert der Zustand länger als `NET_INVENTORY_MAX_AGE`, eskaliert NET
   einmal.
 
-Beides endet, wenn die Ressource `inSync` ist oder ein öffnender Befund es ersetzt. Der nächste Lauf folgt nach dem
-gewöhnlichen Abstand.
+Beides führt NET mit seinem Beginn (`SPEC-089`). Es endet, wenn die Ressource `inSync` ist oder ein öffnender Befund es
+ersetzt. „Nicht beurteilbar“ kann zu „ungeklärt“ werden, umgekehrt nicht, auch wenn inzwischen ein Auftrag wartet. Der
+nächste Lauf folgt nach dem gewöhnlichen Abstand.
 
 **Abgrenzung:** Den Entzug einer Schutzmaßnahme setzt die BLF ohne Vorlage durch (`open-iam:SPEC-677` Nr. 7 f)). Für
 eine fehlende Regel, deren Fehlen Zugriff öffnet, für eine verlorene Kennung und für eine verwaiste Ressource gilt
@@ -1370,11 +1371,11 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
 - NET führt den Bindungsnachweis der neuen Bindung neu und überträgt keine Nachweise. Einträge des Verengungsprotokolls
   zur bisherigen Bindung gelten für die neue mit. Die Ursachen für das Zurückhalten gehen mit über; NET gleicht sie
   danach ab (`SPEC-037`).
-- In der Transaktion, in der NET die Freigabe übernimmt, ordnet es offene Befunde (`SPEC-079`) und nicht geführte
-  Objekte mit ihrer Beurteilung (`SPEC-080`) der neuen Bindung zu. Es übernimmt dabei `reassessedBy`. Ob dort
-  `confirmationRequired` gesetzt ist, sagt `SPEC-004`; ein als `AFFECTS` beurteiltes Objekt zählt auch, wenn die neue
-  Bindung seine Klasse nicht mehr liest. `HARMLESS` ist neu zu beurteilen. Bestandsläufe der bisherigen Bindung zählen
-  für die neue nicht.
+- In der Transaktion, in der NET die Freigabe übernimmt, ordnet es offene Befunde (`SPEC-079`), Ressourcen ohne belegten
+  Stand (`SPEC-089`) und nicht geführte Objekte mit ihrer Beurteilung (`SPEC-080`) der neuen Bindung zu. Es übernimmt
+  dabei `reassessedBy`. Ob dort `confirmationRequired` gesetzt ist, sagt `SPEC-004`; ein als `AFFECTS` beurteiltes
+  Objekt zählt auch, wenn die neue Bindung seine Klasse nicht mehr liest. `HARMLESS` ist neu zu beurteilen.
+  Bestandsläufe der bisherigen Bindung zählen für die neue nicht.
 
 **Entzüge während der Sperre:** Auch einschränkende Aufträge schreiben während der Versionssperre nicht; danach gilt für
 sie Schritt 6. NET erkennt blockierte Entzüge am Stand der Ressource (`bindingResources` mit `openOnly`), nicht an
@@ -1571,16 +1572,19 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
 - `unsecuredClasses` nennt die Klassen der geltenden Fassung ohne gesicherten Entzug (`SPEC-047`). NET
   bestimmt sie bei jeder Übernahme einer Freigabe in derselben Transaktion, nach jedem Start und bei jedem Abgleich nach
   `SPEC-037` aus der gelesenen Bindung.
-- `confirmationRequired` beginnt mit einer Abweichung der Umgebung, einem abgelaufenen Nachweis oder dem ersten als
-  `AFFECTS` beurteilten fremden Objekt (`SPEC-080`), wenn `current` `ISOLATION_DEFAULT_DENY` verlangt. Eine Bestätigung
-  löscht es, außer solange dort ein so beurteiltes Objekt besteht. Nach der Übernahme einer Freigabe, auch bei einer
-  Ablösung, ist es genau dann gesetzt, wenn eine Bedingung gilt:
+- `confirmationRequired` beginnt mit einer Abweichung der Umgebung, einem abgelaufenen Nachweis oder sobald zugleich
+  `current` `ISOLATION_DEFAULT_DENY` verlangt und ein fremdes Objekt der Bindung als `AFFECTS` beurteilt ist
+  (`SPEC-080`), gleich, was davon zuletzt eintritt. Solange beides gilt, löscht eine Bestätigung es nicht, auch keine,
+  mit der NET eine Änderung nach LH-FA-13.a, Schritt 9 übernimmt; sonst löscht sie es. Verlangt `current` die Isolation
+  nicht, hat `AFFECTS` darauf keinen Einfluss. Nach der Übernahme einer Freigabe, auch bei einer Ablösung, ist es genau
+  dann gesetzt, wenn eine Bedingung gilt:
   - `newDeviation` ist `true`.
   - Die übernommene Fassung verlangt `ISOLATION_DEFAULT_DENY`, und ein Objekt der Bindung ist als `AFFECTS` beurteilt.
   - `reassessedBy` ist nicht leer.
 - `reassessedBy` nennt jede Person, die ein als `AFFECTS` beurteiltes Objekt der Bindung mit `HARMLESS` oder `GONE` neu
   beurteilt hat, während `confirmationRequired` gesetzt war. Eine Bestätigung nach LH-FA-13.a, Schritt 8 leert es in
-  ihrer Transaktion; keine der genannten Personen darf sie erteilen.
+  ihrer Transaktion; keine der genannten Personen darf sie erteilen. Haben mehrere Personen neu beurteilt, bestätigt
+  also eine weitere; so prüft niemand die eigene Beurteilung.
 - Jede Änderung am Bindungsnachweis nutzt den erwarteten Stand `version` und erhöht ihn. Eine Freigabe oder Bestätigung
   auf einem überholten Stand scheitert, damit sie keine neuere Abweichung überdeckt.
 - Ein `Evidence`-Eintrag zählt bei einer Eignungsprüfung nur, wenn `connectorId` und `connectorVersion` textgleich mit
@@ -1632,8 +1636,9 @@ NarrowingEntry {
 - `entryId` vergibt NET einmalig. Allein daran erkennt es, ob ein Eintrag bekannt ist; Versionen von Objekten taugen
   dafür nicht, weil sie nach einem Restore erneut vergeben werden.
 - `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht.
-- `objectId` ist die Kennung des verengten Objekts, bei `BINDING` die `bindingId`, bei `PROTECTIVE_MEASURE` die Kennung
-  der Anordnung (LH-FA-04.a), die nichts über die Ressource verrät.
+- `objectId` ist die Kennung des verengten Objekts, bei `BINDING` die `bindingId`, auch wenn ein fremdes Objekt in ihr
+  als `AFFECTS` beurteilt wurde (LH-FA-09.c, `effect = NARROWED`), bei `PROTECTIVE_MEASURE` die Kennung der Anordnung
+  (LH-FA-04.a), die nichts über die Ressource verrät.
 - `effect = ENDED` mit `kind = GRANT` belegt das vorzeitige Ende einer Freigabe.
 - `kind = RULE` steht auch bei einer Quelle (`SPEC-050`) und einer Grenze (`SPEC-052`), `APPROVAL_POLICY` bei jeder
   neuen Fassung der Genehmigungspolitik (`SPEC-063`).
@@ -2219,6 +2224,22 @@ InventoryRecord {
 - NET behält je Bindung mindestens den letzten Lauf, den letzten ausgewerteten in `COMPLETE` und jeden danach
   ausgewerteten.
 
+### SPEC-089 — Ressource ohne belegten Stand
+
+```text
+UnconfirmedResource {
+  tenantId: TenantId, bindingId: Text, resourceId: UUID, state: UNEXPLAINED | INDETERMINATE, since: Instant,
+  runId: UUID, code: ErrorCode?, escalatedAt: Instant?
+}
+```
+
+- `UNEXPLAINED` ist „ungeklärt“, `INDETERMINATE` „nicht beurteilbar“ nach LH-FA-09.b. Je Ressource besteht höchstens ein
+  Datensatz.
+- `since` bleibt über weitere Läufe und Neustarts bestehen und beginnt nur beim Wechsel zu `UNEXPLAINED` neu. `runId`
+  ist der Lauf der letzten Einstufung.
+- NET entfernt den Datensatz mit dem Ende des Zustands und ordnet ihn bei einer Ablösung wie einen offenen Befund der
+  neuen Bindung zu (LH-FA-13.b).
+
 ## 3. Defaults und Konstanten
 <!-- 
 Regeln dieser Sektion: Die ADR, die einen Wert festlegt, deklariert das
@@ -2246,7 +2267,7 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-077` | `NET_SINGLE_PORT_LIMIT` | 16 | Zahl einzelner Zielports, ab deren Überschreiten sie eine weite Angabe sind (LH-FA-02.a) |
 | `SPEC-078` | `NET_ENVIRONMENT_READ_TIMEOUT` | 5 min | Höchstdauer einer Umgebungslesung mit allen ihren Zielaufrufen (`SPEC-002`) |
 | `SPEC-081` | `NET_INVENTORY_INTERVAL` | 1 h | Höchstabstand zwischen zwei Bestandsläufen einer Bindung (LH-FA-09.a) |
-| `SPEC-082` | `NET_INVENTORY_MAX_AGE` | 3 h | Höchstalter des letzten vollständigen Laufs, ab dessen Überschreiten der Bestand veraltet ist (LH-FA-09.a) |
+| `SPEC-082` | `NET_INVENTORY_MAX_AGE` | 3 h | Höchstalter des letzten vollständigen Laufs, ab dessen Überschreiten der Bestand veraltet ist (LH-FA-09.a); auch die Dauer, nach der NET eine nicht beurteilbare Ressource eskaliert (LH-FA-09.b) |
 | `SPEC-083` | `NET_DEVIATION_DECISION_MAX_AGE` | 24 h | Höchstdauer, für die eine Entscheidung über eine Abweichung gilt (LH-FA-09.b) |
 | `SPEC-084` | `NET_FOREIGN_ASSESSMENT_MAX_AGE` | 90 d | Höchstdauer der Beurteilung `HARMLESS` (LH-FA-09.c) |
 | `SPEC-085` | `NET_DEVIATION_REPEAT_LIMIT` | 3 | Zahl der in 24 Stunden begonnenen Befunde an einer Ressource, ab der NET auf eine andere Verwaltung hinweist (LH-FA-09.b) |
