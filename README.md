@@ -11,8 +11,8 @@ core needs no separate server.
 Open NET is part of IDA (Identity Driven Architecture).
 
 > **Status: requirements phase. There is no code and no release yet.** The requirements specification and the
-> architecture view exist as drafts; the technical specification so far covers the integration of target adapters. All
-> capabilities below describe the goal. Project documents are written in German.
+> architecture view exist as drafts; the technical specification so far covers part of the requirements (see below).
+> All capabilities below describe the goal. Project documents are written in German.
 
 ## Why Open NET?
 
@@ -61,10 +61,11 @@ Scope and limits are defined in the [requirements specification](spec/lastenheft
 
 - The [requirements specification](spec/lastenheft.md) is a draft (version 0.1.0) and has not been accepted. Open
   points include the binding operational limits and the load profile.
-- The [technical specification](spec/specification.md) covers how target adapters are integrated and replaced, and
-  individual procedures such as withdrawal and reconciliation after a restore. The rest is not detailed yet. No
-  target can be written to until the BLF provisioning is available as code; the specification lists the capabilities its
-  contract still lacks. The [architecture view](spec/architecture.md) is a first draft.
+- The [technical specification](spec/specification.md) covers how network objects and their addresses are managed, how
+  permissions are checked, approved and recertified, how target adapters are integrated, and withdrawal and
+  reconciliation after a restore. The rest is not detailed yet. No target can be written to until the BLF provisioning
+  is available as code; the specification lists the capabilities its contract still lacks. The [architecture
+  view](spec/architecture.md) is a first draft.
 - The [roadmap](docs/plan/planning/in-progress/roadmap.md) is still a template to be filled in.
 - The [architecture decisions](docs/plan/adr/README.md) are listed with their status in the index.
 - `make gates` checks the required tools, the documents and the integrity of the bundled rules and templates for the

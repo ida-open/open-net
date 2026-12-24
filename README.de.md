@@ -10,8 +10,8 @@ ein eigener Server ist für den fachlichen Kern nicht nötig.
 
 Open NET gehört zu IDA (Identity Driven Architecture).
 
-> **Stand: Anforderungsphase. Es gibt noch keinen Code und kein Release.** Lastenheft und Architektur
-> liegen als Entwurf vor; die Spezifikation behandelt bisher die Einbindung von Zieladaptern. Alle Fähigkeiten unten
+> **Stand: Anforderungsphase. Es gibt noch keinen Code und kein Release.** Lastenheft und Architektur liegen als
+> Entwurf vor; die Spezifikation behandelt bisher einen Teil der Anforderungen (siehe unten). Alle Fähigkeiten unten
 > beschreiben das Ziel. Die Projektdokumente sind auf Deutsch verfasst.
 
 ## Warum Open NET?
@@ -62,10 +62,11 @@ Identitätsverwaltung. Umfang und Grenzen legt das [Lastenheft](spec/lastenheft.
 
 - Das [Lastenheft](spec/lastenheft.md) ist ein Entwurf (Version 0.1.0) und nicht abgenommen. Offen sind unter anderem
   die verbindlichen Betriebsgrenzen und das Lastprofil.
-- Die [Spezifikation](spec/specification.md) legt fest, wie Zieladapter eingebunden und gewechselt werden, dazu einzelne
-  Verfahren wie Entzug und Abgleich nach einem Restore. Der Rest ist noch nicht ausgearbeitet. Solange es
-  die BLF-Provisionierung nicht als Code gibt, kann in kein Ziel geschrieben werden; die Spezifikation nennt, welche
-  Fähigkeiten ihrem Vertrag noch fehlen. Die [Architektur](spec/architecture.md) ist ein erster Entwurf.
+- Die [Spezifikation](spec/specification.md) legt fest, wie Netzwerkobjekte und ihre Adressen geführt, Berechtigungen
+  geprüft, genehmigt und rezertifiziert und Zieladapter eingebunden werden, dazu Entzug und Abgleich nach einem
+  Restore. Der Rest ist noch nicht ausgearbeitet. Solange es die BLF-Provisionierung nicht als Code gibt, kann in kein
+  Ziel geschrieben werden; die Spezifikation nennt, welche Fähigkeiten ihrem Vertrag noch fehlen. Die
+  [Architektur](spec/architecture.md) ist ein erster Entwurf.
 - Die [Roadmap](docs/plan/planning/in-progress/roadmap.md) ist noch eine unausgefüllte Vorlage.
 - Die [Architekturentscheidungen](docs/plan/adr/README.md) stehen mit ihrem Status im Index.
 - `make gates` prüft die benötigten Werkzeuge, die Dokumente und die Integrität der mitgelieferten Regeln und Vorlagen
