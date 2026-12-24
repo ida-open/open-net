@@ -936,6 +936,8 @@ zutreffende Punkt:
    - Die Bindung verlangt `ISOLATION_DEFAULT_DENY`, und der Nachweis gilt und nennt die Adressfamilie, bei einer Regel
      auch für ihre Klasse (`SPEC-003`).
    - Die Umgebung ist belegt (LH-FA-13.a, Schritt 7), und der Mandant ist geprüft.
+   - Der Nachweis, dass der Connector verlässlich liest, gilt: `findings` der Bindung enthält kein `CAPABILITY_MISSING`,
+     und `unprovenOperations` nennt für keine Klasse jede freigegebene Operation (`SPEC-047`).
    - Der Bestand ist aktuell (LH-FA-09.a), und jede Ressource der Bindung ist `inSync`. Ist der Gegenstand eine Regel,
      besteht sie, und eine Lesung hat sie bestätigt.
    - `withheld` ist im letzten ausgewerteten Lauf in `COMPLETE` und in jedem danach ausgewerteten 0, und jedes geführte
@@ -1387,19 +1389,29 @@ Fehler-Code (§4). **Schritte:**
        nie als vollständig. Die BLF ändert die Regel dann nicht, auch nicht durch einen Entzug oder eine
        Schutzmaßnahme; der Auftrag geht nach `QUARANTINED`. NET zeigt den Zugriff als offen und eskaliert (LH-FA-05.a),
        und der Betreiber sperrt ihn im Ziel. Ist das Leserecht wieder belegt, gibt eine berechtigte Person jeden solchen
-       Auftrag mit `RESUME` frei. Geht der Beleg erst zwischen diesem Lesen und dem Schreiben verloren, sendet der
-       Connector ein Entfernen noch, soweit er es dafür nicht aus dem Lesen bilden muss; bestätigt ist es damit nicht.
+       Auftrag mit `RESUME` frei. Haben sich die Rechte nur während des Lesens geändert, wiederholt die BLF den Auftrag
+       zuerst selbst (`RETRYABLE`).
+     - **Nur nicht Deklariertes:** Fehlt der Beleg allein für Inhalte, die die Klasse nicht deklariert, bleibt das
+       Ergebnis des Lesens bestehen, und ein Entzug läuft. `undeclaredContent` ist dann `PRESENT`, wenn der Adapter
+       einen solchen Inhalt kennt, sonst `UNDETERMINED`, nie `NONE`.
+     - **Verlust vor dem Schreiben:** Geht der Beleg erst zwischen dem Lesen der BLF und dem Schreiben verloren, sendet
+       der Connector ein Entfernen noch, soweit er es nicht aus dem Lesen bilden muss; bestätigt ist es damit nicht.
+       Nennt `unguardedClasses` die Klasse, sendet er nichts, wenn er die betroffenen Teile nicht lesen kann.
      - **Nachweis beim Connector:** Der Consumer bindet nur einen Adapter ein, der `PTC-CT-36` für diese
-       `connectorVersion`, die verwendete Konfiguration und jede Klasse bestanden hat, die eine Bindung zum Schreiben
-       freigibt. Ohne ihn gilt jede Operation der Klasse als nicht nachgewiesen, und die BLF wertet jedes Lesen dieser
-       Klasse als `UNREADABLE` (`CAPABILITY_MISSING`); was daraus folgt, sagt `SPEC-047`.
-     - **Teile vor einer Anlage:** Auch wenn der Adapter vor dem Schreiben bestimmt, welche Teile eine Regel danach
-       betrifft, schließt er ohne Beleg nicht aus dem, was er sieht, dass kein fremder Teil betroffen ist. Die Teile
-       gelten dann als nicht bestimmbar, und er weist die Operation vor dem ersten Schreiben ab (`WRITE_LOCKED`). Für
-       eine Operation, die die Teile nicht ändert, auch einen Entzug, gilt `open-iam:SPEC-678` Nr. 1 unverändert.
+       `connectorVersion`, die verwendete Konfiguration und jede Klasse einer Bindung bestanden hat, auch für eine, die
+       sie nur liest (`readClass` in `SPEC-004`). Fehlt er für eine davon, ist jeder Bestandslauf der Bindung
+       unvollständig, und für eine nur gelesene Klasse zeigt die BLF das vor der Freigabe nicht an. Ohne ihn gilt jede
+       Operation der Klasse als nicht nachgewiesen, und die BLF wertet jedes Lesen dieser Klasse als `UNREADABLE`
+       (`CAPABILITY_MISSING`); was daraus folgt, sagt `SPEC-047`.
+     - **Teile vor einer Anlage:** Auch wenn der Adapter vor einer Anlage oder einer anderen Operation, die die
+       betroffenen Teile ändert, bestimmt, welche Teile eine Regel danach betrifft, schließt er ohne Beleg nicht aus
+       dem, was er sieht, dass kein fremder Teil betroffen ist. Die Teile gelten dann als nicht bestimmbar, und er weist
+       die Operation vor dem ersten Schreiben ab (`WRITE_LOCKED`). Für eine Operation, die die Teile nicht ändert, auch
+       einen Entzug, gilt `open-iam:SPEC-678` Nr. 1 unverändert.
      - **Umgebungsabfrage:** Ohne Beleg liefert sie `UNREADABLE` statt Werten (`SPEC-002`). Die Umgebung gilt dann als
        nicht belegt.
-     - **Eigene Prüfung:** Die beiden letzten Fälle deckt `PTC-CT-36` nicht ab (`SPEC-115`). Das Netzwerkprofil sagt mit
+     - **Eigene Prüfung:** Die beiden letzten Fälle deckt `PTC-CT-36` nicht ab: Für die Teile fehlt ein Vertragsfall
+       (`SPEC-115`), und die Umgebungsabfrage gehört nicht zum Vertrag der BLF. Das Netzwerkprofil sagt mit
        `readAccessChecked`, dass der Adapter dort so verfährt (`SPEC-001`); sonst gibt NET ihn nicht an die BLF weiter
        (Schritt 2). Das Profil ist Selbstauskunft. Der Consumer bindet den Adapter deshalb nur ein, wenn er für diese
        `connectorVersion` und die verwendete Konfiguration je einen Test mit einem Konto bestanden hat, dem bei einer
@@ -1881,9 +1893,9 @@ Diese Instanz kann das Ziel nicht lesen. Dasselbe gilt, wenn das Lesen der Bindu
   erneut.
 - Eine Eignungsprüfung scheitert mit `PORT_NOT_CONFIGURED`, wenn `findings` es nennt, sonst mit `BINDING_VIOLATION`;
   scheitert schon das Lesen bei der BLF, mit `TARGET_ENVIRONMENT_UNREADABLE`.
-- Ist die letzte Lesung einer freigegebenen Bindung deshalb älter als `NET_ENVIRONMENT_MAX_AGE`, eskaliert NET mit
-  `TARGET_ENVIRONMENT_UNREADABLE`, bis wieder eine Lesung stattfindet. Die Meldung sagt, dass die Zuordnung fehlen,
-  nicht passen oder nicht lesbar sein kann.
+- Ist die letzte Lesung einer freigegebenen Bindung deshalb älter als `NET_ENVIRONMENT_MAX_AGE` oder gibt es so lange
+  nach der ersten Freigabe noch keine, eskaliert NET mit `TARGET_ENVIRONMENT_UNREADABLE`, bis wieder eine Lesung
+  stattfindet. Die Meldung sagt, dass die Zuordnung fehlen, nicht passen oder nicht lesbar sein kann.
 - Ohne Zuordnung oder Connector schreibt auch die BLF nicht; liegt beides vor, ruhen Erweiterungen nach einem Start noch
   bis zur nächsten Lesung.
 - Endet eine begonnene Lesung mit `TRANSPORT_NOT_SECURED`, ruft NET `peerSecurity` erneut auf. Liefert es nichts, gilt
@@ -2154,7 +2166,7 @@ Die übrigen Abschnitte verweisen auf diese Regeln.
   Betreiber einen Zugriff, der enden muss, im Ziel.
 - Fehlt der Nachweis des Leserechts (`PTC-CT-36`) für eine Klasse, ist keine ihrer Operationen ausführbar und ihr Entzug
   nicht gesichert. Kein Entzug der Klasse gilt als verifiziert, und jeder Bestandslauf der Bindung ist unvollständig;
-  die Isolationsaussage ist dann höchstens `UNPROVEN` (LH-FA-09.c).
+  die Isolationsaussage ist dann sofort höchstens `UNPROVEN` (LH-FA-09.c).
 - NET führt die Klassen ohne gesicherten Entzug in `unsecuredClasses` (`SPEC-004`). Ist die Liste nicht leer, ruhen auch
   schon aufgezeichnete Erweiterungen der Bindung (`NET_REMOVAL_NOT_EVIDENCED`, `SPEC-037`), und NET eskaliert, wenn in
   einer dieser Klassen Zugriff besteht. Feiner als je Bindung lässt sich nicht zurückhalten.
