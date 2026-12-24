@@ -31,9 +31,10 @@ geänderte und beendete Zuordnungen (`SPEC-049`) und die daraus folgenden Bedarf
 2. **Reihenfolge prüfen.** Maßstab ist der Lieferstand der Quelle (`SourceState` in `SPEC-050`).
    - Ist `sequence` nicht größer als `lastSequence` oder liegt `observedAt` vor `lastObservedAt`, weist NET die
      Lieferung ab (`ASSIGNMENT_DELIVERY_OUTDATED`).
-   - Fehlt vor einer Lieferung mit `mode = CHANGES` eine andere, setzt NET `fullRequired`. Solange es gesetzt ist, führt
-     NET aus Lieferungen mit `CHANGES` nur die Enden aus, bestätigt keine Zuordnung und antwortet mit `FULL_REQUIRED`.
-     Eine Lieferung mit `mode = FULL` löscht es.
+   - NET setzt `fullRequired`, wenn vor einer Lieferung mit `mode = CHANGES` eine andere fehlt, wenn eine neue Fassung
+     der Quelle gilt, auch nach erneuter Zulassung, und wenn über ein verlangtes Ende (`endRequestedBy`) an einem Wert
+     entschieden ist, den sie führt. Solange es gesetzt ist, führt NET aus Lieferungen mit `CHANGES` nur die Enden aus,
+     bestätigt keine Zuordnung und antwortet mit `FULL_REQUIRED`. Eine Lieferung mit `mode = FULL` löscht es.
 3. **Einträge prüfen.** Ein Eintrag nennt für ein Objekt und eine Art alle Werte, die gelten sollen. NET prüft jeden
    Wert für sich:
    - Form und Inhalt entsprechen `SPEC-049`, sonst `ASSIGNMENT_INVALID`.
@@ -72,7 +73,8 @@ Zuordnung“), oder auf einem dieser Wege:
   zeigt beiden, welche Zuordnungen dadurch wirksam werden und welche Freigaben Zugriff hinzugewinnen, auch noch nicht
   gültige. Bei einer Zuordnung, die eine zugelassene Quelle führt, lässt sich das Ende nur verlangen, wenn sie gerade
   abgelaufen ist. Liefert die Quelle danach, bleibt das Verlangen bestehen: Eine zweite Person bestätigt es, oder eine
-  Person nimmt es mit Bestätigung durch eine zweite zurück.
+  Person nimmt es zurück (`endWithdrawnBy`), und eine zweite bestätigt das (`endWithdrawalConfirmedBy`). Erst damit
+  löscht NET das Verlangen.
 
 Alles andere macht sie nur unwirksam: eine Sperre, das Verlangen einer einzelnen Person, der Ablauf, die
 Außerbetriebnahme eines Objekts, der Entzug des Vertrauens und ein Wechsel der Führung. Das wirkt sofort und öffnet
@@ -1294,6 +1296,7 @@ Assignment {
   assignmentId: UUID, tenantId: TenantId, subject: UUID, value: AssignmentValue, origin: SOURCE | PERSON,
   sourceId: Text?, enteredBy: PrincipalRef?, confirmedBy: PrincipalRef?, observedAt: Instant, validFrom: Instant,
   validUntil: Instant?, expiredAt: Instant?, endRequestedBy: PrincipalRef?, endConfirmedBy: PrincipalRef?,
+  endWithdrawnBy: PrincipalRef?, endWithdrawalConfirmedBy: PrincipalRef?,
   endedAt: Instant?, leadLostAt: Instant?, valueRejected: Boolean, derivationPending: Boolean, version: Long
 }
 AssignmentValue = ADDRESS { addressSpace: Text, range: AddressRange }
@@ -1334,10 +1337,11 @@ BlockTarget = OBJECT { objectId: UUID } | EXTERNAL { sourceId: Text, externalKey
   Wechsel ist eine Änderung der Quelle nach `SPEC-050`. Verliert eine Quelle die Führung oder ihre Zulassung oder geht
   die Führung von Personen an eine Quelle, setzt NET an den bisherigen Zuordnungen `leadLostAt`. Es wird nie gelöscht,
   auch nicht, wenn die Führung zurückkehrt. Sperren bleiben.
-- **Ein Wert, eine Zuordnung:** Zu einem Wert an einem Objekt gibt es höchstens eine Zuordnung, die nicht beendet ist.
-  Nennt der jetzt Führende einen Wert zulässig, zu dem es eine mit `leadLostAt` gibt, endet diese, und in derselben
-  Transaktion entsteht eine neue mit seiner Herkunft und Frist. Führen Personen, gilt das mit der Bestätigung durch die
-  zweite. Ist `endRequestedBy` gesetzt, entsteht keine neue, bis über das Verlangen entschieden ist.
+- **Ein Wert, eine Zuordnung:** Zu einem Wert an einem Objekt gibt es höchstens eine gemeldete Zuordnung. Eine Angabe in
+  `PENDING` steht daneben und ändert an ihr nichts. Nennt der jetzt Führende einen Wert zulässig, zu dem es eine mit
+  `leadLostAt` gibt, endet diese, und in derselben Transaktion entsteht eine neue mit seiner Herkunft und Frist. Führen
+  Personen, gilt das, sobald die neue Angabe bestätigt und `validFrom` erreicht ist, auch gegenüber einer abgelaufenen
+  Angabe. Ist `endRequestedBy` gesetzt, entsteht keine neue, bis über das Verlangen entschieden ist.
 
 **Gemeldet** ist jede Zuordnung, die weder `ENDED` noch `PENDING` ist, also auch eine abgelaufene, gesperrte oder
 mehrdeutige. Wo eine Zuordnung verhindert, dass eine andere wirkt, zählt jede gemeldete, nicht nur die wirksame: bei der
@@ -1366,9 +1370,9 @@ Zugehörigkeiten mit diesem `externalKey`.
   die Regel dann durch.
 - **Geerbter Ort:** Ist einem Workload oder Endpunkt kein eigenes `PLACEMENT` gemeldet, erhält er das des Workloads und,
   wenn auch dort keines gemeldet ist, das der Dienste, zu denen er gehört. Es zählt jede gemeldete Zugehörigkeit. Alle
-  Orte eines Workloads oder Dienstes gelten dabei zusammen. Sind mehreren Workloads oder mehreren Diensten derselben
-  Stufe nicht dieselben Orte gemeldet oder ist eine der benutzten Zuordnungen nicht wirksam, hat dieses eine Objekt
-  keinen wirksamen Ort; die Zuordnungen der Dienste bleiben wirksam.
+  Orte eines Workloads oder Dienstes gelten dabei zusammen. Verglichen werden nur Workloads oder Dienste derselben
+  Stufe, denen ein Ort gemeldet ist. Sind es nicht bei allen dieselben Orte oder ist eine der benutzten Zuordnungen
+  nicht wirksam, hat dieses eine Objekt keinen wirksamen Ort; die Zuordnungen der Dienste bleiben wirksam.
 - **Gemeinsame Adresse:** Teilen sich mehrere Workloads eine Adresse, etwa hinter NAT, ist ihr Endpunkt Mitglied jedes
   dieser Workloads. Wann eine Freigabe ihn nutzt, sagt LH-FA-02.b, Schritt 3.
 - **Netz:** Ein Endpunkt mit `extent = NETWORK` darf Adressen anderer Endpunkte enthalten und macht sie nicht
@@ -1426,8 +1430,9 @@ DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode
     Lieferung steht der `externalKey` überall dort, wo die Quelle ein solches Objekt meint.
   - Ein unbekannter Name ist `ASSIGNMENT_OUT_OF_SCOPE`. Der Name einer gestrichenen Vorgabe wird nicht neu vergeben. Ein
     `externalKey` behält die Vorgabe, mit der das Objekt entstand; eine andere ist `ASSIGNMENT_INVALID`, solange diese
-    zugelassen ist. Ist sie entfallen, beendet die Quelle das bisherige Objekt, indem sie den `externalKey` mit einer
-    zugelassenen Vorgabe nennt; damit entsteht ein neues.
+    zugelassen ist. Ist sie entfallen, beendet die Quelle das bisherige Objekt, indem sie den `externalKey` in einer
+    Lieferung mit `mode = FULL` mit einer zugelassenen Vorgabe nennt. In einer Transaktion endet das bisherige, und das
+    neue entsteht mit allen gelieferten Werten; eine Lieferung mit `CHANGES` bewirkt das nicht.
   - Das Objekt wird `RETIRED`, wenn eine Lieferung mit `mode = FULL` es nicht mehr nennt, wenn eine mit `CHANGES` für
     seine Zugehörigkeit keine Werte mehr nennt oder wenn seine Vorgabe entfällt. In den ersten beiden Fällen und beim
     Wechsel der Vorgabe enden alle Zuordnungen, in denen es `subject` oder `container` ist. Erst wenn die Quelle es so
