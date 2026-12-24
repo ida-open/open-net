@@ -587,7 +587,7 @@ Initialisierung.
 | Bestandslauf ist unvollständig, beginnt nicht oder der letzte vollständige ist zu alt | `ARC-007` führt den Bestand als veraltet, `ARC-009` zeigt Alter und Umfang und eskaliert (LH-FA-09.a) | Bindung, Code, Beginn des letzten vollständigen Laufs |
 | Ressource stimmt nach einem Lauf nicht mit dem Sollzustand überein, und nichts erklärt es | `ARC-006` stellt es fest, `ARC-009` zeigt die Exposition und eskaliert (LH-FA-09.b) | Bindung, Ressource |
 | Fremdes Objekt mit unbekannter Wirkung im Verwaltungsbereich | `ARC-007` führt es ohne Beurteilung, `ARC-009` weist die Isolation als nicht nachgewiesen aus (LH-FA-09.c) | Bindung, Zahl der Objekte |
-| Fremdes Objekt öffnet den Verwaltungsbereich | `ARC-007` hält die Beurteilung fest, `ARC-016` hält Erweiterungen zurück (`SPEC-037`), `ARC-009` eskaliert (LH-FA-09.c) | Bindung, beurteilende Person |
+| Fremdes Objekt öffnet den Verwaltungsbereich | `ARC-007` hält die Beurteilung fest und verlangt eine Bestätigung der Bindung, `ARC-016` hält Erweiterungen bis dahin zurück (`SPEC-037`), `ARC-009` eskaliert (LH-FA-09.c) | Bindung, beurteilende Person |
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
 | Entzug hat noch nicht gewirkt oder sein Ausgang ist ungeklärt | `ARC-016` setzt ihn fort, `ARC-009` meldet ihn bei der nächsten Lesung und eskaliert nach Ablauf der Frist (LH-FA-05.a) | Exposition, Zustand, Code und Grund des Adapters |
