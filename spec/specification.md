@@ -1518,7 +1518,8 @@ Fehler-Code (§4). **Schritte:**
      lässt. Liegt es an der Deklaration, hilft kein Nachweis; nötig ist eine andere Bindung mit anders zugeschnittenen
      Klassen, bei bestehenden Ressourcen als Ablösung (LH-FA-13.b), weil eine neue Fassung die Klassen nicht ändern
      kann. Stimmt die Liste bei der Freigabe nicht mehr, weist die BLF sie mit `CAPABILITY_MISSING` ab, und die Bindung
-     ist neu vorzulegen.
+     ist neu vorzulegen. Fehlt ein Nachweis der Absicherung, ist der Code derselbe, und eine neue Vorlage hilft nicht;
+     NET nennt der Person beide Ursachen.
    - Die Freigabe löscht die letzte Bestätigung der Umgebung in der BLF. NET liest die Zielumgebung danach erneut und
      bestätigt sie nach Schritt 7; bis dahin ruhen die erweiternden Aufträge.
    - Hat sich `connectorId`, `connectorVersion` oder der `configurationDigest` geändert, stößt NET danach einen
@@ -1555,12 +1556,13 @@ Fehler-Code (§4). **Schritte:**
 
    Vor jeder Lesung liest NET die Bindung mit `accessId` und `peerTrust` (`open-iam:SPEC-675` Nr. 5 f)). Ist `accessId`
    leer, gilt in dieser Instanz derzeit keine Zuordnung des Betreibers, etwa nach einem Start oder Restore, nach dem
-   Entfernen der Zuordnung oder bei gesperrtem Mandanten; den Grund nennt die Sicht nicht. `peerTrust` belegt dann
-   keinen Wechsel, und es gilt `SPEC-002`, „Zuordnung fehlt“. Hat sich ein Wert sonst gegenüber dem zuletzt
-   festgehaltenen geändert (`peerTrust` in `SPEC-004`), darf sich das Ziel seither mit einem anderen Schlüssel oder
-   Zertifikat ausweisen. NET auditiert das, meldet es der Betriebsstelle und hält den neuen Wert in derselben
-   Transaktion fest. Eine Bestätigung nach Schritt 8 verlangt es dafür nicht: Den Wechsel hat der Betreiber hinterlegt,
-   und ob dahinter dieselbe Umgebung liegt, prüft die folgende Lesung.
+   Entfernen der Zuordnung oder bei gesperrtem Mandanten; den Grund nennt die Sicht nicht. NET wertet `peerTrust` nur
+   aus, wenn auch `peerSecurity` die Angaben zur Verbindung geliefert hat; in jedem anderen Fall gilt `SPEC-002`,
+   „Zuordnung fehlt“. Hat sich ein Wert dann gegenüber dem zuletzt festgehaltenen geändert (`peerTrust` in `SPEC-004`),
+   darf sich das Ziel seither mit einem anderen Schlüssel oder Zertifikat ausweisen. NET auditiert das, meldet es der
+   Betriebsstelle und hält den neuen Wert in derselben Transaktion fest. Eine Bestätigung nach Schritt 8 verlangt es
+   dafür nicht: Den Wechsel hat der Betreiber hinterlegt, und ob dahinter dieselbe Umgebung liegt, prüft die folgende
+   Lesung.
 
    Ist die Umgebung nicht belegt, gilt die **Umgebungssperre** der Bindung:
    - NET nimmt die Isolationsaussage der Bindung zurück (LH-FA-07): Sie ist höchstens `UNPROVEN` (LH-FA-09.c). Angezeigt
@@ -1855,8 +1857,9 @@ und Abweichungen, die für den Connector der Bindung gelten, auch vor der ersten
 Lesung hinaus auf.
 
 - Für jede Verbindung der Umgebungsabfrage gelten dieselben Regeln wie für den Connector (`open-iam:SPEC-678` Nr. 1,
-  „TLS je Ziel“ und „SSH je Ziel“); die Anmeldung geschieht mit `probeSecrets`. Sie verbindet sich nur mit
-  Gegenstellen, die die Zuordnung des Betreibers nennt.
+  „TLS je Ziel“ und „SSH je Ziel“); die Anmeldung geschieht mit `probeSecrets`. Der Adapter verbindet sich dabei allein
+  mit Host und Port aus `target.endpoint`; `clientContext` prüft nur den Host. Am Ende der Lesung schließt er jede
+  Verbindung.
 - Der Adapter ruft `clientContext` für jede neue Verbindung erneut auf und verwendet einen `SSLContext` nicht für eine
   weitere, weil ein schon gelieferter weiter gilt, auch wenn der Betreiber die Gegenstelle entfernt hat. Nimmt sein
   Client keinen `SSLContext` an, setzt er Profil und `settings` selbst durch und verbindet sich nur, wenn
@@ -1875,10 +1878,14 @@ Diese Instanz kann das Ziel nicht lesen. Dasselbe gilt, wenn das Lesen der Bindu
   erneut.
 - Eine Eignungsprüfung scheitert mit `PORT_NOT_CONFIGURED`, wenn `findings` es nennt, sonst mit `BINDING_VIOLATION`;
   scheitert schon das Lesen bei der BLF, mit `TARGET_ENVIRONMENT_UNREADABLE`.
+- Ist die letzte Lesung einer freigegebenen Bindung deshalb älter als `NET_ENVIRONMENT_MAX_AGE`, eskaliert NET mit
+  `TARGET_ENVIRONMENT_UNREADABLE`, bis wieder eine Lesung stattfindet. Die Meldung sagt, dass die Zuordnung fehlen,
+  nicht passen oder nicht lesbar sein kann.
 - Ohne Zuordnung oder Connector schreibt auch die BLF nicht; liegt beides vor, ruhen Erweiterungen nach einem Start noch
   bis zur nächsten Lesung.
-- Endet eine begonnene Lesung mit `TRANSPORT_NOT_SECURED`, ruft NET `peerSecurity` erneut auf. Liefert es nichts, wurde
-  die Zuordnung währenddessen entfernt; NET verwirft das Ergebnis, und es gilt dieser Absatz.
+- Endet eine begonnene Lesung mit `TRANSPORT_NOT_SECURED`, ruft NET `peerSecurity` erneut auf. Liefert es nichts, gilt
+  die Zuordnung nicht mehr; NET verwirft das Ergebnis, und es gilt dieser Absatz. Scheitert der Aufruf, bleibt das
+  Ergebnis der Lesung bestehen.
 
 Endet eine Lesung sonst mit `TRANSPORT_NOT_SECURED`, auch bei einer Eignungsprüfung vor der ersten Freigabe, hält NET
 das in `securityFailure` fest (`SPEC-004`). Solange der Wert steht, ist das ein Anlass zur Eskalation (LH-FA-10.b). Er
@@ -2873,6 +2880,10 @@ ProtectiveMeasure {
 - `resource` und `desired` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die Aufbewahrung
   nach LH-FA-10.d.
 
+### SPEC-112 — zurückgezogen
+
+Die Absicherung für die Umgebungsabfrage liefert die BLF (`SPEC-002`).
+
 ## 3. Defaults und Konstanten
 <!-- 
 Regeln dieser Sektion: Die ADR, die einen Wert festlegt, deklariert das
@@ -2958,6 +2969,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-099` | `EXPOSURE_CHANGED` | Nachweis oder Risikoentscheidung nennt nicht den aktuellen Stand der Exposition (`SPEC-091`) | Abweisen, Stand neu vorlegen |
 | `SPEC-100` | `ORDER_DECISION_NOT_OFFERED` | `RESUME` oder `DISCARD` ist für den Auftrag nicht zulässig (LH-FA-10.c) | Entscheidung abweisen, nicht an die BLF geben |
 | `SPEC-101` | `EVIDENCE_INVALID` | Zu einem Ereignis der Audit-Kette fehlt der Nachweis, oder er passt nicht zur `recordId` (LH-FA-10.d) | Anzeigen und eskalieren |
+| `SPEC-111` | *zurückgezogen* | Umgebungsabfrage und Connector beziehen ihre Angaben aus derselben Quelle (`SPEC-002`) | — |
 
 ## 5. Metriken und Tracing-Felder
 
