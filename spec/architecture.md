@@ -166,7 +166,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-003`, `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung einer Regel oder Quelle und vor der Bestätigung, dass eine Zuordnung endet: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-005` | `ARC-006` | Prüfung vor Vorlage und Genehmigung: Welchen Umfang hat die Berechtigung jetzt, und liegt sie in den Grenzen (LH-FA-02.a)? |
 | `ARC-005` | `ARC-003`, `ARC-004`, `ARC-006`, `ARC-022` | Antrag zu einem Gegenstand, den diese Komponente führt: Inhalt der Vorlage, erneute Prüfung bei der letzten Genehmigung und Wirksamwerden in derselben Transaktion (LH-FA-04.b) |
-| `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand |
+| `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand; Beginn und Ende einer ausstehenden Ableitung aus `ARC-003` oder `ARC-005`, die Erweiterungen zurückhält (`SPEC-037`) |
 | `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
 | `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten, jeweils nur für diesen Grund (`SPEC-037`) |
 | `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |

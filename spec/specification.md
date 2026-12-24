@@ -184,7 +184,8 @@ Normalform, die genehmigt werden kann, oder eine Abweisung. **Schritte:**
 | Künftige Mitglieder | `membership = FOLLOW` mit `limits` |
 
 Nennt die Berechtigung einen Dienst als Kommunikation, zählt dessen `traffic` in der genannten Version, als stünde er in
-ihr.
+ihr. Die Grenze für einzelne Ports gilt je Berechtigung. Verzichtet die Politik auf Genehmigungen, kann eine Person mehr
+Ports über mehrere Berechtigungen freigeben; NET verhindert das nicht.
 
 **Geänderte Berechtigung:** Eine Änderung, die Kommunikation hinzufügt, die Gültigkeit verlängert oder `limits` weitet,
 ist eine Erweiterung und braucht eine neue Genehmigung; bis dahin gilt die bisherige Version. Eine reine Verengung gilt
@@ -216,10 +217,11 @@ mit Grund. **Schritte:**
    - `FOLLOW`: Die in `approvedExtent.members`, die noch dazugehören, zählen immer mit. Andere zählen, solange sie ganz
      in `limits` liegen und alle zusammen `maxMembers` nicht überschreiten. NET nimmt sie in der Reihenfolge ihres
      `validFrom`, bei Gleichstand der `objectId`, und hält sie in `followedMembers` fest; wer dort steht, geht neuen
-     vor. Ein neues zählt nicht, wenn es selbst eine Genehmigung nötig macht, die niemand erteilt hat: Die geltende
-     Politik verlangt mit ihm für eine `authority` mehr Personen als ohne es und mehr, als `approvedBy` der Freigabe
-     nennt (`SPEC-065`). Eine Politik, die für alle strenger wird, schließt so kein Mitglied aus. Einen Platz gibt ein
-     Mitglied erst frei, wenn seine Zugehörigkeit nicht mehr gemeldet ist (`SPEC-049`).
+     vor. Jedes neue Mitglied prüft NET einzeln gegen die geltende Politik: Es zählt nicht, wenn eine Regel es über
+     `environments` oder `objects` trifft und für eine `authority` mehr Personen verlangt, als `approvedBy` der Freigabe
+     nennt (`SPEC-065`). Eine Regel ohne diese Bedingungen schließt kein Mitglied aus. Ein ausgeschlossenes zählt,
+     sobald eine Rezertifizierung oder Änderung mit den verlangten Personen genehmigt ist. Einen Platz gibt ein Mitglied
+     erst frei, wenn seine Zugehörigkeit nicht mehr gemeldet ist (`SPEC-049`).
 3. **Werte bestimmen.** Für jedes Mitglied nimmt NET allein Zuordnungen in `EFFECTIVE`, bei Adressen nur die im
    `addressSpace` des Durchsetzungsorts (Schritt 6). Ein Selektor gilt nur in dem Teil einer Bindung, den seine
    Zuordnung nennt; sonst zählen die Adressen. NET wandelt einen Selektor nie selbst in Adressen um und löst keinen
@@ -291,11 +293,14 @@ die noch nicht gültigen. **Ausgabe:** die aktivierte Version oder eine Abweisun
 3. Ohne Erweiterung wird die Version aktiviert. Mit Erweiterung braucht sie die Genehmigung nach LH-FA-04.b.
 4. Haben sich Freigaben oder Zuordnungen seit Schritt 1 geändert, wiederholt NET die Schritte 1 und 2 in der Transaktion
    der Aktivierung. Ergibt sich dabei ohne Genehmigung eine Erweiterung, gilt Schritt 3. Eine erteilte Genehmigung deckt
-   das Ergebnis, wenn jede jetzt erweiterte Freigabe in der Vorlage steht und ihre Erweiterung dieselben Protokolle,
-   Ports, Richtungen und Durchsetzungsorte betrifft. Hinzugekommene Mitglieder und Adressen zählen dabei nicht, weil sie
-   der Freigabe folgen. Sonst gilt `APPROVAL_STALE` (LH-FA-04.b, Schritt 6).
-5. Eine Freigabe, die nach der Vorlage genehmigt wurde, gilt als gedeckt, wenn ihre eigene Vorlage die Wirkung der
-   wartenden Version gezeigt hat (LH-FA-04.b, Schritt 3).
+   nur, was ihre Vorlage zeigt: Jede jetzige Erweiterung, die einer einzelnen Freigabe und die des Sollzustands, muss
+   dort mit Freigabe, Protokoll, Port, Richtung und Durchsetzungsort stehen. Weniger als vorgelegt ist gedeckt. Andere
+   Mitglieder und Adressen einer genannten Freigabe hindern die Deckung nicht, weil sie der Freigabe folgen. Sonst gilt
+   `APPROVAL_STALE` (LH-FA-04.b, Schritt 6).
+
+**Neue Freigaben:** Wird eine Freigabe nach der Vorlage genehmigt und von der Version erweitert, ist sie nicht gedeckt,
+und NET legt die Version neu vor. Kommen ständig solche Freigaben hinzu, kann sich das wiederholen; die nötigen Personen
+entscheiden dann kurz nacheinander über dieselbe Vorlage.
 
 **Komplexität:** linear in der Zahl der betroffenen Freigaben, **Fehlermodi:** Ist die Wirkung nicht bestimmbar, wird
 die Version nicht aktiviert.
@@ -362,10 +367,9 @@ Antrag. **Schritte:**
    höchstens gelten. Überschreitet eine Berechtigung sie, gilt `GRANT_VALIDITY_EXCEEDED`; NET kürzt nichts selbst.
 3. **Vorlegen.** NET hält in einer Vorlage (`Presentation`) fest, was genehmigt werden soll: den Gegenstand mit Zweck
    und verantwortlicher Stelle, bei einer Änderung den Unterschied zur geltenden Version, bei einer Berechtigung den
-   Umfang nach LH-FA-02.a, Schritt 5 und die Wirkung jeder Regel, Quelle oder Grenze, die gerade zur Genehmigung
-   vorliegt, bei einer Regel, Quelle oder Grenze die Wirkung nach LH-FA-03.a, und die Anforderung. Eine Vorlage ändert
-   sich nie. Ändert jemand irgendetwas am Antrag, zählt diese Person zu `contributors`, alle Genehmigungen verfallen,
-   und NET legt neu vor.
+   Umfang nach LH-FA-02.a, Schritt 5 und ihre Wirkung nach den geltenden Regeln, Quellen und Grenzen, bei einer Regel,
+   Quelle oder Grenze die Wirkung nach LH-FA-03.a, und die Anforderung. Eine Vorlage ändert sich nie. Ändert jemand
+   irgendetwas am Antrag, zählt diese Person zu `contributors`, alle Genehmigungen verfallen, und NET legt neu vor.
 4. **Entscheiden.** Jede Entscheidung gilt für genau eine Vorlage. NET nimmt eine Genehmigung nur an, wenn die Person
    die Berechtigung ihrer Gruppe hat, sonst `APPROVAL_NOT_AUTHORIZED`, und weder den Antrag gestellt hat noch in
    `contributors` steht, sonst `FOUR_EYES_VIOLATION`. Je Vorlage zählt eine Person einmal und in einer Gruppe. Eine
@@ -377,9 +381,10 @@ Antrag. **Schritte:**
    - Ist der Gegenstand nach seinem Verfahren nicht mehr gültig, etwa weil Grenzen verengt sind oder ein genanntes
      Objekt `RETIRED` ist, oder überschreitet eine Berechtigung die Fristen der geltenden Politik
      (`GRANT_VALIDITY_EXCEEDED`), wird der Antrag mit `INVALID` und dem Code dieses Verfahrens geschlossen.
-   - Verlangt die geltende Politik mehr, als erfüllt ist, gilt eine andere Version als `baseVersion`, oder ist die
-     Wirkung einer Regel, Quelle oder Grenze nach LH-FA-03.a, Schritte 4 und 5 nicht gedeckt, gilt `APPROVAL_STALE`:
-     Alle Genehmigungen verfallen, und NET legt neu vor.
+   - Verlangt die geltende Politik mehr, als erfüllt ist, gilt eine andere Version als `baseVersion`, ist die Wirkung
+     einer Regel, Quelle oder Grenze nach LH-FA-03.a, Schritt 4 nicht gedeckt, oder hat eine seit der Vorlage aktivierte
+     Regel, Quelle oder Grenze die Wirkung einer Berechtigung über die vorgelegte hinaus erweitert, gilt
+     `APPROVAL_STALE`: Alle Genehmigungen verfallen, und NET legt neu vor.
    - Sonst wird der Gegenstand in dieser Transaktion wirksam, und der Antrag ist geschlossen.
 
 **Höchstens die Vorlage:** Wirksam wird nie mehr, als die Vorlage nennt. Bei einer Berechtigung ist das der vorgelegte
@@ -403,11 +408,12 @@ Wirksamwerden schon abgelaufen wäre. Liegt `validFrom` in der Vergangenheit, gi
 verfallen, und NET legt neu vor. Die wiederhergestellte Politik kann schwächer sein als die zuletzt geltende, auch ohne
 dass ein Eintrag das belegt. Ist der Vergleich nach LH-FA-11.a, Schritt 3 nicht abgeschlossen oder der Mandant
 ungeprüft, wird deshalb kein Antrag wirksam, bis seit dieser Feststellung ein Antrag mit `POLICY` wirksam geworden ist;
-er führt eine neue Fassung ein oder behält die geltende bei. Ausgenommen sind:
+er führt eine neue Fassung ein oder behält die geltende bei. Wird danach ein weiterer unbekannter Eintrag mit
+`APPROVAL_POLICY` bekannt, gilt die Sperre wieder, bis auch er entschieden ist. Ausgenommen sind:
 
 - der Antrag mit `POLICY` selbst;
-- eine Rezertifizierung. Sie verlängert `recertifyBy` dann höchstens um `NET_RECERTIFICATION_NOTICE`, und NET eröffnet
-  sofort die nächste.
+- eine Rezertifizierung. Sie setzt `recertifyBy` dann höchstens auf den Zeitpunkt der letzten Bestätigung zuzüglich
+  `NET_RECERTIFICATION_NOTICE`, verkürzt es aber nie. NET eröffnet sofort die nächste.
 
 Andere Anträge bleiben mit ihren Genehmigungen offen, soweit diese nach LH-FA-11.a, Schritt 5 zählen. Endet die Sperre,
 wiederholt NET für sie Schritt 6.
@@ -427,16 +433,21 @@ zählt ihre Genehmigung für diese Vorlage weiter, höchstens bis zum Ablauf des
 **Eingabe:** eine Freigabe und ein Zeitpunkt, eine Änderung oder ein Widerruf. **Ausgabe:** die geltende Version oder
 das Ende der Freigabe mit den entfallenen Bedarfen (LH-FA-05.a).
 
-**Geltung:** Eine Freigabe begründet Bedarfe, solange alle Bedingungen zugleich zutreffen. Jede Ableitung und jede
-Rückfrage der BLF prüft sie selbst:
+**Geltung:** Eine Freigabe begründet Bedarfe, solange alle Bedingungen zugleich zutreffen. Jede Ableitung prüft sie
+selbst:
 
 - `endedAt` fehlt.
 - Der Zeitpunkt liegt in `validFrom` bis vor `validUntil` der genehmigten Version.
 - Der Zeitpunkt liegt vor `recertifyBy`.
 
-Solange `derivationPending` gesetzt ist, ruhen die erweiternden Aufträge jeder Bindung, an der die Freigabe Bedarfe hat
-(`NET_DERIVATION_PENDING` in `SPEC-037`). Entzüge laufen weiter, auch die anderer Freigaben. Die Rückfrage der BLF
-verneint NET deshalb nicht, weil sie für eine ganze Sollversion gilt.
+**Ausstehende Ableitung:** Solange `derivationPending` gesetzt ist, ruhen die erweiternden Aufträge jeder Bindung, an
+der die Freigabe Bedarfe hat (`NET_DERIVATION_PENDING` in `SPEC-037`). Das gilt für eine verengte und eine beendete
+Freigabe gleich. Entzüge laufen weiter, auch die anderer Freigaben.
+
+**Rückfrage der BLF:** Die Antwort gilt für eine ganze Sollversion, und eine Verneinung verwirft auch deren Entzüge. NET
+verneint deshalb nur, wenn die Sollversion etwas hinzufügt, das keine geltende Freigabe mehr begründet, und keinen
+Entzug enthält. Enthält sie einen, bejaht NET; den hinzugefügten Teil hält die Ursache nach `SPEC-037` zurück. Trifft
+die Rückfrage auf eine erreichte Frist, stößt NET das Ende der Freigabe sofort an.
 
 **Ende:** NET prüft mindestens alle `NET_GRANT_CHECK_INTERVAL` (`SPEC-070`), ob `validUntil` oder `recertifyBy` erreicht
 ist, und setzt dann `endedAt`. Auch jede Änderung, Genehmigung und Rezertifizierung prüft das in ihrer Transaktion
@@ -469,6 +480,10 @@ Zugriff als offene Exposition, eskaliert und wiederholt die Ableitung. Erst mit 
 
 **Komplexität:** linear in der Zahl der Bedarfe der Freigabe.
 
+**Grenze:** Eine Sollversion, die auch einen Entzug enthält, kann den hinzugefügten Teil noch öffnen, bis das Ende
+festgeschrieben (`NET_GRANT_CHECK_INTERVAL`) und die Ursache gesetzt ist (`NET_HOLD_RECONCILE_INTERVAL`). NET zeigt ihn
+als offene Exposition und entzieht ihn mit der nächsten Ableitung.
+
 ### LH-FA-04.d — Rezertifizierung
 
 **Eingabe:** eine Freigabe, deren `recertifyBy` näher rückt. **Ausgabe:** eine neue Frist oder das Ende der Freigabe.
@@ -479,12 +494,15 @@ Zugriff als offene Exposition, eskaliert und wiederholt die Ableitung. Erst mit 
    Scheitert die Zustellung, gilt LH-FA-10; die Frist läuft weiter. Eine berechtigte Person kann ihn auch früher
    eröffnen.
 2. **Vorlegen.** Die Vorlage zeigt Zweck, Umfang und Ablauf, dazu die Mitglieder, die seit der Vorlage der letzten
-   Entscheidung nach `FOLLOW` hinzugekommen sind, den Umsetzungsstand und jede Abweichung von der geltenden Politik.
-   Eine kürzere `maxValidity` hindert die Bestätigung nicht, weil sie `validUntil` nicht ändert.
+   Entscheidung nach `FOLLOW` hinzugekommen oder von der Politik ausgeschlossen sind, den Umsetzungsstand und jede
+   Abweichung von der geltenden Politik. Lässt die Politik inzwischen nur eine kürzere oder keine unbefristete
+   Gültigkeit mehr zu, hindert das die Bestätigung nicht, weil sie `validUntil` nicht ändert; `GRANT_VALIDITY_EXCEEDED`
+   gilt hier nicht.
 3. **Entscheiden.** Es gelten LH-FA-04.b, Schritte 4 und 6, und die Anforderung, die die geltende Politik an einen
-   Antrag auf dieselbe Berechtigung mit ihren jetzigen Mitgliedern stellt, mindestens aber eine Person. Eine Verengung
-   seit der Vorlage macht die Bestätigungen nicht ungültig. Als Antragsteller zählt, wer die geltende Version beantragt
-   hat oder in deren `contributors` stand. Diese Personen bestätigen den Bedarf nicht selbst.
+   Antrag auf dieselbe Berechtigung mit ihren jetzigen Mitgliedern stellt, auch mit denen, die nur die Politik
+   ausschließt (LH-FA-02.b, Schritt 2), mindestens aber eine Person. Eine Verengung seit der Vorlage macht die
+   Bestätigungen nicht ungültig. Als Antragsteller zählt, wer die geltende Version beantragt hat oder in deren
+   `contributors` stand. Diese Personen bestätigen den Bedarf nicht selbst.
 4. **Bestätigen.** `recertifyBy` wird der Zeitpunkt der letzten Bestätigung zuzüglich der Frist `recertifyEvery`, die
    für diese Berechtigung gilt. Umfang, Version und `validUntil` ändern sich nicht. Wer mehr oder länger braucht, stellt
    einen Antrag auf Änderung; wer weniger braucht, verengt zuerst.
@@ -774,8 +792,8 @@ den Daten steht.
    - Mit der Bestätigung des ganzen Bestands übernimmt NET in einer Transaktion die unbekannten Einträge als erledigt in
      die Datenhaltung, stellt fehlende Einträge des Protokolls zur erneuten Übertragung an, beendet den ungeprüften
      Zustand und auditiert das. Sie scheitert, solange ein unbekannter Eintrag nicht entschieden ist, auch wenn er erst
-     nach der Vorlage hinzukam. Andere Änderungen seit der Vorlage hindern sie nicht, weil jede ihr eigenes Verfahren
-     durchläuft.
+     nach der Vorlage hinzukam, oder solange über die Genehmigungspolitik nicht entschieden ist. Andere Änderungen seit
+     der Vorlage hindern sie nicht, weil jede ihr eigenes Verfahren durchläuft.
 6. **Restore-Sperre.** `ProvisioningAuthority` erlaubt einer berechtigten Person die Freigabe (`RESTORE_RELEASE`,
    `open-iam:SPEC-680` Nr. 3) erst, wenn der Mandant geprüft ist. NET meldet der BLF keine Einschränkung als belegt
    (`RestrictionLedger`), damit kein erweiternder Auftrag vor dieser Freigabe läuft.
@@ -941,7 +959,8 @@ Fehler-Code (§4). **Schritte:**
      `observedAt`; bleibt sie länger als `confirmationMaxAge` aus, hält die BLF von selbst auf. Für Abweichung und
      abgelaufenen Nachweis setzt NET die Ursache nach `SPEC-037`.
    - NET zeichnet genehmigte Bedarfe und Entzüge weiter auf. `ReleaseCheck` (`open-iam:SPEC-674` Nr. 3 b)) antwortet
-     allein nach der fachlichen Freigabe, weil er für eine ganze Sollversion gilt und sonst auch deren Entzüge verwürfe.
+     allein nach der fachlichen Freigabe (LH-FA-04.c, „Rückfrage der BLF“), weil er für eine ganze Sollversion gilt und
+     sonst auch deren Entzüge verwürfe.
    - Die BLF-Bindung bleibt `ACTIVE`.
 8. **Ende der Umgebungssperre.** War die Umgebung nur nicht lesbar oder die Lesung zu alt, endet die Sperre mit der
    nächsten Lesung, die mit der freigegebenen Zielumgebung übereinstimmt. Eine festgestellte Abweichung und ein
@@ -1754,6 +1773,8 @@ SubjectKind = PERMISSION | RULE | SOURCE | LIMITS | MEASURE_LIFT | RESTORED_SCOP
   Berechtigung `NET_POLICY_APPROVE`. Das gilt auch, wenn nach einem Restore eine Fassung beibehalten werden soll. Diese
   Anforderung steht fest und lässt sich durch keine Regel ändern. So kann eine Politik sich nicht selbst schwächen und
   niemanden dauerhaft aussperren. Vorher zeigt NET, welche offenen Anträge und Freigaben die Fassung anders behandelt.
+  Für jede Freigabe mit `FOLLOW`, bei der sie neue Mitglieder ausschließen kann, eröffnet NET mit dem Wirksamwerden eine
+  Rezertifizierung; `recertifyBy` bleibt dabei unverändert.
 - **Wirkung:** Eine neue Fassung gilt für jede Entscheidung, die danach wirksam wird, auch in offenen Anträgen.
   Bestehende Freigaben behalten `validUntil` und `recertifyBy` bis zu ihrer nächsten Entscheidung.
 - Form und Werte prüft NET vor dem Antrag, sonst `APPROVAL_POLICY_INVALID`: `count` ist mindestens 1, Zeitspannen sind
@@ -1802,8 +1823,8 @@ ApprovalDecision {
 
 ```text
 Grant {
-  permissionId: UUID, tenantId: TenantId, approvedVersion: Long, requestId: UUID, approvedBy: List<ApproverGroup>, purpose: Text,
-  responsible: Text, recertifyBy: Instant, endedAt: Instant?, endReason: EndReason?, endedBy: PrincipalRef?,
+  permissionId: UUID, tenantId: TenantId, approvedVersion: Long, requestId: UUID, approvedBy: List<ApproverGroup>,
+  purpose: Text, responsible: Text, recertifyBy: Instant, endedAt: Instant?, endReason: EndReason?, endedBy: PrincipalRef?,
   derivationPending: Boolean, version: Long
 }
 EndReason = REVOKED | EMERGENCY | EXPIRED | RECERTIFICATION_REJECTED | RECERTIFICATION_MISSED
