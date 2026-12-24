@@ -830,17 +830,19 @@ weiter, damit niemand sie durch Wiederholen abschalten kann.
 
 **Nicht vorgelegte Abweichung:** Scheitert die Vorlage, wertet die BLF das als `REPORT_ONLY`, und es entsteht kein
 Befund. Auch eine Ressource, die einen Teil außerhalb der Bindung berührt (`FIELD_NOT_MANAGED`), legt die BLF nicht vor;
-`inSync` ist dann nur falsch. NET liest deshalb nach jedem Lauf alle Ressourcen der Bindung. Eine Ressource, die nicht
-`inSync` ist, gilt als **ungeklärt** und wird mit offener Exposition gezeigt und sofort eskaliert, außer eine Bedingung
-gilt:
+`inSync` ist dann nur falsch. NET liest deshalb nach jedem Lauf alle Ressourcen der Bindung. Für jede, die nicht
+`inSync` und nicht schon als offene Exposition gezeigt ist (öffnender Befund oder LH-FA-05.a), gilt der erste
+zutreffende Punkt:
 
-- Sie ist schon als offene Exposition gezeigt, durch einen öffnenden Befund oder nach LH-FA-05.a.
-- Ein Befund wurde seit Beginn des Laufs vorgelegt.
-- Ein Auftrag ist offen, ihre Klasse hat kein `partField` mit `written = false`, keiner ihrer offenen Aufträge nennt
-  `FIELD_NOT_MANAGED`, und `drifts` des Laufs ist nicht größer als die Zahl der Ressourcen der Bindung, zu denen seit
-  seinem Beginn ein Befund vorgelegt wurde.
+- **Ungeklärt:** Einer ihrer offenen Aufträge nennt `FIELD_NOT_MANAGED`, oder der Lauf endete `COMPLETE`, und seit
+  seinem Beginn wurde kein Befund zu ihr vorgelegt und kein Auftrag ist offen. NET zeigt sie als offene Exposition und
+  eskaliert sofort.
+- **Nicht beurteilbar:** sonst, etwa weil ein genehmigter Auftrag wartet, der Lauf unvollständig war oder eine Störung
+  besteht. NET zeigt den Grund und den Hinweis, dass eine zusätzliche Öffnung nicht ausgeschlossen ist. Die
+  Isolationsaussage ist höchstens `UNPROVEN`. Dauert der Zustand länger als `NET_INVENTORY_MAX_AGE`, eskaliert NET
+  einmal.
 
-Der Zustand endet, wenn die Ressource `inSync` ist oder ein Befund ihn ersetzt. Der nächste Lauf folgt nach dem
+Beides endet, wenn die Ressource `inSync` ist oder ein öffnender Befund es ersetzt. Der nächste Lauf folgt nach dem
 gewöhnlichen Abstand.
 
 **Abgrenzung:** Den Entzug einer Schutzmaßnahme setzt die BLF ohne Vorlage durch (`open-iam:SPEC-677` Nr. 7 f)). Für
@@ -870,9 +872,10 @@ der ältesten benutzten Beobachtung.
   Verwaltungsbereich.
 - **`removalMayExpose = true`:** Ein Workload kann offen sein, solange ihn keine Regel auswählt. Gegenstand ist jede
   verwaltete Regel einer isolierenden Klasse mit ihrer Auswahl. Sie isoliert in den Richtungen, die ihr Bedarf nennt und
-  der Nachweis für die Klasse belegt (`isolatingClasses` in `SPEC-004`). Für den Bereich als Ganzes gibt es dann keine
-  Isolationsaussage. NET sagt das und zeigt jedes bekannte Netzwerkobjekt im Bereich, für das eine solche Regel in einer
-  Richtung fehlt, als nicht nachweislich isoliert.
+  der Nachweis für die Klasse belegt, und nur für die Adressfamilien, die er für die Klasse nennt (`isolatingClasses` in
+  `SPEC-004`). Für den Bereich als Ganzes gibt es dann keine Isolationsaussage. NET sagt das und zeigt jedes bekannte
+  Netzwerkobjekt im Bereich, für das eine solche Regel in einer Richtung oder Adressfamilie fehlt, für diese als nicht
+  nachweislich isoliert.
 
 NET bildet den Zustand getrennt für IPv4 und IPv6, bei jeder Anzeige neu, und speichert ihn nicht. Es gilt der erste
 zutreffende Punkt:
@@ -880,7 +883,8 @@ zutreffende Punkt:
 1. **`BROKEN`:** In der Bindung ist ein öffnender Befund, eine offene Exposition nach LH-FA-05.a oder LH-FA-09.b oder
    ein fremdes Objekt mit der Beurteilung `AFFECTS` bekannt.
 2. **`UNPROVEN`:** Eine dieser Bedingungen fehlt:
-   - Die Bindung verlangt `ISOLATION_DEFAULT_DENY`, und der Nachweis gilt und nennt die Adressfamilie (`SPEC-003`).
+   - Die Bindung verlangt `ISOLATION_DEFAULT_DENY`, und der Nachweis gilt und nennt die Adressfamilie, bei einer Regel
+     auch für ihre Klasse (`SPEC-003`).
    - Die Umgebung ist belegt (LH-FA-13.a, Schritt 7), und der Mandant ist geprüft.
    - Der Bestand ist aktuell (LH-FA-09.a), und jede Ressource der Bindung ist `inSync`. Ist der Gegenstand eine Regel,
      besteht sie, und eine Lesung hat sie bestätigt.
@@ -931,8 +935,9 @@ Eine **Verengung** ist:
   Zuordnung, auch die Sperre einer Zuordnung und eine Zuordnung, die mehrdeutig wird;
 - das Ende eines Netzwerkobjekts und jede verengende Änderung der Kommunikation eines Dienstes (`SPEC-048`);
 - eine Schutzmaßnahme (LH-FA-04.a);
-- die Sperre oder Stilllegung einer Zielbindung durch NET, der Entzug ihrer Schreibverantwortung, die Freigabe
-  oder Bestätigung jeder neuen Fassung (LH-FA-13.a, Schritt 9) und jeder Beginn von `confirmationRequired` (`SPEC-004`).
+- die Sperre oder Stilllegung einer Zielbindung durch NET, der Entzug ihrer Schreibverantwortung, die Freigabe oder
+  Bestätigung jeder neuen Fassung (LH-FA-13.a, Schritt 9), jeder Beginn von `confirmationRequired` (`SPEC-004`) und jede
+  Beurteilung eines fremden Objekts als `AFFECTS` (LH-FA-09.c).
 
 Eine Änderung, die zugleich erweitert, etwa eine ausgetauschte Adresse, zählt mit, ebenso jede, bei der sich eine
 Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe oder Zuordnung zählt nicht, weil sein Zeitpunkt schon in
@@ -1120,6 +1125,8 @@ Fehler-Code (§4). **Schritte:**
    `WRITE_RESPONSIBILITY_NOT_EVIDENCED`, ruft NET `approveBinding` im Sicherheitskontext der freigebenden Person auf.
    Die BLF prüft dabei die Überschneidung (`BINDING_OVERLAP`), das Vier-Augen-Prinzip, die eingebundene
    Connector-Identität und -Version und deren Nachweise für den `configurationDigest` (`open-iam:SPEC-675` Nr. 5 b)).
+   - Verlangt die Bindung `ISOLATION_DEFAULT_DENY`, zeigt NET der freigebenden Person `openingKinds` und jede verlangte
+     Adressfamilie, für die der Nachweis der Isolation nicht gilt. Für diese gibt es keine Isolationsaussage.
    - NET sagt der freigebenden Person, wenn der `ConnectorDescriptor` für `inventory` nicht `COMPLETE` nennt, und sonst,
      dass erst der erste Bestandslauf den Nachweis dafür zeigt. Ohne ihn gibt es für die Bindung keine Isolationsaussage
      (LH-FA-09.a).
@@ -1132,10 +1139,10 @@ Fehler-Code (§4). **Schritte:**
      Aufträge (`NET_APPROVAL_PENDING`). Steht diese Ursache in der BLF, ruft es `approveBinding` mit `bindingVersion`
      als `expectedVersion` auf. Zu einem Vermerk gehört genau ein Aufruf; solange er steht, weist NET jede weitere
      Freigabe dieser Bindung ab.
-   - **Übernahme.** Nach der Freigabe macht NET `proposed` zu `current` und löscht den Vermerk. `confirmationRequired`
-     erhält dabei den Wert von `newDeviation`: Eine Abweichung, die erst nach dem Vermerk festgestellt wurde, bleibt so
-     zu bestätigen. Erhält die aufrufende Instanz eine Abweisung, löscht sie nur den Vermerk. Ein technischer Fehler
-     ohne Ergebnis ist keine Abweisung.
+   - **Übernahme.** Nach der Freigabe macht NET `proposed` zu `current` und löscht den Vermerk. Ob
+     `confirmationRequired` danach gesetzt ist, sagt `SPEC-004`: Eine Abweichung, die erst nach dem Vermerk festgestellt
+     wurde, bleibt so zu bestätigen. Erhält die aufrufende Instanz eine Abweisung, löscht sie nur den Vermerk. Ein
+     technischer Fehler ohne Ergebnis ist keine Abweisung.
    - **Offener Vermerk.** Bleibt die Antwort aus, etwa nach einem Abbruch, liest NET die Bindung und vergleicht
      `approvedVersion` mit `bindingVersion` (`open-iam:SPEC-675` Nr. 5 f)). Sind sie gleich, ist die Freigabe erteilt,
      und NET holt die Übernahme nach. Ist `approvedVersion` kleiner oder leer und führt die BLF die Vorlage mit diesem
@@ -1209,9 +1216,9 @@ Fehler-Code (§4). **Schritte:**
    abgelaufener Nachweis (`validUntil` in `SPEC-004`) setzen `confirmationRequired` und damit die Ursache
    `NET_ENVIRONMENT_UNCONFIRMED`. Beides endet nur durch eine neue Eignungsprüfung nach Schritt 4 und eine auditierte
    Bestätigung, auch wenn eine spätere Lesung scheitert oder wieder der freigegebenen Umgebung entspricht. Es bestätigt
-   eine berechtigte Person, die nicht selbst die neuen Nachweise vorgelegt oder ein vorher als `AFFECTS` beurteiltes
-   Objekt neu beurteilt hat (LH-FA-09.c), sonst `FOUR_EYES_VIOLATION`. Mit der Bestätigung gilt die dabei geprüfte
-   Umgebung als freigegeben. `proposed` übernimmt sie nur, wenn dort keine `bindingVersion` steht (Schritt 9).
+   eine berechtigte Person, die nicht selbst die neuen Nachweise vorgelegt hat und nicht in `reassessedBy` steht
+   (`SPEC-004`, LH-FA-09.c), sonst `FOUR_EYES_VIOLATION`. Mit der Bestätigung gilt die dabei geprüfte Umgebung als
+   freigegeben. `proposed` übernimmt sie nur, wenn dort keine `bindingVersion` steht (Schritt 9).
 9. **Neue Fassung einer Bindung.** Eine andere Bindungskonfiguration (`SPEC-018`) oder andere Teile des
    Verwaltungsbereichs legt eine berechtigte Person als neue Fassung derselben Bindung vor (`open-iam:SPEC-675` Nr. 5
    a)). Sie durchläuft die Schritte 3 bis 5 und wird von einer anderen Person freigegeben. Bis dahin gilt allein die
@@ -1364,9 +1371,10 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
   zur bisherigen Bindung gelten für die neue mit. Die Ursachen für das Zurückhalten gehen mit über; NET gleicht sie
   danach ab (`SPEC-037`).
 - In der Transaktion, in der NET die Freigabe übernimmt, ordnet es offene Befunde (`SPEC-079`) und nicht geführte
-  Objekte mit ihrer Beurteilung (`SPEC-080`) der neuen Bindung zu. Ein als `AFFECTS` beurteiltes Objekt setzt dort
-  `confirmationRequired` (`SPEC-004`), auch wenn die neue Bindung seine Klasse nicht mehr liest. `HARMLESS` ist neu zu
-  beurteilen. Bestandsläufe der bisherigen Bindung zählen für die neue nicht.
+  Objekte mit ihrer Beurteilung (`SPEC-080`) der neuen Bindung zu. Es übernimmt dabei `reassessedBy`. Ob dort
+  `confirmationRequired` gesetzt ist, sagt `SPEC-004`; ein als `AFFECTS` beurteiltes Objekt zählt auch, wenn die neue
+  Bindung seine Klasse nicht mehr liest. `HARMLESS` ist neu zu beurteilen. Bestandsläufe der bisherigen Bindung zählen
+  für die neue nicht.
 
 **Entzüge während der Sperre:** Auch einschränkende Aufträge schreiben während der Versionssperre nicht; danach gilt für
 sie Schritt 6. NET erkennt blockierte Entzüge am Stand der Ressource (`bindingResources` mit `openOnly`), nicht an
@@ -1496,11 +1504,15 @@ Ein Nachweis zu `ISOLATION_DEFAULT_DENY` zählt nur mit `isolation` (`SPEC-004`)
   nie eine Abweichung (`open-iam:SPEC-675` Nr. 1). Erreicht ein Objekt darüber weitere Teile, muss die Klasse das
   Merkmal, von dem die Teile abhängen, zusätzlich als gewöhnliches Feld führen; sonst ist `contentsObservable` `false`.
 - **Öffnende Arten bekannt:** `openingKinds` nennt jede Art von Objekt, die im Ziel Zugriff in den Bereich öffnen kann,
-  auch eine bereichsübergreifende. Jede ist als Klasse der Bindung angegeben (`readClass`) oder als Schlüssel in
-  `environmentKeys` des Profils (`environmentKey`).
+  auch eine bereichsübergreifende. Dazu zählt, was über die Zugehörigkeit zu einem Merkmal bestimmt, etwa die Mitglieder
+  einer Interfacegruppe, an der eine Regel hängt. Jede Art ist als Klasse der Bindung angegeben (`readClass`) oder als
+  Schlüssel in `environmentKeys` des Profils (`environmentKey`). Die Liste nennt mindestens jede Klasse der Bindung, die
+  `presenceGrants`, `membersGrant` oder ein Feld mit `grants` trägt; sonst zählt der Nachweis nicht.
 - **Isolierende Klassen bekannt:** Bei `removalMayExpose = true` nennt `isolatingClasses` mindestens eine Klasse der
-  Bindung mit `absenceGrants = true` und je Klasse die Richtungen, in denen eine ihrer Regeln isolieren kann.
-- **Adressfamilien:** `addressFamilies` nennt mindestens eine. Der Nachweis gilt nur für die genannten.
+  Bindung mit `absenceGrants = true`. Je Klasse nennt es die Richtungen, in denen eine ihrer Regeln isolieren kann, und
+  allein die Adressfamilien, in denen jede ihrer Regeln in diesen Richtungen isoliert.
+- **Adressfamilien:** `addressFamilies` des Nachweises nennt mindestens eine; er gilt nur für die genannten. Bei
+  `removalMayExpose = true` gilt für eine Regel zusätzlich die Angabe ihrer Klasse.
 
 ### SPEC-004 — Bindungsnachweis
 
@@ -1509,7 +1521,8 @@ Führt NET je BLF-Bindung; die Bindung selbst ist das BLF-`TargetBinding`.
 ```text
 NetBindingRecord {
   bindingId: Text, targetKind: Text, current: BindingRevision?, proposed: BindingRevision?,
-  lastReading: EnvironmentReading?, confirmationRequired: Boolean, unsecuredClasses: Set<Text>, version: Long
+  lastReading: EnvironmentReading?, confirmationRequired: Boolean, reassessedBy: Set<PrincipalRef>,
+  unsecuredClasses: Set<Text>, version: Long
 }
 BindingRevision {
   connectorId: Text, connectorVersion: Text, scope: BindingScope, configDigest: Text?,
@@ -1526,7 +1539,7 @@ Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, ta
 IsolationEvidence { contentsObservable: Boolean, openingKinds: List<OpeningKind>,
                     isolatingClasses: List<IsolatingClass>, addressFamilies: Set<IPV4 | IPV6> }
 OpeningKind { name: Text, readClass: Text?, environmentKey: Text? }
-IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS> }
+IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies: Set<IPV4 | IPV6> }
 ```
 
 - `current` gehört zur geltenden Fassung der Bindung, `proposed` zur vorgelegten. Bedarfe, Lesungen und die
@@ -1558,10 +1571,16 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS> }
 - `unsecuredClasses` nennt die Klassen der geltenden Fassung ohne gesicherten Entzug (`SPEC-047`). NET
   bestimmt sie bei jeder Übernahme einer Freigabe in derselben Transaktion, nach jedem Start und bei jedem Abgleich nach
   `SPEC-037` aus der gelesenen Bindung.
-- `confirmationRequired` löscht nur eine Bestätigung oder die Übernahme einer Freigabe mit `newDeviation = false`.
-  Verlangt `current` `ISOLATION_DEFAULT_DENY` und ist ein fremdes Objekt der Bindung als `AFFECTS` beurteilt
-  (`SPEC-080`), ist es gesetzt: NET setzt es in der Transaktion, mit der dieser Zustand entsteht, auch bei der Übernahme
-  einer Freigabe, und löscht es nicht, solange er besteht.
+- `confirmationRequired` beginnt mit einer Abweichung der Umgebung, einem abgelaufenen Nachweis oder dem ersten als
+  `AFFECTS` beurteilten fremden Objekt (`SPEC-080`), wenn `current` `ISOLATION_DEFAULT_DENY` verlangt. Eine Bestätigung
+  löscht es, außer solange dort ein so beurteiltes Objekt besteht. Nach der Übernahme einer Freigabe, auch bei einer
+  Ablösung, ist es genau dann gesetzt, wenn eine Bedingung gilt:
+  - `newDeviation` ist `true`.
+  - Die übernommene Fassung verlangt `ISOLATION_DEFAULT_DENY`, und ein Objekt der Bindung ist als `AFFECTS` beurteilt.
+  - `reassessedBy` ist nicht leer.
+- `reassessedBy` nennt jede Person, die ein als `AFFECTS` beurteiltes Objekt der Bindung mit `HARMLESS` oder `GONE` neu
+  beurteilt hat, während `confirmationRequired` gesetzt war. Eine Bestätigung nach LH-FA-13.a, Schritt 8 leert es in
+  ihrer Transaktion; keine der genannten Personen darf sie erteilen.
 - Jede Änderung am Bindungsnachweis nutzt den erwarteten Stand `version` und erhöht ihn. Eine Freigabe oder Bestätigung
   auf einem überholten Stand scheitert, damit sie keine neuere Abweichung überdeckt.
 - Ein `Evidence`-Eintrag zählt bei einer Eignungsprüfung nur, wenn `connectorId` und `connectorVersion` textgleich mit
