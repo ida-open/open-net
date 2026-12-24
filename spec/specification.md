@@ -590,6 +590,9 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   diesem Code endet. Vorher lässt NET einen Bedarf mit `ABSENT` entfallen (`open-iam:SPEC-675` Nr. 4 a)); gehört er zu
   einer Schutzmaßnahme, hebt eine berechtigte Person zuerst die Anordnung auf. Danach zeigt NET den Zugriff weiter als
   offen und eskaliert, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat.
+- **Hängender Aufruf:** Hält ein Adapter seine Zeitgrenze nicht ein, bricht die BLF ihn nicht ab. Ein Entzug an
+  derselben Ressource wartet dann, bis die Lease des laufenden Auftrags endet (`open-iam:SPEC-677` Nr. 1 e),
+  `open-iam:SPEC-678` Nr. 1). NET zeigt den Zugriff so lange als offene Exposition.
 - **Grenze:** Einen Fehlversuch, den die BLF zwischen zwei Lesungen selbst wiederholt hat, meldet NET nicht.
 
 **Ungeklärtes Fehlen:** Mit `absenceUnconfirmed` meldet die BLF, dass sie das Fehlen eines Objekts nicht sicher
@@ -844,6 +847,12 @@ Fehler-Code (§4). **Schritte:**
    Installation ausdrücklich an die NET-Komposition. Das Framework entdeckt Adapter nicht selbständig, etwa über
    Klassenpfad-Scan oder Service-Loader. Je `targetKind` ist genau ein Adapter eingebunden; er bedient alle Bindungen
    dieses Zieltyps.
+   - **Zeitgrenzen:** Der Consumer gibt je Adapter an, wie lange der Verbindungsaufbau und wie lange ein Zielaufruf
+     höchstens dauert, bei Bedarf abweichend je Bindung (`timeouts` und `bindingTimeouts` in `open-iam:SPEC-678` Nr. 1).
+     NET gibt die Werte unverändert an die BLF weiter und verwendet sie auch für die Umgebungsabfrage (`SPEC-002`).
+   - Sie gelten ab dem Start; eine Änderung verlangt einen Neustart. Ist ein Wert nicht größer als null oder die Summe
+     beider nicht kleiner als die Lease eines Auftrags, scheitert die Initialisierung der ganzen Installation
+     (`INSTALLATION_CONFIGURATION_INVALID`), nicht nur die des Adapters.
 2. **Profilprüfung.** NET prüft das Netzwerkprofil, bevor es den Connector an die BLF-Komposition weitergibt. Beide
    Bedingungen müssen gelten:
    - `netContractVersion` hat dieselbe Major-Version wie der NET-Portvertrag der Installation und keine höhere
@@ -1116,6 +1125,9 @@ Nr. 7 b)): Der Nachweis `PTC-CT-08` gilt für die bisherige und die neue Umsetzu
 Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisherige welche hatte, sonst
 `BINDING_VIOLATION`.
 
+- Eigene Zeitgrenzen der bisherigen Bindung gelten für die neue nicht (`open-iam:SPEC-678` Nr. 1). Hat die bisherige
+  einen Eintrag in `bindingTimeouts`, sagt NET das bei der Vorlage. Der Betreiber trägt dann einen für die neue
+  `bindingId` ein und startet neu, bevor sie freigegeben wird; sonst gelten für sie die Werte des Adapters.
 - Mit der Freigabe wird die bisherige `RETIRED`. Ressourcen, Bedarfe, Eigentum, Aufträge und Sperren gehen auf die neue
   über, `resourceId` bleibt.
 - Hat eine geänderte Klasse noch eine offene Ressource, ist die Freigabe `BINDING_IN_USE`, ebenso, wenn die neue Klasse
@@ -1207,14 +1219,19 @@ NetworkEnvironmentProbe {
   environment(session: EnvironmentSession): EnvironmentResult
 }
 EnvironmentSession { tenantId: TenantId, target: TargetRef, scope: BindingScope, config: BindingConfig?,
-                     secrets: SecretRef }
+                     secrets: SecretRef, timeouts: ConnectorTimeouts }
 EnvironmentResult = READ { values: Map<Text, Text> } | UNREADABLE { code: ErrorCode }
 ```
 
-`TargetRef` und `BindingScope` sind die der BLF (`open-iam:SPEC-675` Nr. 3), `BindingConfig` steht in `SPEC-018`. NET
-bildet die `EnvironmentSession` aus der Bindung und `probeSecrets` des Bindungsnachweises (`SPEC-004`), auch für eine
-noch nicht freigegebene Bindung. Die `TargetSession` der BLF mit den Schreibzugangsdaten erhält die Umgebungsabfrage
-nie (`open-iam:SPEC-674` Nr. 1 a)).
+`TargetRef` und `BindingScope` sind die der BLF (`open-iam:SPEC-675` Nr. 3), `ConnectorTimeouts` ist der Typ aus
+`open-iam:SPEC-678` Nr. 1, `BindingConfig` steht in `SPEC-018`. NET bildet die `EnvironmentSession` aus der Bindung und
+`probeSecrets` des Bindungsnachweises (`SPEC-004`), auch für eine noch nicht freigegebene Bindung. Die `TargetSession`
+der BLF mit den Schreibzugangsdaten erhält die Umgebungsabfrage nie (`open-iam:SPEC-674` Nr. 1 a)).
+
+**Zeitgrenze:** `timeouts` trägt die Werte, die für die Bindung gelten (LH-FA-13.a, Schritt 1). Der Verbindungsaufbau
+endet innerhalb von `connect`, das Lesen danach innerhalb von `request`; die Grenze beginnt nicht neu, wenn ein Teil der
+Antwort eintrifft. Läuft sie ab, liefert der Adapter `UNREADABLE`. Liefert er bis zum Ablauf beider Zeiten nichts,
+wertet NET die Lesung selbst als `UNREADABLE` und verwirft eine spätere Antwort.
 
 `READ.values` enthält genau die Schlüssel aus `environmentKeys`; fehlt einer oder kommt einer hinzu, gilt das Ergebnis
 als `UNREADABLE`.
@@ -1934,8 +1951,8 @@ Noch keine Festlegungen.
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
-| `SPEC-012` | `blf-provisioning-api` | open-iam `49fccfb8a` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `49fccfb8a` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze) |
+| `SPEC-012` | `blf-provisioning-api` | open-iam `b883ad207` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
+| `SPEC-039` | `blf-api` | open-iam `b883ad207` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen
 den diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -2019,3 +2036,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Ursache offener Aufträge, verlorene Kennung, Stilllegung mit Rest               |
 | 2026-12-24 | Zuordnungen, ihre Quellen, Prüfung und Auflösung von Berechtigungen           |
 | 2026-12-24 | Antrag, Genehmigungspolitik, Geltung und Rezertifizierung von Freigaben         |
+| 2026-12-24 | Zeitgrenzen je Adapter und Bindung, Abgleich mit dem Stand des BLF-Vertrags     |
