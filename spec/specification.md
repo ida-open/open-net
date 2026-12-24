@@ -768,10 +768,13 @@ Antwort und ein geführter Befund (`SPEC-079`). **Schritte:**
    Ein Feld mit `grants = false` ist also immer öffnend, weil es bestimmen kann, für wen eine Regel gilt (LH-FA-13.a,
    Schritt 3). Eine öffnende Abweichung zeigt NET als offene Exposition und eskaliert sofort (LH-FA-10). Eine andere
    zeigt es als Störung, weil eine genehmigte Kommunikation fehlt.
-2. **Festhalten.** NET schreibt den Befund in der Transaktion der BLF. Es ruft darin nichts außerhalb der Datenhaltung
-   auf und wartet auf niemanden. War ein Befund einmal öffnend, bleibt er es bis zu seinem Ende, auch wenn eine spätere
-   Vorlage weniger nennt: Die BLF legt nicht erneut vor, was sie nach einem gescheiterten `RESTORE` als hinzuzufügen
-   führt.
+2. **Festhalten.** In der Rückfrage liest NET nur eigene Datensätze, ruft nichts außerhalb der Datenhaltung auf und
+   wartet auf niemanden (`SPEC-090`). Den Befund und den Verbrauch einer Entscheidung schreibt es unmittelbar nach der
+   Antwort in einer eigenen Transaktion und hält die Vorlage so lange im Speicher. Bricht der Prozess dazwischen ab,
+   fehlt der Befund bis zur nächsten Vorlage; bis dahin gilt „Nicht vorgelegte Abweichung“. Eine Entscheidung kann dann
+   innerhalb ihrer Geltung ein zweites Mal wirken, aber nur auf eine Vorlage, die sie deckt. War ein Befund einmal
+   öffnend, bleibt er es bis zu seinem Ende, auch wenn eine spätere Vorlage weniger nennt: Die BLF legt nicht erneut
+   vor, was sie nach einem gescheiterten `RESTORE` als hinzuzufügen führt.
 3. **Antworten.** Es gilt der erste zutreffende Punkt:
    - Der Vergleich seit der letzten Initialisierung ist nicht abgeschlossen (LH-FA-11.a, Schritt 3): NET antwortet mit
      `REPORT_ONLY` und verbraucht keine Entscheidung, weil sein Stand aus einer Sicherung stammen kann.
@@ -2179,7 +2182,8 @@ DeviationDecision {
   danach nicht. `usedAt` steht nur bei `RESTORE` und `RESTRICT`, sobald NET mit ihr geantwortet hat. Wie lange eine
   Entscheidung gilt, sagt LH-FA-09.b. Eine verfallene entfernt NET.
 - Mit `closedAt` leert NET `missingMembers` und `additionalMembers`, auch in `basis`.
-- Jede Vorlage, Entscheidung, Antwort und Schließung wird in ihrer Transaktion auditiert (LH-FA-10).
+- Jede Entscheidung und Schließung auditiert NET in ihrer Transaktion (LH-FA-10). Vorlage und Antwort auditiert die BLF
+  (`open-iam:SPEC-679` Nr. 2).
 
 ### SPEC-080 — Nicht geführtes Objekt und seine Beurteilung
 
@@ -2348,6 +2352,7 @@ eigene Auftragslogik (LH-FA-12).
 | --- | --- | --- | --- |
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
 | `SPEC-088` | Meldung, dass eine geführte Ressource wirksame Inhalte trägt, die ihre Klasse nicht deklariert | LH-FA-09.c | Nachweis der Beobachtbarkeit für `ISOLATION_DEFAULT_DENY` (`SPEC-003`) |
+| `SPEC-090` | Eigene Datensätze im `DriftHandler` in der übergebenen Transaktion schreiben. `open-iam:SPEC-446` Nr. 7 b) nennt nur Verträge nach `open-iam:SPEC-674` Nr. 3, zu denen er nicht gehört, und Nr. 7 d) lässt Rückrufe nur lesen | LH-FA-09.b, Schritt 2 | Befund unmittelbar nach der Antwort in eigener Transaktion |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
