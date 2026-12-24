@@ -182,7 +182,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | --- | --- |
 | Gilt die Freigabe dieser Sollversion noch? | `ARC-006` mit dem aktuellen Stand aus `ARC-005` |
 | Darf diese Person die Operation auslösen? | Autorisierung des BLF-Kerns (`ARC-015`) |
-| Soll eine Abweichung korrigiert werden? | `ARC-006` aus seinem Bestand, den es dabei nur liest; den Befund schreibt es danach (`SPEC-090`): mit der Entscheidung einer Person oder mit dem Umgang, den die Fassung der Bindung festlegt (`ARC-007`); sonst wird nur gemeldet, ohne Schreibverantwortung höchstens verengt (LH-FA-09.b, `SPEC-047`) |
+| Soll eine Abweichung korrigiert werden? | `ARC-006` aus seinem Bestand; Befund und Antwort schreibt es dabei in der Transaktion, die die BLF übergibt (LH-FA-09.b): mit der Entscheidung einer Person oder mit dem Umgang, den die Fassung der Bindung festlegt (`ARC-007`); sonst wird nur gemeldet, ohne Schreibverantwortung höchstens verengt (LH-FA-09.b, `SPEC-047`) |
 | Gibt es beim Start eine Ursache, Erweiterungen einer Bindung zurückzuhalten? | `ARC-008` selbst: immer ja, bis der Vergleich dieses Starts abgeschlossen ist (`SPEC-037`) |
 | Darf die Restore-Sperre freigegeben werden? | `ARC-022`, nur für einen geprüften Mandanten (LH-FA-11.a), dazu die Autorisierung des BLF-Kerns (`ARC-015`) |
 
@@ -510,10 +510,9 @@ sequenceDiagram
     Link->>Blf: Lauf starten
     Blf->>Link: Abweichung vorlegen
     Link->>Des: Soll sie korrigiert werden?
-    Des->>Des: einstufen
+    Des->>Des: einstufen, Befund und Antwort in der Transaktion der BLF festhalten
     Des-->>Link: nur melden
     Link-->>Blf: nur melden
-    Des->>Des: Befund festhalten
     Bind->>Link: Ergebnis des Laufs lesen
     Link-->>Bind: Zustand und nicht geführte Objekte
     Ops->>Des: offene Befunde
@@ -524,6 +523,7 @@ sequenceDiagram
     Link->>Blf: Lauf starten
     Blf->>Link: Abweichung erneut vorlegen
     Link->>Des: Soll sie korrigiert werden?
+    Des->>Des: Befund und Antwort in der Transaktion der BLF festhalten
     alt Entscheidung gilt für die Vorlage
         Des-->>Link: wiederherstellen oder verengen
         Link-->>Blf: Antwort
