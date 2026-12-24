@@ -448,8 +448,9 @@ selbst:
 der die Freigabe Bedarfe hat (`NET_DERIVATION_PENDING` in `SPEC-037`). Das gilt für eine verengte und eine beendete
 Freigabe gleich. Entzüge laufen weiter, auch die anderer Freigaben.
 
-**Rückfrage der BLF:** Die Antwort gilt für eine ganze Sollversion, und eine Verneinung verwirft auch deren Entzüge. NET
-verneint deshalb nur, wenn die Sollversion etwas hinzufügt, das keine geltende Freigabe mehr begründet, und mit ihr kein
+**Rückfrage der BLF:** Die Antwort gilt für eine ganze Sollversion, und eine Verneinung verwirft auch deren Entzüge.
+Eine Sollversion trägt auch mit, was ältere derselben Ressource ändern und noch nicht verifiziert ist. NET verneint
+deshalb nur, wenn sie etwas hinzufügt oder so mitträgt, das keine geltende Freigabe mehr begründet, und mit ihr kein
 Entzug verworfen würde. Das ist der Fall, wenn weder sie selbst einen Entzug enthält noch eine ältere Sollversion
 derselben Ressource, deren Entzug noch nicht verifiziert ist. Sonst bejaht NET; den hinzugefügten Teil hält die Ursache
 nach `SPEC-037` zurück. Trifft die Rückfrage auf eine erreichte Frist, stößt NET das Ende der Freigabe sofort an.
@@ -1912,7 +1913,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-059` | `ASSIGNMENT_NOT_EFFECTIVE` | Für einen Teil einer Berechtigung fehlt eine Zuordnung in `EFFECTIVE`; der Zustand steht dabei | Teil nicht ableiten, bestehender Bedarf entfällt |
 | `SPEC-060` | `COMMUNICATION_INVALID` | Berechtigung verstößt gegen `SPEC-051` | Berechtigung nicht speichern |
 | `SPEC-061` | `COMMUNICATION_LIMIT_EXCEEDED` | Weite Angabe außerhalb der Grenzen (`SPEC-052`) | Berechtigung nicht speichern; bei verengten Grenzen Bedarfe entfallen lassen |
-| `SPEC-062` | `RESOLUTION_LIMIT_EXCEEDED` | Mitglied, Endpunkt oder Teil eines Netzes außerhalb von `approvedExtent`, `limits` oder der Umgebung, oder Mitglied, das eine nicht erteilte Genehmigung nötig macht (LH-FA-02.b, Schritt 2) | Diesen Teil nicht ableiten |
+| `SPEC-062` | `RESOLUTION_LIMIT_EXCEEDED` | Mitglied, Endpunkt oder Teil eines Netzes außerhalb von `approvedExtent`, `limits` oder der Umgebung, oder Mitglied, das eine nicht erteilte Genehmigung nötig macht oder während der Sperre eines ungeprüften Mandanten hinzukommt (LH-FA-02.b, Schritt 2) | Diesen Teil nicht ableiten |
 | `SPEC-071` | `APPROVAL_NOT_AUTHORIZED` | Person hat die Berechtigung ihrer Gruppe nicht (`SPEC-063`) | Entscheidung abweisen |
 | `SPEC-072` | `APPROVAL_STALE` | Geltende Version, Anforderung oder Wirkung passt nicht mehr zur Vorlage (LH-FA-04.b, Schritt 6) | Nichts wirksam machen, neu vorlegen |
 | `SPEC-073` | `APPROVAL_REQUEST_CLOSED` | Entscheidung über einen geschlossenen Antrag | Entscheidung abweisen |
