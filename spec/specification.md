@@ -1377,27 +1377,32 @@ Fehler-Code (§4). **Schritte:**
      offene Exposition (LH-FA-09.b), und die Isolationsaussage der Bindung ist `BROKEN`. Weder NET noch die BLF weist
      die Bindung deshalb ab.
    - **Leserecht:** Ein Ziel kann Felder und ganze Objekte, die das Konto nicht lesen darf, ohne Fehler und ohne Hinweis
-     weglassen. Das gilt für jeden Weg, auf dem Open NET das Ziel liest: `read` und `list` des Connectors und die
-     Umgebungsabfrage, die ein eigenes Konto hat (`probeSecrets`). Der Betreiber gibt deshalb dem Konto des Connectors
-     volles Leserecht im ganzen Verwaltungsbereich und dem der Umgebungsabfrage auf alles, woraus sie die Werte in
-     `environmentKeys` bildet. Der Adapter belegt das Leserecht des jeweils verwendeten Kontos bei jedem solchen Lesen,
-     etwa an den Regeln seiner Rolle, und auch, dass er diese Regeln vollständig sieht. Eine Antwort des Ziels, es gebe
-     das Objekt nicht, ist kein solcher Beleg. Fehlt der Beleg:
+     weglassen. Das gilt für jedes Lesen eines Adapters im Ziel, gleich in welcher Operation: in `read` und `list`,
+     innerhalb von `apply`, etwa um vor einer Anlage die betroffenen Teile zu bestimmen, und in der Umgebungsabfrage,
+     die ein eigenes Konto hat (`probeSecrets`). Der Betreiber gibt deshalb jedem dieser Konten volles Leserecht auf
+     alles, wovon das Ergebnis abhängt. Beim Connector ist das der ganze Verwaltungsbereich und außerhalb davon das, was
+     bestimmt, welche Teile eine Regel betrifft, etwa die Mitglieder einer Interfacegruppe; bei der Umgebungsabfrage
+     alles, woraus sie die Werte in `environmentKeys` bildet. Der Adapter belegt das Leserecht des jeweils verwendeten
+     Kontos bei jedem solchen Lesen, etwa an den Regeln seiner Rolle, und auch, dass er diese Regeln vollständig sieht.
+     Eine Antwort des Ziels, es gebe das Objekt nicht, ist kein solcher Beleg. Fehlt der Beleg:
      - meldet der Adapter einen Inhalt, den er kennt und den die Klasse nicht deklariert oder den er nicht einordnen
        kann, trotzdem als `PRESENT`, sonst `UNDETERMINED`, nie `NONE`;
      - meldet er das Objekt als nicht lesbar, wenn ein deklarierter Inhalt oder das ganze Objekt fehlen kann, statt sein
        Fehlen zu behaupten, und eine Liste als unvollständig. Die BLF schreibt dann nicht, auch keinen Entzug einer
        sichtbaren Regel und keine Schutzmaßnahme. NET zeigt sie als offen und eskaliert wie bei jedem nicht ausgeführten
        Entzug (LH-FA-05.a); bis das Leserecht wieder belegt ist, sperrt der Betreiber den Zugriff im Ziel;
+     - gelten in `apply` die betroffenen Teile als nicht bestimmbar, und der Adapter weist vor dem ersten Schreiben ab
+       (`WRITE_LOCKED`, `open-iam:SPEC-678` Nr. 1). Er schließt nicht aus dem, was er sieht, dass kein fremder Teil
+       betroffen ist;
      - liefert die Umgebungsabfrage `UNREADABLE` statt Werten (`SPEC-002`). Die Umgebung gilt dann als nicht belegt.
 
      Meldet ein Ziel jedes fehlende Leserecht als Fehler, belegt eine Antwort ohne diesen Fehler das Leserecht. Das
      Netzwerkprofil sagt mit `readAccessChecked`, dass der Adapter so verfährt (`SPEC-001`); sonst gibt NET ihn nicht an
      die BLF weiter (Schritt 2). Das Profil ist Selbstauskunft. Der Consumer bindet den Adapter deshalb nur ein, wenn er
      für diese `connectorVersion` und die verwendete Konfiguration für den Connector und die Umgebungsabfrage je einen
-     Test mit einem Konto bestanden hat, dem ein Feld, ein Objekt und, wo es sie gibt, die Regeln der eigenen Rolle
-     verborgen sind. `PTC-CT-09` genügt dafür nicht, weil er nur gilt, soweit das Ziel das fehlende Recht erkennen lässt
-     (`SPEC-115`).
+     Test mit einem Konto bestanden hat, dem je ein Feld, ein Objekt, bei einer Anlage ein betroffener Teil außerhalb
+     der Bindung und, wo es sie gibt, die Regeln der eigenen Rolle verborgen sind. `PTC-CT-09` genügt dafür nicht, weil
+     er nur gilt, soweit das Ziel das fehlende Recht erkennen lässt (`SPEC-115`).
    - **Zeitgrenzen:** Der Consumer gibt je Adapter an, wie lange der Verbindungsaufbau und wie lange ein Zielaufruf
      höchstens dauert, bei Bedarf abweichend je Bindung (`timeouts` und `bindingTimeouts` in `open-iam:SPEC-678` Nr. 1).
      NET gibt die Werte unverändert an die BLF weiter und verwendet sie auch für die Umgebungsabfrage (`SPEC-002`).
@@ -1804,9 +1809,9 @@ Restriction {
 - `removalMayExpose` ist `true`, wenn das Entfernen einer verwalteten Regel im Ziel Zugriff öffnen kann, etwa weil ein
   Workload nur isoliert ist, solange ihn eine Regel auswählt. Kann der Adapter das nicht ausschließen, gilt `true`. Bei
   welcher Klasse und welchem Feld das so ist, geben die Klassen der Bindung an (LH-FA-13.a, Schritt 3).
-- `readAccessChecked` ist `true`, wenn der Adapter bei jedem Lesen des Connectors und der Umgebungsabfrage das Leserecht
-  belegt und ohne Beleg weder ein Fehlen noch einen Wert der Umgebung meldet (LH-FA-13.a, Schritt 1). Fehlt die Angabe,
-  gilt `false`, und NET bindet den Adapter nicht ein (Schritt 2).
+- `readAccessChecked` ist `true`, wenn der Adapter bei jedem Lesen im Ziel das Leserecht belegt und ohne Beleg so
+  verfährt, wie LH-FA-13.a, Schritt 1, „Leserecht“ verlangt. Fehlt die Angabe, gilt `false`, und NET bindet den Adapter
+  nicht ein (Schritt 2).
 - `restrictions` nennt Parameterformen, die das Ziel nicht darstellen kann. Eine Einschränkung trifft auf eine Vorgabe
   zu, wenn diese die Form `unsupported` verwendet und alle gesetzten Felder `protocol`, `addressFamily` und `direction`
   übereinstimmen; ein nicht gesetztes Feld gilt für jeden Wert. „Keine Portbereiche bei SCTP“ ist
@@ -2997,7 +3002,7 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
 | `SPEC-110` | Hinterlegte SSH-Schlüssel und geltende Einstellung zu TLS und SSH einer Bindung für eine eigene lesende Verbindung der Fachdomäne | `SPEC-002` | Der Consumer liefert sie NET über eine eigene Quelle (`SPEC-112`); NET vergleicht sie mit `peerTrust` |
 | `SPEC-113` | Abweisung eines Connectors oder seiner Operationen ohne `PTC-CT-29` bei TLS oder `PTC-CT-30` bei SSH | LH-FA-13.a, Schritt 1 | Der Consumer prüft beide Nachweise vor der Einbindung |
-| `SPEC-115` | Beleg des Leserechts bei jedem Lesen und Auflisten: Ein Objekt oder deklarierter Inhalt, den das Konto nicht lesen darf, gilt nie als fehlend | LH-FA-05.a, LH-FA-09.c, LH-FA-13.a, Schritt 1 | Der Consumer prüft den Adapter mit einem eingeschränkten Konto; NET gibt einen Adapter ohne `readAccessChecked` nicht an die BLF weiter |
+| `SPEC-115` | Beleg des Leserechts bei jedem Lesen, auch innerhalb von `apply`: Ein Objekt, ein deklarierter Inhalt oder ein betroffener Teil, den das Konto nicht lesen darf, gilt nie als fehlend | LH-FA-05.a, LH-FA-09.c, LH-FA-13.a, Schritt 1 | Der Consumer prüft den Adapter mit einem eingeschränkten Konto; NET gibt einen Adapter ohne `readAccessChecked` nicht an die BLF weiter |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
