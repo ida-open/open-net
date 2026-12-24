@@ -174,7 +174,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-007` | `ARC-008` | Bestandslauf starten; Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
 | `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten, jeweils nur für diesen Grund (`SPEC-037`) |
 | `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |
-| `ARC-007` | `ARC-009` | Vor einer Stilllegung und vor einer Fassung mit weniger Klassen oder Teilen die offenen Expositionen der Bindung feststellen; bei einer Ablösung sie in derselben Transaktion der neuen Bindung zuordnen (LH-FA-10.a) |
+| `ARC-007` | `ARC-009` | Vor einer Stilllegung, einer Ablösung und einer Fassung mit weniger Teilen die offenen Expositionen der Bindung feststellen; bei einer Ablösung sie in derselben Transaktion der neuen Bindung zuordnen (LH-FA-10.a) |
 
 **Rückfragen der BLF.** `ARC-008` nimmt sie entgegen und fragt bei jeder die Komponente, die den Stand führt:
 

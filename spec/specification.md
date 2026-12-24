@@ -797,9 +797,9 @@ Antwort und ein geführter Befund (`SPEC-079`). **Schritte:**
    `NET_REMOVAL_CHECK_INTERVAL` (`SPEC-044`) und zeigt am Befund ihre offenen Aufträge mit Zustand oder dass keiner
    offen ist.
 6. **Schließen.** Ein Befund endet, wenn NET die Ressource nach der letzten Vorlage liest und `ResourceView.inSync` wahr
-   ist, oder mit dem verifizierten Löschen der Ressource. Dass ein Lauf ihn nicht mehr nennt, genügt nicht. Führt die
-   BLF die Ressource nicht mehr, ohne dass ihr Löschen verifiziert ist, bleibt ein öffnender Befund als Exposition
-   offen, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat (LH-FA-05.a, „`DISCARD`“).
+   ist, oder mit dem verifizierten Löschen der Ressource. Dass ein Lauf ihn nicht mehr nennt, genügt nicht. Kann die BLF
+   das Ende nicht mehr belegen (`NOT_MANAGED`, `SPEC-091`), bleibt ein öffnender Befund als Exposition offen, bis der
+   Nachweis des Betreibers ihn schließt (LH-FA-10.a).
 
 **Zulässig** ist `RESTORE`, wenn alle Bedingungen gelten; NET prüft sie beim Anbieten und erneut beim Antworten:
 
@@ -817,11 +817,11 @@ Lebt an der Ressource eine Schutzmaßnahme, fügt `RESTORE` nichts hinzu, sonder
 und keinen Unterschied nennt, die der Person nicht gezeigt wurden (`basis` in `SPEC-079`).
 
 
-- `RESTORE` und `RESTRICT` gelten, bis sie gewirkt haben, `REPORT_ONLY` für jede Vorlage innerhalb dieser Zeit. Gewirkt
-  haben sie, wenn eine Lesung nach `answeredAt` einen Auftrag der Ressource zeigt, den es vorher nicht gab, oder
-  `inSync` wahr ist. Bis dahin antwortet NET auf eine wiederholte Vorlage gleich, weil die Transaktion der BLF
-  gescheitert sein kann. Eine Entscheidung kann deshalb innerhalb ihrer Geltung mehrmals wirken, aber nur auf eine
-  Vorlage, die sie deckt.
+- `REPORT_ONLY` gilt für jede Vorlage innerhalb dieser Zeit. `RESTORE` und `RESTRICT` gelten für einen Bestandslauf:
+  Legt die BLF dieselbe Abweichung darin erneut vor, weil ihre Transaktion gescheitert ist, antwortet NET gleich. Mit
+  dem Ende des ersten Laufs, der nach `answeredAt` endet, sind sie verbraucht, auch ohne Wirkung. Der Befund bleibt dann
+  offen, NET sagt das, und eine Person entscheidet neu. Bricht NET vor dem Schreiben von `answeredAt` ab, gelten sie
+  noch für den nächsten Lauf.
 - Trifft eine Bedingung nicht mehr zu oder ist `RESTORE` nicht mehr zulässig, verfällt die Entscheidung. NET antwortet
   nach dem nächsten Punkt aus Schritt 3, legt den Befund neu vor und eskaliert einen öffnenden erneut. Ebenso nach
   Ablauf von `REPORT_ONLY`.
@@ -839,8 +839,8 @@ weiter, damit niemand sie durch Wiederholen abschalten kann.
 **Nicht vorgelegte Abweichung:** Scheitert die Vorlage, wertet die BLF das als `REPORT_ONLY`, und es entsteht kein
 Befund. Auch eine Ressource, die einen Teil außerhalb der Bindung berührt (`FIELD_NOT_MANAGED`), legt die BLF nicht vor;
 `inSync` ist dann nur falsch. NET liest deshalb nach jedem Lauf alle Ressourcen der Bindung. Für jede, die nicht
-`inSync` und nicht schon als offene Exposition gezeigt ist (öffnender Befund oder LH-FA-05.a), gilt der erste
-zutreffende Punkt:
+`inSync` und nicht schon als offene Exposition gezeigt ist (öffnender Befund oder LH-FA-05.a) und für die kein Nachweis
+des Betreibers gilt (LH-FA-10.a), gilt der erste zutreffende Punkt:
 
 - **Ungeklärt:** Einer ihrer offenen Aufträge nennt `FIELD_NOT_MANAGED`, oder der Lauf endete `COMPLETE`, und seit
   seinem Beginn wurde kein Befund zu ihr vorgelegt und kein Auftrag ist offen. NET zeigt sie als offene Exposition und
@@ -940,7 +940,7 @@ betroffenem Objekt im Ziel ein Datensatz (`SPEC-091`), der den möglichen Zugrif
 
 1. **Feststellen.** NET prüft mindestens alle `NET_ESCALATION_CHECK_INTERVAL` (`SPEC-094`), wo diese Spezifikation eine
    offene Exposition verlangt, und führt sie mit allen Ursachen und ihrem Beginn. Mehrere Ursachen an derselben
-   Ressource ergeben eine Exposition. Bevor NET `DISCARD`, eine Stilllegung oder eine Fassung mit weniger Klassen oder
+   Ressource ergeben eine Exposition. Bevor NET `DISCARD`, eine Stilllegung, eine Ablösung oder eine Fassung mit weniger
    Teilen an die BLF weitergibt, führt es die Prüfung für die betroffenen Ressourcen und Objekte sofort durch, weil die
    BLF danach nicht mehr belegt, was aus ihnen wird.
 2. **Beenden.** Eine Exposition endet, wenn jede ihrer Ursachen auf einem dieser Wege geendet hat. Dass eine Angabe
@@ -957,14 +957,15 @@ geprüft und hält fest, wann und mit welchem Ergebnis: Das Objekt fehlt, oder e
 genehmigt ist. Eine zweite Person mit derselben Berechtigung bestätigt das.
 
 - NET bietet ihn nur für die Ursache `NOT_MANAGED` an und für die Beurteilung `GONE`, wo LH-FA-09.c ihn verlangt; dort
-  muss das Objekt fehlen. In allen anderen Fällen kann die BLF das Ende selbst belegen.
+  muss das Objekt fehlen. `NOT_MANAGED` umfasst alle Fälle, in denen die BLF das Ende nicht belegen kann (`SPEC-091`).
 - Die Prüfung im Ziel beginnt nach `raisedAt` jeder Ursache und erst, wenn kein offener Aufruf mehr wirken kann: nach
   einer Stilllegung mit Rest, wenn `areaHeld` falsch ist (LH-FA-13.a), nach `DISCARD`, wenn die BLF an der Ressource
-  keine Schreibsperre mehr nennt. Ändert sich der Stand vor der Bestätigung, gilt `EXPOSURE_CHANGED`, und beide beginnen
-  neu.
+  keine Schreibsperre mehr nennt oder beide Personen unabhängig vom Adapter festgestellt haben, dass kein offener Aufruf
+  mehr wirken kann. Ändert sich der Stand vor der Bestätigung, gilt `EXPOSURE_CHANGED`, und beide beginnen neu.
 - Danach stellt NET dieselbe Exposition nicht erneut fest, auch wenn die BLF die Ressource weiter mit `inSync` falsch
-  nennt. Erst ein neuer Umstand eröffnet eine neue: eine neue Sollversion der Ressource, eine Vorlage nach LH-FA-09.b
-  oder ein Bestandslauf, der nach der Prüfung begann und das Objekt zeigt.
+  nennt. Der Nachweis schließt auch einen offenen Befund zu der Ressource (LH-FA-09.b). Erst ein neuer Umstand eröffnet
+  eine neue Exposition: ein später erfasster Bedarf, dessen Entzug aussteht, eine Vorlage nach LH-FA-09.b oder ein
+  Bestandslauf, der nach der Prüfung begann und das Objekt zeigt.
 
 **Risikoentscheidung:** Zwei verschiedene Personen mit der Berechtigung `NET_RISK_ACCEPT` können eine offene Exposition
 für eine begrenzte Zeit tragen, höchstens `NET_RISK_DECISION_MAX_AGE` (`SPEC-097`). Die erste nennt Begründung und Ende,
@@ -1072,9 +1073,10 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
 4. Bleibt die Antwort aus, wiederholt NET den Aufruf mit derselben `commandId`.
 
 - **`RESUME`** ist bei jedem Code zulässig, solange die Bindung weder gesperrt noch stillgelegt ist. Bei
-  `CAPABILITY_MISSING` gilt zusätzlich `SPEC-047`, „Fortsetzen“. Für einen erweiternden oder neutralen Auftrag muss
-  außerdem die Schreibverantwortung gelten und die Freigabe seiner Sollversion noch bestehen. Nach ausgeschöpften
-  Wiederholungen ist also keine weitere Bedingung nötig; NET nennt der Person die Ursache.
+  `CAPABILITY_MISSING` gilt zusätzlich `SPEC-047`, „Fortsetzen“. Für einen erweiternden oder neutralen Auftrag zur
+  aktuellen Sollversion muss außerdem die Schreibverantwortung gelten. Ob seine Freigabe noch besteht, ist keine
+  Bedingung: Die BLF prüft das vor jedem Schreiben (`open-iam:SPEC-677` Nr. 2 b) und c)) und verwirft einen überholten
+  Auftrag, statt ihn auszuführen. NET sagt der Person, wenn das zu erwarten ist.
 - **`DISCARD`** ist nur bei einem Entzug und nur nach LH-FA-05.a zulässig.
 
 `RESUME` meldet keinen Erfolg. Der Auftrag beginnt mit Lesen, und die Exposition bleibt offen, bis ihr Ende belegt ist.
@@ -1106,15 +1108,15 @@ Nachweis (`SPEC-093`). **Schritte:**
 | Ausführung | Ereignisse der BLF zu Auftrag und Ressource (`open-iam:SPEC-679` Nr. 2) |
 | Ergebnis | Ressource, Sollversion und Ergebnisart: verifiziert, in Quarantäne, verworfen oder unbekannt |
 
-NET führt zu jedem Bedarf seine Ressource. Fehlt die Angabe nach einem Abbruch, holt NET sie samt dem Nachweis der
-Erfassung aus `ResourceView` nach, das die lebenden Bedarfe jeder Ressource nennt, spätestens bevor es den Bedarf
-entfallen lässt. So nennt schon der Nachweis der Ableitung die Ressource eines Entzugs. Aufträge, die später zu ihr
-entstehen, gehören über `resourceId` und Sollversion dazu.
+NET führt zu jedem Bedarf seine Ressource (`SPEC-107`). Fehlt die Angabe nach einem Abbruch, holt NET sie samt dem
+Nachweis der Erfassung aus `ResourceView` nach, das die lebenden Bedarfe jeder Ressource nennt, spätestens bevor es den
+Bedarf entfallen lässt. So nennt schon der Nachweis der Ableitung die Ressource eines Entzugs. Aufträge, die später zu
+ihr entstehen, gehören über `resourceId` und Sollversion dazu.
 
-Das Ergebnis hält NET fest, sobald es den Ausgang liest: verifiziert, wenn `inSync` wahr oder das Löschen verifiziert
-ist, verworfen nach der eigenen Entscheidung `DISCARD`. Ist der Auftrag nicht mehr offen und keines davon belegt, ist
-das Ergebnis unbekannt; seinen Endzustand nennt das Ereignis der BLF. Eine Teilwirkung ergibt sich erst aus den
-Ergebnissen aller Ressourcen einer Freigabe (LH-FA-05).
+Das Ergebnis hält NET fest, sobald es den Ausgang liest: verifiziert, wenn `inSync` wahr und seine Sollversion noch die
+aktuelle der Ressource ist oder das Löschen verifiziert ist, verworfen nach der eigenen Entscheidung `DISCARD`. Ist der
+Auftrag nicht mehr offen und keines davon belegt, ist das Ergebnis unbekannt; seinen Endzustand nennt das Ereignis der
+BLF. Eine Teilwirkung ergibt sich erst aus den Ergebnissen aller Ressourcen einer Freigabe (LH-FA-05).
 
 **Scheitert das Audit,** scheitert der ganze Vorgang, weil beides in einer Transaktion steht. Eine Erweiterung wird dann
 nicht wirksam. Eine Verengung wiederholt NET, wenn sie ohne Aufruf fällig war; sonst erhält der Aufrufer den Fehler und
@@ -1599,7 +1601,7 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
   zur bisherigen Bindung gelten für die neue mit. Die Ursachen für das Zurückhalten gehen mit über; NET gleicht sie
   danach ab (`SPEC-037`).
 - In der Transaktion, in der NET die Freigabe übernimmt, ordnet es offene Befunde (`SPEC-079`), Ressourcen ohne belegten
-  Stand (`SPEC-089`) nicht geführte Objekte mit ihrer Beurteilung (`SPEC-080`), Expositionen (`SPEC-091`) und nicht
+  Stand (`SPEC-089`), nicht geführte Objekte mit ihrer Beurteilung (`SPEC-080`), Expositionen (`SPEC-091`) und nicht
   beendete Meldungen (`SPEC-092`) der neuen Bindung zu. Es übernimmt dabei `reassessedBy`. Ob dort
   `confirmationRequired` gesetzt ist, sagt `SPEC-004`; ein als `AFFECTS` beurteiltes Objekt zählt auch, wenn die neue
   Bindung seine Klasse nicht mehr liest. `HARMLESS` ist neu zu beurteilen. Bestandsläufe der bisherigen Bindung zählen
@@ -2405,7 +2407,7 @@ DeviationDecision {
   unveränderte erneute Vorlage erhöht sie nicht.
 - Eine Entscheidung nennt die `version`, die der Person gezeigt wurde. `basis` hält deren `shown` fest und ändert sich
   danach nicht. `answeredAt` ist die letzte Antwort mit ihr. `usedAt` steht nur bei `RESTORE` und `RESTRICT`, sobald sie
-  gewirkt hat. Wie lange eine Entscheidung gilt, sagt LH-FA-09.b. Eine verfallene entfernt NET.
+  verbraucht ist. Wie lange eine Entscheidung gilt, sagt LH-FA-09.b. Eine verfallene entfernt NET.
 - Mit `closedAt` leert NET `missingMembers` und `additionalMembers`, auch in `basis`.
 - Jede Entscheidung und Schließung auditiert NET in ihrer Transaktion (LH-FA-10). Vorlage und Antwort auditiert die BLF
   (`open-iam:SPEC-679` Nr. 2).
@@ -2511,14 +2513,20 @@ RiskDecision {
   | `FOREIGN_OBJECT` | Fremdes Objekt mit `AFFECTS` (LH-FA-09.c) |
   | `NOT_MANAGED` | Die BLF kann das Ende nicht mehr belegen |
 
-- `NOT_MANAGED` tritt an die Stelle der übrigen Ursachen, wenn eine Entscheidung den Entzug aufgegeben hat (`DISCARD`,
-  Stilllegung mit Rest), wenn die BLF die Ressource nicht mehr führt, ohne dass ihr Löschen verifiziert ist, oder wenn
-  bei einem nicht geführten Objekt mit `OWN` die Bindung `RETIRED` ist oder Klasse oder Teil nicht mehr liest. Bei einem
-  Objekt mit `AFFECTS` bleibt `FOREIGN_OBJECT`; dort gilt `GONE`.
+- `NOT_MANAGED` tritt an die Stelle der bestehenden Ursachen, wenn die BLF ihr Ende nicht belegen kann:
+  - Eine Entscheidung hat den Entzug aufgegeben (`DISCARD`, Stilllegung mit Rest).
+  - Die BLF führt die Ressource nicht mehr, ohne dass ihr Löschen verifiziert ist.
+  - Für ein nicht geführtes Objekt mit `OWN` ist kein Lauf in `COMPLETE` zu erwarten, der sein Fehlen zeigt: Die Bindung
+    ist `RETIRED`, liest Klasse oder Teil nicht mehr, oder `inventory = COMPLETE` ist nicht nachgewiesen (LH-FA-09.a).
+
+  Lebt an der Ressource wieder ein Bedarf ohne `protective`, endet es auch, sobald `inSync` wahr ist. Ursachen, die nach
+  ihm entstehen, stehen neben ihm. Bei einem Objekt mit `AFFECTS` bleibt `FOREIGN_OBJECT`; dort gilt `GONE`.
 - `since` ist der früheste Beginn einer Ursache und bleibt, wenn sie wechselt.
 - `raisedAt` ist der Zeitpunkt der Uhr von NET, zu dem es die Ursache zuerst festgestellt hat oder zuletzt feststellte,
-  dass der mögliche Zugriff ein anderer sein kann: neue Sollversion der Ressource, neue Unterschiede im Befund oder eine
-  weitere betroffene Freigabe. Eine Prüfung mit unverändertem Ergebnis ändert ihn nicht.
+  dass der mögliche Zugriff ein anderer sein kann. Das ist jeder neue Umstand, nicht nur ein neuer Zustand der
+  Ressource: eine neue Sollversion, neue Unterschiede im Befund, eine weitere betroffene Freigabe, jede weitere
+  Verengung oder jedes Ende einer Freigabe oder Zuordnung, auch solange die Ableitung aussteht, und jede neue
+  Beurteilung `AFFECTS`. Eine Prüfung ohne neuen Umstand ändert ihn nicht.
 - `clearance` und `risk` gelten erst mit `confirmedBy`; beide Personen sind verschieden, sonst `FOUR_EYES_VIOLATION`
   (LH-FA-13.a, „Zwei Personen“). `checkedAt` liegt nach `raisedAt` jeder Ursache.
 - `until` liegt höchstens `NET_RISK_DECISION_MAX_AGE` nach `confirmedAt` der Risikoentscheidung.
@@ -2585,6 +2593,20 @@ PendingNotice { evidenceId: UUID, tenantId: TenantId, kind: Text, subjectId: Tex
   eigener Datensatz den Anlass führt.
 - Die Prüfung nach LH-FA-10.b entfernt ihn in der Transaktion, in der sie die Meldung anlegt oder fortschreibt. So geht
   keiner verloren, und zwei Instanzen zählen keinen doppelt.
+
+### SPEC-107 — Erfasster Bedarf
+
+```text
+RecordedDemand {
+  demandId: UUID, tenantId: TenantId, bindingId: Text, resourceId: UUID?, versions: List<VersionRef>,
+  protective: Boolean, recordedAt: Instant, endedAt: Instant?
+}
+```
+
+- NET legt ihn in der Transaktion an, in der es den Bedarf der BLF übergibt. `versions` nennt die Freigaben oder die
+  Anordnung und die Regeln, aus denen er folgt (`SPEC-093`).
+- `resourceId` trägt NET nach dem Commit aus `RecordResult` oder `ResourceView` ein (LH-FA-10.d).
+- `endedAt` steht mit dem Entfall. Danach gilt die Aufbewahrung nach LH-FA-10.d.
 
 ## 3. Defaults und Konstanten
 <!-- 
