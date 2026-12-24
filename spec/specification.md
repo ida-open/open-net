@@ -568,18 +568,26 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
 - **Lesen:** NET wertet jeden offenen Auftrag in dieser Reihenfolge aus (`open-iam:SPEC-675` Nr. 5 f)):
   1. `QUARANTINED`: Er wartet auf eine Entscheidung; `code` und `reasonCode` nennen die Ursache.
   2. `HELD`: Er ist zurückgehalten; `holds` nennt die Gründe.
-  3. `waitingSince` ist gesetzt: Das Ziel ist seit diesem Zeitpunkt belegt; `reasonCode` nennt den Grund des Adapters.
+  3. `waitingSince` ist gesetzt: Der Auftrag wartet seit diesem Zeitpunkt auf das Ziel. Mit `reasonCode`
+     `TRANSPORT_NOT_SECURED` ist es nicht gesichert, sonst belegt; `reasonCode` nennt dann den Grund des Adapters.
   4. `reasonCode` ist `CONNECTOR_NOT_ADMITTED` oder `ADMISSION_UNAVAILABLE`: Der Adapter ist gesperrt oder seine
      Zulassung nicht lesbar.
   5. Sonst nennt `code` in `RETRYABLE` die Ursache des letzten Ausgangs.
 
   In `PENDING`, `IN_PROGRESS` und `RECONCILING` stammen die Angaben vom letzten Ausgang und können überholt sein. Ein
-  belegtes Ziel erkennt NET allein an `waitingSince`, nicht an den Zählern `attempts` und `readRetries`.
+  belegtes oder nicht gesichertes Ziel erkennt NET allein an `waitingSince`, nicht an den Zählern `attempts` und
+  `readRetries`.
 - **Noch nicht gewirkt:** Zeigt eine Lesung den Auftrag in `RETRYABLE` oder `RECONCILING`, meldet NET das der
   Betriebsstelle mit der Ursache nach „Lesen“, je Sollversion einmal und erneut, wenn sich Zustand, Code oder Grund
   ändert. In `RECONCILING` ist die Wirkung ungeklärt. Die BLF setzt beide selbst fort. NET zeigt `attempts` und
   `readRetries` an, schließt aus ihnen aber nicht auf einen Fehlversuch: `attempts` steigt schon mit dem ersten
   Schreibaufruf, und nach `RESUME` beginnen beide neu.
+- **Nicht gesichertes Ziel:** Konnte der Adapter keine gesicherte Verbindung aufbauen, etwa weil sich das Ziel mit einem
+  unbekannten Schlüssel ausweist, und war noch nichts gesendet, wartet auch ein Entzug in `RETRYABLE`, statt nach
+  `QUARANTINED` zu gehen (`open-iam:SPEC-677` Nr. 9 f)). NET eskaliert ihn mit der ersten solchen Lesung und sagt, dass
+  an der Adresse ein anderes Gerät antworten kann. Der Betreiber klärt das. Ist es das richtige Gerät mit neuem
+  Schlüssel, hinterlegt er diesen (LH-FA-13.a, Schritt 1); die BLF setzt den Auftrag selbst fort. `RESUME` und `DISCARD`
+  gibt es für ihn nicht. Steht ein Auftrag mit diesem Grund in `QUARANTINED`, gilt „`QUARANTINED`“.
 - **Zu lange offen:** Ist ein Entzug nach `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht verifiziert, eskaliert NET
   (LH-FA-10), gleich in welchem Zustand sein Auftrag steht und auch ohne offenen Auftrag.
 - **`QUARANTINED`:** Die BLF wiederholt nicht mehr. NET eskaliert sofort und verlangt von einer berechtigten Person die
@@ -1093,14 +1101,17 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
   (`open-iam:SPEC-677` Nr. 2 b) und c)). NET sagt der Person, wenn das zu erwarten ist.
 - **`DISCARD`** ist bei einem Entzug nach LH-FA-05.a zulässig. Hat die BLF `RESUME` mit `PROVISIONING_RESUME_REJECTED`
   abgewiesen (`SPEC-108`), ist es auch bei einem überholten Auftrag zulässig und bei einem erweiternden oder neutralen
-  zur aktuellen Sollversion, nicht bei einem aktuellen Entzug. An der Ressource darf kein jüngerer Auftrag mehr offen
-  sein; über einen jüngeren in `QUARANTINED` ist zuerst zu entscheiden. Nach einem Neustart bietet NET zuerst wieder
-  `RESUME` an.
-- **Folge eines solchen `DISCARD`:** Solange ein Bedarf ohne `protective` lebt, gibt die BLF keinen Entzug auf, und die
-  bisherigen Ursachen gelten weiter. Lebt keiner, kann ein geschuldeter Entzug aufgegeben sein, außer dem, was eine
-  lebende Schutzmaßnahme selbst entzieht (`open-iam:SPEC-677` Nr. 5); NET sagt der Person das vorher. `NOT_MANAGED`
-  (`SPEC-091`) gilt dann, wenn eine nach der Entscheidung begonnene Lesung `inSync` falsch zeigt, kein Auftrag offen ist
-  und keine Löschvorgabe aussteht.
+  zur aktuellen Sollversion, nicht bei einem aktuellen Entzug. Dabei darf kein Entzug verloren gehen: NET bietet es nur
+  an, wenn für die Ressource ein Bedarf ohne `protective` oder eine Schutzmaßnahme mit `ABSENT` lebt, und prüft das
+  unmittelbar vor der Weitergabe erneut. Dann gibt die BLF nichts auf (`open-iam:SPEC-677` Nr. 5). Lebt keines von
+  beiden, ordnet eine berechtigte Person zuerst den Entzug der ganzen Ressource an (LH-FA-04.a); bei `absenceGrants =
+  true` lebt danach der Bedarf ohne erlaubende Inhalte. An der Ressource darf kein jüngerer Auftrag mehr offen sein;
+  über einen jüngeren in `QUARANTINED` ist zuerst zu entscheiden. Nach einem Neustart bietet NET zuerst wieder `RESUME`
+  an.
+- **Folge eines solchen `DISCARD`:** Die bisherigen Ursachen gelten weiter. Entfällt der letzte solche Bedarf zwischen
+  der Prüfung und der Antwort der BLF, kann ein geschuldeter Entzug doch aufgegeben sein. NET prüft das nach der Antwort
+  an seinem Bestand (`SPEC-107`). `NOT_MANAGED` (`SPEC-091`) gilt dann, wenn eine nach der Entscheidung begonnene Lesung
+  `inSync` falsch zeigt, kein Auftrag offen ist und keine Löschvorgabe aussteht.
 
 - **Abgewiesener aktueller Entzug:** Weist die BLF `RESUME` für einen Entzug zur aktuellen Sollversion ab, bleibt er
   geschuldet, und die Exposition bleibt offen. Weiter geht es nur mit einem neuen Auftrag. NET nennt der Person die
@@ -1345,6 +1356,15 @@ Fehler-Code (§4). **Schritte:**
      startet sie mit den neuen Werten (`open-iam:SPEC-675` Nr. 3 c)). Ist ein Wert nicht größer als null oder die Summe
      beider nicht kleiner als die Lease eines Auftrags, scheitert die Initialisierung der ganzen Installation
      (`INSTALLATION_CONFIGURATION_INVALID`), nicht nur die des Adapters.
+   - **Absicherung der Verbindung:** Der Consumer gibt je Adapter die Vertrauensanker für TLS an und bei Bedarf je
+     Bindung eigene Anker und begründete Abweichungen für TLS und SSH (`trustAnchors` und `bindingTransport` in
+     `open-iam:SPEC-678` Nr. 1). Ist eine Angabe unzulässig, scheitert die Initialisierung der ganzen Installation
+     (`TRANSPORT_CONFIGURATION_INVALID`). Die SSH-Schlüssel des Ziels oder die Stellen, die sie ausstellen, hinterlegt
+     der Betreiber mit der Zuordnung der Zugangsdaten (`open-iam:SPEC-357` Nr. 2 b)). Ein neuer Schlüssel wirkt dort ab
+     der nächsten Verbindung, ohne neue Freigabe der Bindung. Kein Adapter lernt einen Schlüssel beim ersten Kontakt.
+   - Dieselben Angaben übergibt der Consumer auch NET, das sie allein für die Umgebungsabfrage verwendet (`SPEC-002`),
+     dazu die `TransportSecurityFactory` der BLF. Fehlt sie, während eine Umgebungsabfrage eingebunden ist, meldet NET
+     sie bei der Initialisierung als fehlenden Port, und die Installation wird nicht betriebsbereit.
 2. **Profilprüfung.** NET prüft das Netzwerkprofil, bevor es den Connector an die BLF-Komposition weitergibt. Beide
    Bedingungen müssen gelten:
    - `netContractVersion` hat dieselbe Major-Version wie der NET-Portvertrag der Installation und keine höhere
@@ -1379,6 +1399,8 @@ Fehler-Code (§4). **Schritte:**
      Wechsel als neutral laufen und dem bisherigen Workload die Isolation nehmen.
    - Die Zugangsdaten zum Schreiben ordnet allein der Betreiber zu (`DOMAIN_TARGET`, `open-iam:SPEC-357` Nr. 2 b)). NET
      kennt sie nicht. Ohne passende Zuordnung warten alle Aufträge der Bindung mit `BINDING_VIOLATION`; NET zeigt das.
+     Liest die Umgebungsabfrage über SSH, muss die Zuordnung schon vor Schritt 4 bestehen, weil NET sonst die
+     hinterlegten Schlüssel nicht vergleichen kann (`SPEC-002`).
 4. **Eignungsprüfung.** NET liest die Zielumgebung über die Umgebungsabfrage und prüft jede verlangte Fähigkeit nach
    `SPEC-003`. Ein Nachweis zählt nur, wenn er auf die eingebundene `connectorId` und `connectorVersion`, die eben
    gelesene Zielumgebung und den `configurationDigest` der Vorlage lautet. Für die Garantien des
@@ -1461,7 +1483,13 @@ Fehler-Code (§4). **Schritte:**
    - Sie stimmt mit der freigegebenen Zielumgebung überein.
    - Es steht keine Bestätigung nach Schritt 8 aus (`confirmationRequired` in `SPEC-004`).
 
-   Ist sie nicht belegt, gilt die **Umgebungssperre** der Bindung:
+   Vor jeder Lesung liest NET `peerTrust` der Bindung (`open-iam:SPEC-675` Nr. 5 f)). Hat sich ein Wert gegenüber dem
+   zuletzt festgehaltenen geändert (`peerTrust` in `SPEC-004`), darf sich das Ziel seither mit einem anderen Schlüssel
+   oder Zertifikat ausweisen. NET auditiert das, meldet es der Betriebsstelle und hält den neuen Wert in derselben
+   Transaktion fest. Eine Bestätigung nach Schritt 8 verlangt es dafür nicht: Den Wechsel hat der Betreiber hinterlegt,
+   und ob dahinter dieselbe Umgebung liegt, prüft die folgende Lesung.
+
+   Ist die Umgebung nicht belegt, gilt die **Umgebungssperre** der Bindung:
    - NET nimmt die Isolationsaussage der Bindung zurück (LH-FA-07): Sie ist höchstens `UNPROVEN` (LH-FA-09.c). Angezeigt
      wird sie mit dem Zeitpunkt der letzten Lesung.
    - Bei einer Abweichung und einem abgelaufenen Nachweis wird sofort kein erweiternder Schreibaufruf mehr freigegeben,
@@ -1516,7 +1544,9 @@ Dabei kann Zugriff im Ziel bestehen bleiben.
   kein Auftrag der Bindung mehr läuft und die Restore-Sperre freigegeben ist.
 - **Adapter nicht brauchbar:** NET bietet die Stilllegung nur an, wenn `connectorCode` aus `bindingRemainder` nennt,
   warum der Adapter für diese Bindung nicht brauchbar ist. Solange die Angabe leer ist, könnte ein Entzug noch laufen,
-  gleich in welchem Zustand sein Auftrag steht; einen in `QUARANTINED` würde die BLF trotzdem verwerfen.
+  gleich in welchem Zustand sein Auftrag steht; einen in `QUARANTINED` oder einen, der auf ein nicht gesichertes Ziel
+  wartet, würde die BLF trotzdem verwerfen, ebenso eine zurückgehaltene Entfernung, die immer Zugriff öffnet
+  (`open-iam:SPEC-675` Nr. 7 f)).
 - **Adapter noch brauchbar:** Ist das Ziel dauerhaft weg oder wartet ein Entzug ohne Ende hinter einem Aufruf mit
   ungeklärtem Ausgang, nimmt der Betreiber die Zuordnung der Zugangsdaten dieser Bindung zurück (`open-iam:SPEC-357` Nr.
   2 b)). Danach nennt `connectorCode` `BINDING_VIOLATION`, und kein Entzug gilt mehr als ausführbar. Das geht vor und
@@ -1625,10 +1655,11 @@ Nr. 7 b)): Der Nachweis `PTC-CT-08` gilt für die bisherige und die neue Umsetzu
 Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisherige welche hatte, sonst
 `BINDING_VIOLATION`.
 
-- Eigene Zeitgrenzen der bisherigen Bindung gelten für die neue nicht (`open-iam:SPEC-678` Nr. 1). Hat die bisherige
-  einen Eintrag in `bindingTimeouts`, sagt NET das bei der Vorlage. Der Betreiber trägt dann einen für die neue
-  `bindingId` ein und startet alle Instanzen neu (LH-FA-13.a, Schritt 1), bevor sie freigegeben wird; sonst gelten für
-  sie die Werte des Adapters.
+- Eigene Zeitgrenzen und eigene Angaben der bisherigen Bindung zu TLS und SSH gelten für die neue nicht
+  (`open-iam:SPEC-678` Nr. 1). Hat die bisherige einen Eintrag in `bindingTimeouts` oder `bindingTransport`, sagt NET
+  das bei der Vorlage. Der Betreiber trägt dann einen für die neue `bindingId` ein und startet alle Instanzen neu
+  (LH-FA-13.a, Schritt 1), bevor sie freigegeben wird; sonst gelten für sie die Werte des Adapters oder die
+  Voreinstellung. Auch die SSH-Schlüssel hinterlegt er für die neue Bindung.
 - Mit der Freigabe wird die bisherige `RETIRED`. Ressourcen, Bedarfe, Eigentum, Aufträge und Sperren gehen auf die neue
   über, `resourceId` bleibt.
 - Hat eine geänderte Klasse noch eine offene Ressource, ist die Freigabe `BINDING_IN_USE`, ebenso, wenn die neue Klasse
@@ -1726,7 +1757,8 @@ NetworkEnvironmentProbe {
   environment(session: EnvironmentSession): EnvironmentResult
 }
 EnvironmentSession { tenantId: TenantId, target: TargetRef, scope: BindingScope, config: BindingConfig?,
-                     secrets: SecretRef, timeouts: ConnectorTimeouts }
+                     secrets: SecretRef, timeouts: ConnectorTimeouts,
+                     transport: TransportSecurity, ssh: SshSecurity }
 EnvironmentResult = READ { values: Map<Text, Text> } | UNREADABLE { code: ErrorCode }
 ```
 
@@ -1740,6 +1772,20 @@ endet innerhalb von `connect`, jeder Zielaufruf danach innerhalb von `request`; 
 Teil der Antwort eintrifft. Läuft sie ab, liefert der Adapter `UNREADABLE`. Eine Lesung aus mehreren Aufrufen dauert
 insgesamt höchstens `NET_ENVIRONMENT_READ_TIMEOUT` (`SPEC-078`). Liefert der Adapter bis dahin nichts, wertet NET sie
 selbst als `UNREADABLE` und verwirft eine spätere Antwort.
+
+**Absicherung:** `transport` und `ssh` bildet NET mit der `TransportSecurityFactory` aus den Angaben nach LH-FA-13.a,
+Schritt 1 (`open-iam:SPEC-267` Nr. 1 a), `open-iam:SPEC-1005` Nr. 2). Für jede Verbindung der Umgebungsabfrage gelten
+dieselben Regeln wie für den Connector (`open-iam:SPEC-678` Nr. 1, „TLS je Ziel“ und „SSH je Ziel“); die Anmeldung
+geschieht mit `probeSecrets`. Kommt keine gesicherte Verbindung zustande, liefert der Adapter `UNREADABLE` mit
+`TRANSPORT_NOT_SECURED`, bevor er Zugangsdaten sendet, und NET eskaliert sofort.
+
+- Vor jeder Lesung bildet NET aus seinen Angaben beide Prüfwerte nach der Vorschrift in `open-iam:SPEC-675` Nr. 5 f) und
+  vergleicht sie mit `peerTrust` der Bindung. So liest die Umgebungsabfrage nicht mit anderen Schlüsseln oder Ankern,
+  als der Connector schreibt. Weichen sie ab oder ist `peerTrust` nicht lesbar, baut NET keine Verbindung auf und wertet
+  die Lesung als `UNREADABLE` mit `PEER_TRUST_MISMATCH` (`SPEC-111`). Beim Wechsel eines Schlüssels hinterlegt der
+  Betreiber ihn deshalb an beiden Stellen innerhalb von `NET_ENVIRONMENT_MAX_AGE`, sonst ruhen die Erweiterungen.
+- Der Vergleich umfasst nicht die Abweichungen aus `bindingTransport`; dass sie an beiden Stellen gleich sind,
+  verantwortet der Consumer.
 
 `READ.values` enthält genau die Schlüssel aus `environmentKeys`; fehlt einer oder kommt einer hinzu, gilt das Ergebnis
 als `UNREADABLE`.
@@ -1789,7 +1835,7 @@ Führt NET je BLF-Bindung; die Bindung selbst ist das BLF-`TargetBinding`.
 NetBindingRecord {
   bindingId: Text, targetKind: Text, current: BindingRevision?, proposed: BindingRevision?,
   lastReading: EnvironmentReading?, confirmationRequired: Boolean, reassessedBy: Set<PrincipalRef>,
-  unsecuredClasses: Set<Text>, version: Long
+  unsecuredClasses: Set<Text>, peerTrust: PeerTrust?, version: Long
 }
 BindingRevision {
   connectorId: Text, connectorVersion: Text, scope: BindingScope, configDigest: Text?,
@@ -1835,6 +1881,8 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
 - `lastReading` ist das Ergebnis der zuletzt **begonnenen** Lesung gegen `approvedEnvironment` in `current`; das
   Ergebnis einer früher begonnenen überschreibt es nicht. `DEVIATION` setzt `confirmationRequired` in derselben
   Transaktion, gleich welche Lesung zuletzt begann.
+- `peerTrust` ist der zuletzt gelesene Wert aus `open-iam:SPEC-675` Nr. 5 f). Fehlt er, hält NET den ersten gelesenen
+  ohne Meldung fest.
 - `unsecuredClasses` nennt die Klassen der geltenden Fassung ohne gesicherten Entzug (`SPEC-047`). NET
   bestimmt sie bei jeder Übernahme einer Freigabe in derselben Transaktion, nach jedem Start und bei jedem Abgleich nach
   `SPEC-037` aus der gelesenen Bindung.
@@ -1920,8 +1968,9 @@ NarrowingEntry {
 
 ### SPEC-037 — Ursachen für das Zurückhalten
 
-NET hält erweiternde Aufträge je Bindung über `holdExtensions` und `releaseExtensions` zurück (`open-iam:SPEC-677`
-Nr. 6). Jede Ursache wirkt für sich; endet eine, wirken die anderen weiter.
+NET hält erweiternde Aufträge je Bindung über `holdExtensions` und `releaseExtensions` zurück (`open-iam:SPEC-677` Nr.
+6). Jede Ursache wirkt für sich; endet eine, wirken die anderen weiter. Zurückgehalten ist allein der Schreibaufruf:
+Zeigt das Ziel beim Lesen davor schon alles, was der Auftrag trägt, wird er `VERIFIED`, ohne zu schreiben.
 
 | Ursache | Beginnt | Endet |
 | --- | --- | --- |
@@ -2779,6 +2828,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-099` | `EXPOSURE_CHANGED` | Nachweis oder Risikoentscheidung nennt nicht den aktuellen Stand der Exposition (`SPEC-091`) | Abweisen, Stand neu vorlegen |
 | `SPEC-100` | `ORDER_DECISION_NOT_OFFERED` | `RESUME` oder `DISCARD` ist für den Auftrag nicht zulässig (LH-FA-10.c) | Entscheidung abweisen, nicht an die BLF geben |
 | `SPEC-101` | `EVIDENCE_INVALID` | Zu einem Ereignis der Audit-Kette fehlt der Nachweis, oder er passt nicht zur `recordId` (LH-FA-10.d) | Anzeigen und eskalieren |
+| `SPEC-111` | `PEER_TRUST_MISMATCH` | Die Umgebungsabfrage und der Connector würden dem Ziel nach verschiedenen Angaben vertrauen (`SPEC-002`) | Keine Verbindung aufbauen, Lesung als `UNREADABLE` werten, eskalieren |
 
 ## 5. Metriken und Tracing-Felder
 
@@ -2800,15 +2850,13 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
-| `SPEC-012` | `blf-provisioning-api` | open-iam `b883ad207` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `b883ad207` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-012` | `blf-provisioning-api` | open-iam `061dc64fe` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
+| `SPEC-039` | `blf-api` | open-iam `061dc64fe` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
-diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Allein für
-die Folgen der Zeitgrenze und die verlorene Lease (`open-iam:SPEC-678` Nr. 1, `open-iam:SPEC-119` Nr. 3,
-`open-iam:SPEC-1008`) gilt open-iam `2764a9fac`; was dieser Stand sonst ändert, ist nicht übernommen. Ein neuerer Stand
-wird vor Übernahme gegen alle `open-iam:`-Zitate dieser Datei gehalten. Bis zur Veröffentlichung kann NET keinen Auftrag
-über einen Adapter ausführen (LH-RB-02).
+diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
+neuerer Stand wird vor Übernahme gegen alle `open-iam:`-Zitate dieser Datei gehalten. Bis zur Veröffentlichung kann NET
+keinen Auftrag über einen Adapter ausführen (LH-RB-02).
 
 **Eigene Datensätze.** NET führt sie über `ModuleWorkspace` in eigenen Tabellen und schreibt sie in derselben
 Transaktion wie die Bedarfe (`open-iam:SPEC-446` Nr. 7). Einen anderen Weg zur Datenhaltung nutzt es nicht.
@@ -2821,7 +2869,8 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
 | `SPEC-088` | Meldung, dass eine geführte Ressource wirksame Inhalte trägt, die ihre Klasse nicht deklariert | LH-FA-09.c | Nachweis der Beobachtbarkeit für `ISOLATION_DEFAULT_DENY` (`SPEC-003`) |
 | `SPEC-090` | Eigene Datensätze im `DriftHandler` in der übergebenen Transaktion lesen und schreiben. `open-iam:SPEC-446` Nr. 7 b) nennt nur Verträge nach `open-iam:SPEC-674` Nr. 3, zu denen er nicht gehört; dass er lesen darf, folgt allein aus Nr. 7 d) | LH-FA-09.b, Schritt 2 | In der Rückfrage nur lesen, Befund unmittelbar nach der Antwort in eigener Transaktion |
-| `SPEC-108` | Aussage, ob die BLF `RESUME` bei einer externen Fachdomäne für einen überholten Auftrag und bei den Gründen `PRIVILEGE_EXCEEDED` und `SCOPE_VIOLATION` annimmt. `open-iam:SPEC-119` Nr. 3 weist beides ab und verweist für den überholten auf eine Regel allein für `iam`; `open-iam:SPEC-677` Nr. 5 nennt die Abweisung nicht | LH-FA-10.c | Nach einer Abweisung mit `PROVISIONING_RESUME_REJECTED` bietet NET `DISCARD` an, für einen aktuellen Entzug eine neue Anordnung |
+| `SPEC-108` | Aussage, ob die BLF `RESUME` bei einer externen Fachdomäne für einen überholten Auftrag und bei den Gründen `PRIVILEGE_EXCEEDED` und `SCOPE_VIOLATION` annimmt. `open-iam:SPEC-119` Nr. 3 weist beides ab und verweist für den überholten auf eine Regel allein für `iam`; `open-iam:SPEC-677` Nr. 5 nennt die Abweisung nicht | LH-FA-10.c | Nach einer Abweisung mit `PROVISIONING_RESUME_REJECTED` bietet NET `DISCARD` an, wenn dabei kein Entzug verloren geht, für einen aktuellen Entzug eine neue Anordnung |
+| `SPEC-110` | Hinterlegte SSH-Schlüssel und Vertrauensanker einer Bindung für eine eigene lesende Verbindung der Fachdomäne | `SPEC-002` | Der Consumer übergibt sie NET ein zweites Mal; NET vergleicht sie mit `peerTrust` |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
@@ -2894,3 +2943,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-24 | Bestandsläufe, Umgang mit Abweichungen und Isolationsaussage                  |
 | 2026-12-24 | Offene Exposition, Eskalation, Betriebssicht und Auditnachweise                 |
 | 2026-12-24 | Schreiben und Entziehen nur mit Nachweis der Zeitgrenze                         |
+| 2026-12-24 | Absicherung der Verbindung je Bindung, Verwerfen ohne Verlust eines Entzugs     |
