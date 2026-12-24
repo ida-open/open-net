@@ -595,8 +595,8 @@ den Daten steht.
      auch sie betrifft.
    - Kein eigener Entscheid ist nötig, wenn die Datenhaltung ein anderes Objekt nicht enthält, wenn NET die Freigabe
      nach Schritt 4 beendet hat oder wenn eine Quelle die Zuordnung oder das Objekt verengt hatte (`origin = SOURCE`)
-     und dieselbe Quelle nach dieser Initialisierung mit `mode = FULL` geliefert hat und diese Lieferung nach
-     LH-FA-01.a, Schritt 2 gilt.
+     und die Quelle, die der Eintrag nennt (`sourceId`), nach dieser Initialisierung mit `mode = FULL` geliefert hat und
+     diese Lieferung nach LH-FA-01.a, Schritt 2 gilt.
    - NET legt je Zielbindung die Objekte vor, die der Bestand der BLF nicht kennt (LH-FA-08.a). Über jedes mit `OWN`
      entscheidet die Person nach LH-FA-05.a.
    - Der Betreiber weist je Zielbindung nach, dass er im Ziel geprüft hat, was seit der Sicherung angelegt wurde. Ohne
@@ -1141,7 +1141,8 @@ Derselbe Eintrag steht in der Datenhaltung und im Protokoll außerhalb des Resto
 NarrowingEntry {
   entryId: UUID, installationId: Text, tenantId: TenantId, objectId: Text,
   kind: GRANT | RULE | PRIORITY | MAPPING | OBJECT | ASSIGNMENT | ASSIGNMENT_BLOCK | PROTECTIVE_MEASURE | BINDING,
-  effect: ENDED | NARROWED, origin: PERSON | SOURCE | SYSTEM, occurredAt: Instant
+  effect: ENDED | NARROWED, origin: PERSON | SOURCE | SYSTEM, sourceId: Text?,
+  occurredAt: Instant
 }
 ```
 
@@ -1154,7 +1155,8 @@ NarrowingEntry {
 - `kind = OBJECT` ist ein Netzwerkobjekt. `ASSIGNMENT_BLOCK` ist die Sperre einer Zuordnung (`SPEC-049`), `objectId` ist
   dann die `blockId`.
 - `origin = SOURCE` steht nur bei einer Zuordnung oder einem Objekt, das eine Lieferung einer vertrauenswürdigen Quelle
-  verengt hat. Hat eine Person sie in Open NET verengt, gilt `PERSON`.
+  verengt hat. Hat eine Person sie in Open NET verengt, gilt `PERSON`. `sourceId` steht nur bei `SOURCE` und nennt die
+  Quelle, deren Lieferung die Verengung ausgelöst hat, auch wenn die verengte Zuordnung eine andere führt.
 - Der Eintrag enthält weder Netzwerkdaten noch Angaben zu Personen (LH-QA-09).
 - Die Datenhaltung führt zusätzlich, ob der Eintrag übertragen und eine Sperre oder Stilllegung vollzogen ist, bei einer
   Stilllegung auch, ob sie mit Rest erfolgt (LH-FA-11.a, Schritt 1). Das Protokoll wird nur ergänzt; Einträge entfallen
