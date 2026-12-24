@@ -314,8 +314,10 @@ die Version nicht aktiviert.
 **Eingabe:** eine Freigabe oder Ressource und die Anordnung einer dafür berechtigten Person. **Ausgabe:** die beendete
 Freigabe und eine Schutzmaßnahme. **Schritte:**
 
-1. NET prüft die Berechtigung, gibt der Anordnung eine zufällige Kennung und auditiert sie. Eine Anordnung kann auch
-   eine Ressource nennen, die es noch nicht gibt.
+1. NET prüft die Berechtigung, legt je betroffener Ressource eine Anordnung mit eigener zufälliger Kennung an
+   (`SPEC-109`) und auditiert sie. Nennt die Person eine Freigabe, sind das alle Ressourcen, deren Bedarfe auf ihr
+   beruhen. Jede Anordnung wird einzeln aufgehoben. Eine Anordnung kann auch eine Ressource nennen, die es noch nicht
+   gibt.
 2. Es beendet die Freigabe, lässt deren Bedarfe entfallen und erfasst in derselben Transaktion einen Bedarf mit
    `protective = true` (`open-iam:SPEC-676` Nr. 3), auch wenn für die Ressource ein Konflikt besteht. Seine `priority`
    liegt über der jedes anderen Bedarfs; Kundenregeln können diesen Wert nicht vergeben. Je Ressource führt NET
@@ -1089,10 +1091,18 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
   zur aktuellen Sollversion, nicht bei einem aktuellen Entzug. An der Ressource darf kein jüngerer Auftrag mehr offen
   sein; über einen jüngeren in `QUARANTINED` ist zuerst zu entscheiden. Nach einem Neustart bietet NET zuerst wieder
   `RESUME` an.
-- **Folge eines solchen `DISCARD`:** Solange ein Bedarf lebt, auch eine Schutzmaßnahme, gibt die BLF ihren Entzug nicht
-  auf, und die bisherigen Ursachen gelten weiter. Lebt keiner, kann ein geschuldeter Entzug aufgegeben sein; NET sagt
-  der Person das vorher. `NOT_MANAGED` (`SPEC-091`) gilt dann, wenn eine nach der Entscheidung begonnene Lesung `inSync`
-  falsch zeigt, kein Auftrag offen ist und keine Löschvorgabe aussteht.
+- **Folge eines solchen `DISCARD`:** Solange ein Bedarf ohne `protective` lebt, gibt die BLF keinen Entzug auf, und die
+  bisherigen Ursachen gelten weiter. Lebt keiner, kann ein geschuldeter Entzug aufgegeben sein, außer dem, was eine
+  lebende Schutzmaßnahme selbst entzieht (`open-iam:SPEC-677` Nr. 5); NET sagt der Person das vorher. `NOT_MANAGED`
+  (`SPEC-091`) gilt dann, wenn eine nach der Entscheidung begonnene Lesung `inSync` falsch zeigt, kein Auftrag offen ist
+  und keine Löschvorgabe aussteht.
+
+- **Abgewiesener aktueller Entzug:** Weist die BLF `RESUME` für einen Entzug zur aktuellen Sollversion ab, bleibt er
+  geschuldet, und die Exposition bleibt offen. Weiter geht es nur mit einem neuen Auftrag. NET nennt der Person die
+  Ursache und bietet nach ihrer Behebung an, den Entzug der ganzen Ressource anzuordnen (LH-FA-04.a). Entsteht daraus
+  eine neue Sollversion, ist der alte Auftrag überholt und lässt sich verwerfen. Entsteht keine oder scheitert auch der
+  neue, eskaliert NET weiter; der Betreiber sperrt den Zugriff im Ziel, und als letzter Ausweg bleibt die Stilllegung
+  mit Rest (LH-FA-13.a).
 
 `RESUME` meldet keinen Erfolg. Der Auftrag beginnt mit Lesen, und die Exposition bleibt offen, bis ihr Ende belegt ist.
 
@@ -2652,16 +2662,21 @@ MeasurePart { measureId: UUID, desired: DesiredState }
 ```text
 ProtectiveMeasure {
   measureId: UUID, tenantId: TenantId, bindingId: Text, resource: ResourceRef, desired: DesiredState,
-  orderedBy: PrincipalRef, orderedAt: Instant, reason: Text, liftedBy: PrincipalRef?, liftedAt: Instant?, version: Long
+  orderedBy: PrincipalRef, orderedAt: Instant, reason: Text?, liftedBy: PrincipalRef?, liftedAt: Instant?, version: Long
 }
 ```
 
 - NET legt sie mit der Anordnung an (LH-FA-04.a, Schritt 1), auch für eine Ressource, die es noch nicht gibt.
-  `measureId` ist deren zufällige Kennung.
+  `measureId` ist ihre zufällige Kennung, `reason` die Begründung, wenn die Person eine angibt.
 - Sie gilt bis `liftedAt`. Der Bedarf, der sie umsetzt, nennt sie in `measures` (`SPEC-107`); fehlt er, holt NET ihn
-  nach (`SPEC-047`, „Nachholen“).
-- Für `resource`, `desired` und die Ablösung einer Bindung gilt dasselbe wie in `SPEC-107`, für aufgehobene die
-  Aufbewahrung nach LH-FA-10.d.
+  nach (`SPEC-047`, „Nachholen“), außer solange die Anordnung nach LH-FA-04.a, „Noch nicht vorhandene Ressource“ noch
+  nicht wirksam ist.
+- Bei jeder Ablösung schreibt NET `resource` und `desired` jeder geltenden Anordnung nach `replaces` selbst in die Form
+  der neuen Bindung um (`open-iam:SPEC-675` Nr. 7), weil es an ihnen erkennt, ob eine spätere Freigabe dieselbe
+  Ressource verlangt. Kann es eine nicht eindeutig umschreiben, zeigt es sie vor der Freigabe der neuen Bindung und gibt
+  diese erst frei, wenn eine Person sie in der neuen Form neu angeordnet hat oder sie nach LH-FA-04.a aufgehoben ist.
+- `resource` und `desired` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die Aufbewahrung
+  nach LH-FA-10.d.
 
 ## 3. Defaults und Konstanten
 <!-- 
@@ -2788,7 +2803,7 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
 | `SPEC-088` | Meldung, dass eine geführte Ressource wirksame Inhalte trägt, die ihre Klasse nicht deklariert | LH-FA-09.c | Nachweis der Beobachtbarkeit für `ISOLATION_DEFAULT_DENY` (`SPEC-003`) |
 | `SPEC-090` | Eigene Datensätze im `DriftHandler` in der übergebenen Transaktion lesen und schreiben. `open-iam:SPEC-446` Nr. 7 b) nennt nur Verträge nach `open-iam:SPEC-674` Nr. 3, zu denen er nicht gehört; dass er lesen darf, folgt allein aus Nr. 7 d) | LH-FA-09.b, Schritt 2 | In der Rückfrage nur lesen, Befund unmittelbar nach der Antwort in eigener Transaktion |
-| `SPEC-108` | Aussage, ob die BLF `RESUME` für einen überholten Auftrag einer externen Fachdomäne annimmt. `open-iam:SPEC-119` Nr. 3 weist es ab und verweist dafür auf eine Regel allein für `iam`; `open-iam:SPEC-677` Nr. 5 nennt die Abweisung nicht | LH-FA-10.c | Nach einer Abweisung mit `PROVISIONING_RESUME_REJECTED` bietet NET `DISCARD` an |
+| `SPEC-108` | Aussage, ob die BLF `RESUME` bei einer externen Fachdomäne für einen überholten Auftrag und bei den Gründen `PRIVILEGE_EXCEEDED` und `SCOPE_VIOLATION` annimmt. `open-iam:SPEC-119` Nr. 3 weist beides ab und verweist für den überholten auf eine Regel allein für `iam`; `open-iam:SPEC-677` Nr. 5 nennt die Abweisung nicht | LH-FA-10.c | Nach einer Abweisung mit `PROVISIONING_RESUME_REJECTED` bietet NET `DISCARD` an, für einen aktuellen Entzug eine neue Anordnung |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
