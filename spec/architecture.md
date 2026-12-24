@@ -163,7 +163,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | --- | --- | --- |
 | `ARC-003`, `ARC-004`, `ARC-005` | `ARC-006` | Freigabe, Regel oder Zuordnung ist geändert; `ARC-006` leitet neu ab |
 | `ARC-007` | `ARC-006` | Abgleich einer Bindung ist abgeschlossen, auch nach einem Start; `ARC-006` leitet gültige Freigaben und Anordnungen neu ab, zu denen ein Bedarf nicht aufgezeichnet ist (`SPEC-047`) |
-| `ARC-003`, `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung einer Regel oder Quelle: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
+| `ARC-003`, `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung einer Regel oder Quelle und vor der Bestätigung, dass eine Zuordnung endet: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-005` | `ARC-006` | Prüfung vor Vorlage und Genehmigung: Welchen Umfang hat die Berechtigung jetzt, und liegt sie in den Grenzen (LH-FA-02.a)? |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand |
 | `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |

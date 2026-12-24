@@ -63,13 +63,16 @@ geänderte und beendete Zuordnungen (`SPEC-049`) und die daraus folgenden Bedarf
 `FOUR_EYES_VIOLATION`. Damit ist auch sein Verwaltungsbereich bestätigt.
 
 **Ende einer Zuordnung:** Eine Zuordnung kann einer anderen im Weg stehen (`SPEC-049`, „Gemeldet“); ihr Ende kann
-deshalb Zugriff öffnen. Sie endet nur auf zwei Wegen:
+deshalb Zugriff öffnen. Sie endet nur, wenn ihr Wert am selben Objekt ersetzt wird (`SPEC-049`, „Ein Wert, eine
+Zuordnung“), oder auf einem dieser Wege:
 
 - Die Quelle, die Objekt und Art führt, nennt den Wert in einer angenommenen Lieferung nicht mehr, oder die Quelle
   beendet das Objekt, das sie selbst angelegt hat (`SPEC-050`, „Anlegen“).
 - Eine berechtigte Person verlangt das Ende (`endRequestedBy`), und eine zweite bestätigt es (`endConfirmedBy`). NET
-  zeigt beiden, welche Zuordnungen dadurch wirksam werden. Bei einer Zuordnung, die eine zugelassene Quelle führt, geht
-  das nur, wenn sie abgelaufen ist.
+  zeigt beiden, welche Zuordnungen dadurch wirksam werden und welche Freigaben Zugriff hinzugewinnen, auch noch nicht
+  gültige. Bei einer Zuordnung, die eine zugelassene Quelle führt, lässt sich das Ende nur verlangen, wenn sie gerade
+  abgelaufen ist. Liefert die Quelle danach, bleibt das Verlangen bestehen: Eine zweite Person bestätigt es, oder eine
+  Person nimmt es mit Bestätigung durch eine zweite zurück.
 
 Alles andere macht sie nur unwirksam: eine Sperre, das Verlangen einer einzelnen Person, der Ablauf, die
 Außerbetriebnahme eines Objekts, der Entzug des Vertrauens und ein Wechsel der Führung. Das wirkt sofort und öffnet
@@ -1291,7 +1294,7 @@ Assignment {
   assignmentId: UUID, tenantId: TenantId, subject: UUID, value: AssignmentValue, origin: SOURCE | PERSON,
   sourceId: Text?, enteredBy: PrincipalRef?, confirmedBy: PrincipalRef?, observedAt: Instant, validFrom: Instant,
   validUntil: Instant?, expiredAt: Instant?, endRequestedBy: PrincipalRef?, endConfirmedBy: PrincipalRef?,
-  endedAt: Instant?, valueRejected: Boolean, derivationPending: Boolean, version: Long
+  endedAt: Instant?, leadLostAt: Instant?, valueRejected: Boolean, derivationPending: Boolean, version: Long
 }
 AssignmentValue = ADDRESS { addressSpace: Text, range: AddressRange }
                 | SELECTOR { bindingId: Text, part: Text, labels: Map<Text, Text>, selects: Set<UUID>? }
@@ -1320,7 +1323,7 @@ BlockTarget = OBJECT { objectId: UUID } | EXTERNAL { sourceId: Text, externalKey
 | `ENDED` | `endedAt` gesetzt ist |
 | `PENDING` | `validFrom` noch nicht erreicht ist oder bei `origin = PERSON` `confirmedBy` fehlt |
 | `EXPIRED` | `expiredAt` gesetzt ist oder die Frist nach LH-FA-01.b, Schritt 1 abgelaufen ist |
-| `BLOCKED` | eine nicht aufgehobene Sperre sie trifft, `endRequestedBy`, `valueRejected` oder `derivationPending` gesetzt ist, ihr `subject` oder `container` `RETIRED` ist oder ihre Quelle nicht mehr zugelassen ist, Objekt und Art nicht mehr führt oder den Wert nicht mehr nennen darf; bei `origin = PERSON`, wenn eine Quelle Objekt und Art führt |
+| `BLOCKED` | eine nicht aufgehobene Sperre sie trifft, `endRequestedBy`, `leadLostAt`, `valueRejected` oder `derivationPending` gesetzt ist, ihr `subject` oder `container` `RETIRED` ist oder ihre Quelle den Wert nicht mehr nennen darf |
 | `AMBIGUOUS` | sie nach „Eindeutig“ mehrdeutig ist |
 | `EFFECTIVE` | keiner der übrigen zutrifft |
 
@@ -1328,9 +1331,13 @@ BlockTarget = OBJECT { objectId: UUID } | EXTERNAL { sourceId: Text, externalKey
   bei `origin = PERSON` eine neue Angabe mit Bestätigung.
 - `validFrom` ist bei einer Quelle das `observedAt` der Lieferung, die den Wert zuerst nannte.
 - **Führung:** Zuordnungen einer Art zu einem Objekt führt entweder genau eine Quelle, oder Personen führen sie. Ein
-  Wechsel ist eine Änderung der Quelle nach `SPEC-050`. Was der bisherige Führende angegeben hat, ist damit unwirksam
-  und endet nach LH-FA-01.a, „Ende einer Zuordnung“. Das gilt auch für Angaben von Personen, wenn eine Quelle die
-  Führung übernimmt. Sperren bleiben.
+  Wechsel ist eine Änderung der Quelle nach `SPEC-050`. Verliert eine Quelle die Führung oder ihre Zulassung oder geht
+  die Führung von Personen an eine Quelle, setzt NET an den bisherigen Zuordnungen `leadLostAt`. Es wird nie gelöscht,
+  auch nicht, wenn die Führung zurückkehrt. Sperren bleiben.
+- **Ein Wert, eine Zuordnung:** Zu einem Wert an einem Objekt gibt es höchstens eine Zuordnung, die nicht beendet ist.
+  Nennt der jetzt Führende einen Wert zulässig, zu dem es eine mit `leadLostAt` gibt, endet diese, und in derselben
+  Transaktion entsteht eine neue mit seiner Herkunft und Frist. Führen Personen, gilt das mit der Bestätigung durch die
+  zweite. Ist `endRequestedBy` gesetzt, entsteht keine neue, bis über das Verlangen entschieden ist.
 
 **Gemeldet** ist jede Zuordnung, die weder `ENDED` noch `PENDING` ist, also auch eine abgelaufene, gesperrte oder
 mehrdeutige. Wo eine Zuordnung verhindert, dass eine andere wirkt, zählt jede gemeldete, nicht nur die wirksame: bei der
@@ -1358,9 +1365,10 @@ Zugehörigkeiten mit diesem `externalKey`.
 - **Mehrere Werte:** Ein Endpunkt kann mehrere Adressen haben, ein Objekt mehrere eigene `PLACEMENT`. Jeder Ort setzt
   die Regel dann durch.
 - **Geerbter Ort:** Ist einem Workload oder Endpunkt kein eigenes `PLACEMENT` gemeldet, erhält er das des Workloads und,
-  wenn auch dort keines gemeldet ist, das der Dienste, zu denen er gehört. Es zählt jede gemeldete Zugehörigkeit. Sind
-  auf derselben Stufe verschiedene Orte gemeldet oder ist eine der benutzten Zuordnungen nicht wirksam, hat dieses eine
-  Objekt keinen wirksamen Ort; die Zuordnungen der Dienste bleiben wirksam.
+  wenn auch dort keines gemeldet ist, das der Dienste, zu denen er gehört. Es zählt jede gemeldete Zugehörigkeit. Alle
+  Orte eines Workloads oder Dienstes gelten dabei zusammen. Sind mehreren Workloads oder mehreren Diensten derselben
+  Stufe nicht dieselben Orte gemeldet oder ist eine der benutzten Zuordnungen nicht wirksam, hat dieses eine Objekt
+  keinen wirksamen Ort; die Zuordnungen der Dienste bleiben wirksam.
 - **Gemeinsame Adresse:** Teilen sich mehrere Workloads eine Adresse, etwa hinter NAT, ist ihr Endpunkt Mitglied jedes
   dieser Workloads. Wann eine Freigabe ihn nutzt, sagt LH-FA-02.b, Schritt 3.
 - **Netz:** Ein Endpunkt mit `extent = NETWORK` darf Adressen anderer Endpunkte enthalten und macht sie nicht
@@ -1417,11 +1425,14 @@ DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode
   - Die Quelle nennt es mit einem eigenen `externalKey` und dem Namen der Vorgabe; NET vergibt die `objectId`. In einer
     Lieferung steht der `externalKey` überall dort, wo die Quelle ein solches Objekt meint.
   - Ein unbekannter Name ist `ASSIGNMENT_OUT_OF_SCOPE`. Der Name einer gestrichenen Vorgabe wird nicht neu vergeben. Ein
-    `externalKey` behält die Vorgabe, mit der das Objekt entstand; eine andere ist `ASSIGNMENT_INVALID`.
+    `externalKey` behält die Vorgabe, mit der das Objekt entstand; eine andere ist `ASSIGNMENT_INVALID`, solange diese
+    zugelassen ist. Ist sie entfallen, beendet die Quelle das bisherige Objekt, indem sie den `externalKey` mit einer
+    zugelassenen Vorgabe nennt; damit entsteht ein neues.
   - Das Objekt wird `RETIRED`, wenn eine Lieferung mit `mode = FULL` es nicht mehr nennt, wenn eine mit `CHANGES` für
-    seine Zugehörigkeit keine Werte mehr nennt oder wenn seine Vorgabe entfällt. In den ersten beiden Fällen enden alle
-    Zuordnungen, in denen es `subject` oder `container` ist. Erst wenn die Quelle es so beendet hat, entsteht unter
-    demselben `externalKey` ein neues Objekt; bis dahin meint er das bisherige, auch wenn es `RETIRED` ist.
+    seine Zugehörigkeit keine Werte mehr nennt oder wenn seine Vorgabe entfällt. In den ersten beiden Fällen und beim
+    Wechsel der Vorgabe enden alle Zuordnungen, in denen es `subject` oder `container` ist. Erst wenn die Quelle es so
+    beendet hat, entsteht unter demselben `externalKey` ein neues Objekt; bis dahin meint er das bisherige, auch wenn es
+    `RETIRED` ist.
 - **Erweiterung:** Quelle, `scope` und `maxAge` sind eine Regel nach LH-FA-03.a. Jede neue Quelle, jeder Wechsel von
   `principal` und jede Fassung, die mehr zulässt als die geltende, auch ein längeres `maxAge`, ist eine Erweiterung.
 - `maxAge` hat keinen Default; ohne die Angabe ist die Quelle nicht zugelassen.
