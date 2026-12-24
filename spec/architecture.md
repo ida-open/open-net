@@ -194,11 +194,11 @@ aus `ARC-010` mit dem Speicher (`ARC-021`).
 **Transaktion.** Fachliche Änderung, abgeleitete Bedarfe und Auftragsabsicht entstehen in einer gemeinsamen Transaktion
 (LH-FA-06), dazu der Eintrag einer Verengung. Alle eigenen Datensätze führt Open NET über den Arbeitsbereich, den der
 BLF-Kern externen Modulen gibt (`SPEC-039`). Scheitert die Ableitung zu einer verengten Zuordnung, schreibt `ARC-003`
-die Verengung allein fest, und `ARC-012` stößt die Ableitung erneut an (LH-FA-01.b). Die Löschvorgabe an die BLF folgt
-unmittelbar danach in einer eigenen Transaktion (LH-FA-05.a). Auch Ursachen zum Zurückhalten folgen dem
-festgeschriebenen Stand von Open NET in einer eigenen Transaktion; ein wiederkehrender Abgleich holt Versäumtes nach
-(`SPEC-037`). Aufrufe an ein Zielsystem, auch die lesende Umgebungsabfrage, und an `ARC-021` liegen außerhalb jeder
-Transaktion.
+die ganze Änderung am Objekt ohne die Bedarfe fest, vermerkt das an den betroffenen Zuordnungen, die bis dahin nichts
+begründen, und `ARC-012` stößt die Ableitung erneut an (LH-FA-01.b). Die Löschvorgabe an die BLF folgt unmittelbar
+danach in einer eigenen Transaktion (LH-FA-05.a). Auch Ursachen zum Zurückhalten folgen dem festgeschriebenen Stand von
+Open NET in einer eigenen Transaktion; ein wiederkehrender Abgleich holt Versäumtes nach (`SPEC-037`). Aufrufe an ein
+Zielsystem, auch die lesende Umgebungsabfrage, und an `ARC-021` liegen außerhalb jeder Transaktion.
 
 ## 3. Externe Abhängigkeiten
 
