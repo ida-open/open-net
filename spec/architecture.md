@@ -402,7 +402,10 @@ sequenceDiagram
     Blf-->>Link: Bindung
     Link-->>Bind: Prüfwerte
     Bind->>Bind: Quelle der Absicherung fragen und vergleichen (SPEC-002)
-    break Zuordnung oder Angaben fehlen oder weichen ab
+    break Zuordnung fehlt
+        Bind->>Bind: Ziel nicht lesen, nichts festhalten
+    end
+    break Angaben fehlen oder weichen ab
         Bind->>Bind: Ziel nicht lesen, Grund festhalten (SPEC-004)
     end
     Bind->>Probe: Zielumgebung lesen
@@ -422,7 +425,10 @@ sequenceDiagram
     Blf-->>Link: Bindung
     Link-->>Bind: Prüfwerte
     Bind->>Bind: Quelle der Absicherung fragen und vergleichen (SPEC-002)
-    break Zuordnung oder Angaben fehlen oder weichen ab
+    break Zuordnung fehlt
+        Bind->>Bind: Ziel nicht lesen, nichts festhalten
+    end
+    break Angaben fehlen oder weichen ab
         Bind->>Bind: Ziel nicht lesen, Grund festhalten (SPEC-004)
     end
     Bind->>Probe: Zielumgebung erneut lesen
@@ -464,7 +470,10 @@ sequenceDiagram
     Blf-->>Link: Bindung
     Link-->>Bind: Prüfwerte
     Bind->>Bind: Quelle der Absicherung fragen und vergleichen (SPEC-002)
-    break Zuordnung oder Angaben fehlen oder weichen ab
+    break Zuordnung fehlt
+        Bind->>Bind: Ziel nicht lesen, nichts festhalten
+    end
+    break Angaben fehlen oder weichen ab
         Bind->>Bind: Ziel nicht lesen, Grund festhalten (SPEC-004)
     end
     Bind->>Probe: Zielumgebung lesen

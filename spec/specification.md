@@ -1108,11 +1108,12 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
   beiden, ordnet eine berechtigte Person zuerst den Entzug der ganzen Ressource an (LH-FA-04.a); bei `absenceGrants =
   true` lebt danach der Bedarf ohne erlaubende Inhalte. Legt NET ihn nicht an, weil die Ressource im Ziel noch nicht
   vorhanden ist (LH-FA-04.a, „Noch nicht vorhandene Ressource“), bietet es `DISCARD` ohne Bedarf nur an, wenn das Fehlen
-  belegt ist: Ein Lesen nach dem letzten Schreibaufruf hat die Ressource nicht gezeigt, `absenceUnconfirmed` ist falsch,
-  und die BLF nennt an ihr keine Schreibsperre. Ein Aufruf mit unbekanntem Ausgang könnte sonst später noch wirken. Bis
-  dahin bleibt der Auftrag stehen, und NET eskaliert ihn weiter. An der Ressource darf kein jüngerer Auftrag mehr offen
-  sein; über einen jüngeren in `QUARANTINED` ist zuerst zu entscheiden. Nach einem Neustart bietet NET zuerst wieder
-  `RESUME` an.
+  belegt ist: Die BLF nennt an ihr keine Schreibsperre, `absenceUnconfirmed` ist falsch, und die entscheidende Person
+  hat danach im Ziel unabhängig vom Adapter festgestellt, dass sie fehlt. Das bestätigt sie mit der Entscheidung, und
+  NET auditiert es, weil die Lesesicht der BLF keine Angabe dazu enthält. Ein Aufruf mit unbekanntem Ausgang könnte
+  sonst später noch wirken. Bis dahin bleibt der Auftrag stehen, und NET eskaliert ihn weiter. An der Ressource darf
+  kein jüngerer Auftrag mehr offen sein; über einen jüngeren in `QUARANTINED` ist zuerst zu entscheiden. Nach einem
+  Neustart bietet NET zuerst wieder `RESUME` an.
 - **Folge eines solchen `DISCARD`:** Die bisherigen Ursachen gelten weiter. Lebte kein solcher Bedarf oder entfällt der
   letzte zwischen der Prüfung und der Antwort der BLF, kann ein geschuldeter Entzug doch aufgegeben sein. NET prüft das
   nach der Antwort an seinem Bestand (`SPEC-107`). `NOT_MANAGED` (`SPEC-091`) gilt dann, wenn eine nach der Entscheidung
