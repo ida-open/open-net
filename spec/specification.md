@@ -1099,10 +1099,11 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
 
 - **Abgewiesener aktueller Entzug:** Weist die BLF `RESUME` für einen Entzug zur aktuellen Sollversion ab, bleibt er
   geschuldet, und die Exposition bleibt offen. Weiter geht es nur mit einem neuen Auftrag. NET nennt der Person die
-  Ursache und bietet nach ihrer Behebung an, den Entzug der ganzen Ressource anzuordnen (LH-FA-04.a). Entsteht daraus
-  eine neue Sollversion, ist der alte Auftrag überholt und lässt sich verwerfen. Entsteht keine oder scheitert auch der
-  neue, eskaliert NET weiter; der Betreiber sperrt den Zugriff im Ziel, und als letzter Ausweg bleibt die Stilllegung
-  mit Rest (LH-FA-13.a).
+  Ursache und bietet nach ihrer Behebung an, den Entzug der ganzen Ressource anzuordnen (LH-FA-04.a). Es sagt dabei,
+  welche gültigen Freigaben der Ressource dann ebenfalls nicht wirken und dass ihre Rückkehr eine genehmigte Aufhebung
+  braucht. Entsteht daraus eine neue Sollversion, ist der alte Auftrag überholt und lässt sich verwerfen. Entsteht keine
+  oder scheitert auch der neue, eskaliert NET weiter; der Betreiber sperrt den Zugriff im Ziel, und als letzter Ausweg
+  bleibt die Stilllegung mit Rest (LH-FA-13.a).
 
 `RESUME` meldet keinen Erfolg. Der Auftrag beginnt mit Lesen, und die Exposition bleibt offen, bis ihr Ende belegt ist.
 
@@ -1495,14 +1496,16 @@ Fehler-Code (§4). **Schritte:**
      beauftragte neutrale Anlage kann noch wirken. Soll auch das enden, etwa weil eine andere Verwaltung den Bereich
      übernimmt, sperrt eine berechtigte Person die Bindung oder legt sie still.
 
-**Stilllegung:** NET legt eine Bindung über `retireBinding` still, wenn kein Bedarf mehr lebt und kein Entzug offen ist
-(`open-iam:SPEC-675` Nr. 7 e)). Können offene Entzüge nicht mehr laufen, etwa weil es den Adapter nicht mehr gibt,
+**Stilllegung:** NET legt eine Bindung über `retireBinding` still, wenn kein Bedarf mehr lebt, kein Entzug offen ist
+(`open-iam:SPEC-675` Nr. 7 e)) und keine Anordnung an ihr mehr gilt, auch keine noch nicht wirksame (`SPEC-109`). Sonst
+wüsste eine spätere Bindung am selben Bereich nichts von ihr. NET zeigt solche Anordnungen; eine berechtigte Person hebt
+sie vorher nach LH-FA-04.a auf. Können offene Entzüge nicht mehr laufen, etwa weil es den Adapter nicht mehr gibt,
 bietet NET als letzten Ausweg die **Stilllegung mit Rest** über `abandonBinding` an (`open-iam:SPEC-675` Nr. 7 f)).
 Dabei kann Zugriff im Ziel bestehen bleiben.
 
-- **Voraussetzung:** Kein Bedarf lebt mehr, auch keine Schutzmaßnahme, keine Nachfolgerin ist vorgelegt, und eine
-  berechtigte Person hat die Bindung gesperrt. Bei `WRITE_LOCKED` wartet NET, bis kein Auftrag der Bindung mehr läuft
-  und die Restore-Sperre freigegeben ist.
+- **Voraussetzung:** Kein Bedarf lebt mehr, auch keine Schutzmaßnahme, keine Anordnung gilt mehr (`SPEC-109`), keine
+  Nachfolgerin ist vorgelegt, und eine berechtigte Person hat die Bindung gesperrt. Bei `WRITE_LOCKED` wartet NET, bis
+  kein Auftrag der Bindung mehr läuft und die Restore-Sperre freigegeben ist.
 - **Adapter nicht brauchbar:** NET bietet die Stilllegung nur an, wenn `connectorCode` aus `bindingRemainder` nennt,
   warum der Adapter für diese Bindung nicht brauchbar ist. Solange die Angabe leer ist, könnte ein Entzug noch laufen,
   gleich in welchem Zustand sein Auftrag steht; einen in `QUARANTINED` würde die BLF trotzdem verwerfen.
@@ -2674,7 +2677,10 @@ ProtectiveMeasure {
 - Bei jeder Ablösung schreibt NET `resource` und `desired` jeder geltenden Anordnung nach `replaces` selbst in die Form
   der neuen Bindung um (`open-iam:SPEC-675` Nr. 7), weil es an ihnen erkennt, ob eine spätere Freigabe dieselbe
   Ressource verlangt. Kann es eine nicht eindeutig umschreiben, zeigt es sie vor der Freigabe der neuen Bindung und gibt
-  diese erst frei, wenn eine Person sie in der neuen Form neu angeordnet hat oder sie nach LH-FA-04.a aufgehoben ist.
+  diese erst frei, wenn eine Person die neue Form bestätigt hat oder die Anordnung nach LH-FA-04.a aufgehoben ist. Mit
+  der Übernahme der Freigabe trägt NET die bestätigte Form in dieselbe Anordnung ein; `measureId` bleibt, und eine
+  zweite entsteht nicht. Weist die BLF die Freigabe ab, weil die neue Klasse den Entzug nicht ausdrücken kann
+  (LH-FA-13.b), bleibt nur die Aufhebung.
 - `resource` und `desired` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die Aufbewahrung
   nach LH-FA-10.d.
 
