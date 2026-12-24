@@ -591,8 +591,14 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   einer Schutzmaßnahme, hebt eine berechtigte Person zuerst die Anordnung auf. Danach zeigt NET den Zugriff weiter als
   offen und eskaliert, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat.
 - **Hängender Aufruf:** Hält ein Adapter seine Zeitgrenze nicht ein, bricht die BLF ihn nicht ab. Ein Entzug an
-  derselben Ressource wartet dann, bis die Lease des laufenden Auftrags endet (`open-iam:SPEC-677` Nr. 1 e),
-  `open-iam:SPEC-678` Nr. 1). NET zeigt den Zugriff so lange als offene Exposition.
+  derselben Ressource wartet dann mindestens, bis die Lease des laufenden Auftrags endet (`open-iam:SPEC-677` Nr. 1 e),
+  `open-iam:SPEC-678` Nr. 1). War der Aufruf schon gesendet, gilt danach die Schreibsperre (`open-iam:SPEC-677` Nr. 3).
+  NET zeigt den Zugriff als offene Exposition, bis „Wirksamer Umfang“ erfüllt ist.
+- **Verspätetes Senden:** Sendet ein hängender Adapter erst nach diesen Fristen, hält keine Sperre das auf, und ein
+  schon verifiziert entzogener Zugriff kann wieder öffnen. NET sieht das erst, wenn die BLF die Ressource erneut liest,
+  zeigt es dann als offene Exposition und eskaliert. Der Consumer bindet deshalb nur einen Adapter ein, der `PTC-CT-28`
+  bestanden hat; das prüft NET nicht. Fällt ein hängender Adapter auf, beendet der Betreiber die Instanz, in der er
+  läuft.
 - **Grenze:** Einen Fehlversuch, den die BLF zwischen zwei Lesungen selbst wiederholt hat, meldet NET nicht.
 
 **Ungeklärtes Fehlen:** Mit `absenceUnconfirmed` meldet die BLF, dass sie das Fehlen eines Objekts nicht sicher
@@ -751,7 +757,10 @@ den Daten steht.
    Einträge der Datenhaltung, dann das Protokoll und zuletzt alle Einträge der Datenhaltung. Eine Übertragung durch eine
    andere laufende Instanz gilt so nicht als Abweichung. Eine gefundene Abweichung zählt erst, wenn ein danach
    begonnener zweiter Vergleich sie ebenfalls findet. Der Mandant ist **ungeprüft**, wenn eine Bedingung zutrifft:
-   - Der Betreiber hat einen Restore angegeben (`RestoreNotice`), der für den Mandanten noch nicht bestätigt ist.
+   - Der Betreiber hat einen Restore angegeben (`RestoreNotice`), der für den Mandanten noch nicht bestätigt ist. Das
+     gilt auch für einen Mandanten, der erst nach dem Restore angelegt wurde: Die BLF verwirft bei ihm nichts, sperrt
+     ihn aber ebenso (`open-iam:SPEC-428` Nr. 6), und NET behandelt ihn wie jeden anderen. Vermeiden lässt sich das,
+     wenn der Betreiber die Angabe entfernt, sobald der Vertrag es zulässt.
    - Das Protokoll enthält einen Eintrag, den die Datenhaltung nicht kennt.
    - Dem Protokoll fehlt ein Eintrag, den die Datenhaltung als übertragen führt.
    - Das Protokoll ist nicht lesbar.
@@ -850,7 +859,8 @@ Fehler-Code (§4). **Schritte:**
    - **Zeitgrenzen:** Der Consumer gibt je Adapter an, wie lange der Verbindungsaufbau und wie lange ein Zielaufruf
      höchstens dauert, bei Bedarf abweichend je Bindung (`timeouts` und `bindingTimeouts` in `open-iam:SPEC-678` Nr. 1).
      NET gibt die Werte unverändert an die BLF weiter und verwendet sie auch für die Umgebungsabfrage (`SPEC-002`).
-   - Sie gelten ab dem Start; eine Änderung verlangt einen Neustart. Ist ein Wert nicht größer als null oder die Summe
+   - Sie gelten ab dem Start und auf allen Instanzen gleich. Für eine Änderung beendet der Betreiber alle Instanzen und
+     startet sie mit den neuen Werten (`open-iam:SPEC-675` Nr. 3 c)). Ist ein Wert nicht größer als null oder die Summe
      beider nicht kleiner als die Lease eines Auftrags, scheitert die Initialisierung der ganzen Installation
      (`INSTALLATION_CONFIGURATION_INVALID`), nicht nur die des Adapters.
 2. **Profilprüfung.** NET prüft das Netzwerkprofil, bevor es den Connector an die BLF-Komposition weitergibt. Beide
@@ -1127,7 +1137,8 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
 
 - Eigene Zeitgrenzen der bisherigen Bindung gelten für die neue nicht (`open-iam:SPEC-678` Nr. 1). Hat die bisherige
   einen Eintrag in `bindingTimeouts`, sagt NET das bei der Vorlage. Der Betreiber trägt dann einen für die neue
-  `bindingId` ein und startet neu, bevor sie freigegeben wird; sonst gelten für sie die Werte des Adapters.
+  `bindingId` ein und startet alle Instanzen neu (LH-FA-13.a, Schritt 1), bevor sie freigegeben wird; sonst gelten für
+  sie die Werte des Adapters.
 - Mit der Freigabe wird die bisherige `RETIRED`. Ressourcen, Bedarfe, Eigentum, Aufträge und Sperren gehen auf die neue
   über, `resourceId` bleibt.
 - Hat eine geänderte Klasse noch eine offene Ressource, ist die Freigabe `BINDING_IN_USE`, ebenso, wenn die neue Klasse
@@ -1228,10 +1239,11 @@ EnvironmentResult = READ { values: Map<Text, Text> } | UNREADABLE { code: ErrorC
 `probeSecrets` des Bindungsnachweises (`SPEC-004`), auch für eine noch nicht freigegebene Bindung. Die `TargetSession`
 der BLF mit den Schreibzugangsdaten erhält die Umgebungsabfrage nie (`open-iam:SPEC-674` Nr. 1 a)).
 
-**Zeitgrenze:** `timeouts` trägt die Werte, die für die Bindung gelten (LH-FA-13.a, Schritt 1). Der Verbindungsaufbau
-endet innerhalb von `connect`, das Lesen danach innerhalb von `request`; die Grenze beginnt nicht neu, wenn ein Teil der
-Antwort eintrifft. Läuft sie ab, liefert der Adapter `UNREADABLE`. Liefert er bis zum Ablauf beider Zeiten nichts,
-wertet NET die Lesung selbst als `UNREADABLE` und verwirft eine spätere Antwort.
+**Zeitgrenze:** `timeouts` trägt die Werte, die für die Bindung gelten (LH-FA-13.a, Schritt 1). Jeder Verbindungsaufbau
+endet innerhalb von `connect`, jeder Zielaufruf danach innerhalb von `request`; die Grenze beginnt nicht neu, wenn ein
+Teil der Antwort eintrifft. Läuft sie ab, liefert der Adapter `UNREADABLE`. Eine Lesung aus mehreren Aufrufen dauert
+insgesamt höchstens `NET_ENVIRONMENT_READ_TIMEOUT` (`SPEC-078`). Liefert der Adapter bis dahin nichts, wertet NET sie
+selbst als `UNREADABLE` und verwirft eine spätere Antwort.
 
 `READ.values` enthält genau die Schlüssel aus `environmentKeys`; fehlt einer oder kommt einer hinzu, gilt das Ergebnis
 als `UNREADABLE`.
@@ -1893,6 +1905,7 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-069` | `NET_RECERTIFICATION_NOTICE` | 14 d | Vorlauf, mit dem NET eine Rezertifizierung ankündigt (LH-FA-04.d) |
 | `SPEC-070` | `NET_GRANT_CHECK_INTERVAL` | 1 min | Höchstabstand zwischen zwei Prüfungen auf abgelaufene Freigaben (LH-FA-04.c) |
 | `SPEC-077` | `NET_SINGLE_PORT_LIMIT` | 16 | Zahl einzelner Zielports, ab deren Überschreiten sie eine weite Angabe sind (LH-FA-02.a) |
+| `SPEC-078` | `NET_ENVIRONMENT_READ_TIMEOUT` | 5 min | Höchstdauer einer Umgebungslesung mit allen ihren Zielaufrufen (`SPEC-002`) |
 
 ## 4. Fehler-Codes und Logging-Felder
 
