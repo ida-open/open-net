@@ -584,13 +584,13 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   Entscheidung `RESUME` (`open-iam:SPEC-677` Nr. 5), sobald die Ursache behoben und die Bindung nicht gesperrt ist, bei
   `CAPABILITY_MISSING` nach `SPEC-047`, „Fortsetzen“. Unter einer Sperre sendet die BLF nichts.
 - **`DISCARD`** beendet den Auftrag. Den Entzug gibt es nur auf, wenn kein Bedarf ohne `protective` lebt, und den einer
-  Schutzmaßnahme nie. NET bietet es nur an, wenn die BLF das Objekt im Ziel nicht mehr als eigenes erkennt
-  (`OWNERSHIP_MISSING`) und `identityUnproven` falsch ist; sonst gilt „Verlorene Kennung“. War die Kennung verloren und
-  ist wieder eingetragen, verlangt NET zuerst `RESUME` und bietet `DISCARD` nur an, wenn der Auftrag danach erneut mit
-  diesem Code endet. Vorher lässt NET einen Bedarf mit `ABSENT` entfallen (`open-iam:SPEC-675` Nr. 4 a)); gehört er zu
-  einer Schutzmaßnahme, hebt eine berechtigte Person zuerst die Anordnung auf. Danach zeigt NET den Zugriff weiter als
-  offen und eskaliert, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat (LH-FA-10.a, „Nachweis des
-  Betreibers“).
+  Schutzmaßnahme nie. Außer nach einem abgewiesenen `RESUME` (LH-FA-10.c) bietet NET es nur an, wenn die BLF das Objekt
+  im Ziel nicht mehr als eigenes erkennt (`OWNERSHIP_MISSING`) und `identityUnproven` falsch ist; sonst gilt „Verlorene
+  Kennung“. War die Kennung verloren und ist wieder eingetragen, verlangt NET zuerst `RESUME` und bietet `DISCARD` nur
+  an, wenn der Auftrag danach erneut mit diesem Code endet. Vorher lässt NET einen Bedarf mit `ABSENT` entfallen
+  (`open-iam:SPEC-675` Nr. 4 a)); gehört er zu einer Schutzmaßnahme, hebt eine berechtigte Person zuerst die Anordnung
+  auf. Danach zeigt NET den Zugriff weiter als offen und eskaliert, bis der Betreiber nachweist, dass er das Objekt im
+  Ziel geprüft hat (LH-FA-10.a, „Nachweis des Betreibers“).
 - **Hängender Aufruf:** Hält ein Adapter seine Zeitgrenze nicht ein, bricht die BLF ihn nicht ab. Ein Entzug an
   derselben Ressource wartet dann mindestens, bis die Lease des laufenden Auftrags endet (`open-iam:SPEC-677` Nr. 1 e),
   `open-iam:SPEC-678` Nr. 1). War der Aufruf schon gesendet, gilt danach die Schreibsperre (`open-iam:SPEC-677` Nr. 3).
@@ -1082,9 +1082,14 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
   überholten Auftrag, dessen Sollversion nicht mehr die aktuelle der Ressource ist, gilt keine weitere Bedingung. Für
   einen Auftrag zur aktuellen Sollversion gilt bei `CAPABILITY_MISSING` zusätzlich `SPEC-047`, „Fortsetzen“, und bei
   einem erweiternden oder neutralen muss die Schreibverantwortung gelten. Ob seine Freigabe noch besteht, ist keine
-  Bedingung: Die BLF prüft das vor jedem Schreiben (`open-iam:SPEC-677` Nr. 2 b) und c)) und verwirft einen überholten
-  Auftrag, statt ihn auszuführen. NET sagt der Person, wenn das zu erwarten ist.
-- **`DISCARD`** ist nur bei einem Entzug und nur nach LH-FA-05.a zulässig.
+  Bedingung: Die BLF prüft das vor jedem Schreiben und verwirft den Auftrag dann, statt ihn auszuführen
+  (`open-iam:SPEC-677` Nr. 2 b) und c)). NET sagt der Person, wenn das zu erwarten ist.
+- **`DISCARD`** ist bei einem Entzug nach LH-FA-05.a zulässig. Außerdem ist es bei jedem Auftrag zulässig, dessen
+  `RESUME` die BLF mit `PROVISIONING_RESUME_REJECTED` abgewiesen hat (`SPEC-108`), sobald an der Ressource kein jüngerer
+  Auftrag mehr offen ist; über einen jüngeren in `QUARANTINED` ist zuerst zu entscheiden. Zeigt eine Lesung danach
+  `inSync` wahr, war nichts mehr geschuldet. Sonst hat die Entscheidung einen Entzug aufgegeben, wenn kein Bedarf ohne
+  `protective` lebt, und es gilt `NOT_MANAGED` (`SPEC-091`). NET sagt der Person das vorher. Nach einem Neustart bietet
+  NET zuerst wieder `RESUME` an.
 
 `RESUME` meldet keinen Erfolg. Der Auftrag beginnt mit Lesen, und die Exposition bleibt offen, bis ihr Ende belegt ist.
 
@@ -1973,9 +1978,9 @@ ausführbar ist, `findings` der Bindung leer ist und die Schreibverantwortung gi
 **Ohne Schreibverantwortung** entzieht und verengt NET nur:
 
 - Es zeichnet keinen Bedarf auf, der eine Ressource anlegt oder ihr etwas hinzufügt, auch keinen ohne erlaubende
-  Inhalte; für erweiternde und neutrale Aufträge verlangt es kein `RESUME`. Die Abweisung trägt
-  `WRITE_RESPONSIBILITY_NOT_EVIDENCED`. Ein Bedarf ohne erlaubende Inhalte, der den Inhalt einer bestehenden Ressource
-  ersetzt, ist eine Verengung und erlaubt.
+  Inhalte; für erweiternde und neutrale Aufträge zur aktuellen Sollversion verlangt es kein `RESUME`. Die Abweisung
+  trägt `WRITE_RESPONSIBILITY_NOT_EVIDENCED`. Ein Bedarf ohne erlaubende Inhalte, der den Inhalt einer bestehenden
+  Ressource ersetzt, ist eine Verengung und erlaubt.
 - Eine Abweichung beantwortet es höchstens mit `RESTRICT` (`open-iam:SPEC-677` Nr. 7 d)), nie mit `RESTORE`. `RESTRICT`
   ändert ein Feld ohne `UNION` nur, wenn der verlangte Wert in `narrowToWide` vor dem gelesenen steht. Was danach vom
   Sollzustand abweicht und Zugriff öffnet, auch eine fehlende Regel, bleibt eine offene Exposition; NET sagt das der
@@ -2528,7 +2533,8 @@ RiskDecision {
   - Für ein nicht geführtes Objekt mit `OWN` ist kein Lauf in `COMPLETE` zu erwarten, der sein Fehlen zeigt: Die Bindung
     ist `RETIRED`, liest Klasse oder Teil nicht mehr, oder seit `raisedAt` der Ursache endeten `NET_INVENTORY_MAX_AGE`
     lang alle Läufe ohne `COMPLETE`. Warum, muss NET dafür nicht wissen; die BLF nennt für einen fehlenden Nachweis und
-    eine nicht lesbare Seite denselben Code.
+    eine nicht lesbare Seite denselben Code. Ist danach doch ein Lauf in `COMPLETE` ausgewertet, gilt wieder `ORPHANED`,
+    oder die Exposition endet, wenn er das Objekt nicht mehr zeigt.
 
   Lebt an der Ressource wieder ein Bedarf ohne `protective`, endet es auch, sobald `inSync` wahr ist. Ursachen, die nach
   ihm entstehen, stehen neben ihm. Bei einem Objekt mit `AFFECTS` bleibt `FOREIGN_OBJECT`; dort gilt `GONE`.
@@ -2609,23 +2615,30 @@ PendingNotice { evidenceId: UUID, tenantId: TenantId, kind: Text, subjectId: Tex
 
 ```text
 RecordedDemand {
-  demandId: UUID, tenantId: TenantId, bindingId: Text, resourceId: UUID?, resource: ResourceRef, desired: DesiredState,
-  kind: GRANTING | WITHOUT_ACCESS | ABSENT | PROTECTIVE, versions: List<VersionRef>, measureId: UUID?,
+  demandId: UUID, tenantId: TenantId, bindingId: Text, resourceId: UUID?, source: SourceObject,
+  resource: ResourceRef, desired: DesiredState, priority: Int?,
+  kind: GRANTING | WITHOUT_ACCESS | ABSENT | PROTECTIVE, versions: List<VersionRef>, measures: List<MeasurePart>,
   recordedAt: Instant, changedAt: Instant, endedAt: Instant?
 }
+MeasurePart { measureId: UUID, desired: DesiredState }
 ```
 
-- NET legt ihn in der Transaktion an, in der es den Bedarf der BLF übergibt. `resource` und `desired` sind der Inhalt
-  dieser Übergabe in eigenen Typen. Beim Aufbau (LH-FA-05.a, „Vollständigkeitsbeleg“) übergibt NET ihn unverändert, auch
-  wenn eine neue Ableitung heute etwas anderes ergäbe.
+- NET legt ihn in der Transaktion an, in der es den Bedarf der BLF übergibt. `source`, `resource`, `desired` und
+  `priority` sind der Inhalt dieser Übergabe in eigenen Typen. Beim Aufbau (LH-FA-05.a, „Vollständigkeitsbeleg“)
+  übergibt NET ihn unverändert, auch wenn eine neue Ableitung heute etwas anderes ergäbe.
 - `kind` ist `WITHOUT_ACCESS` bei einem Bedarf ohne erlaubende Inhalte, `ABSENT` bei dem zu einem verwaisten Objekt ohne
   `resourceId` (LH-FA-05.a), `PROTECTIVE` bei einer Schutzmaßnahme.
-- `versions` nennt die Freigaben und Regeln, aus denen er folgt (`SPEC-093`), und ist bei `ABSENT` leer. `measureId`
-  steht nur bei `PROTECTIVE` und nennt die Anordnung.
-- Übergibt NET denselben Bedarf mit neuem Inhalt, ersetzt es `desired`, `versions` und `changedAt` in derselben
+- `versions` nennt die Freigaben und Regeln, aus denen er folgt (`SPEC-093`), und ist bei `ABSENT` leer. `measures`
+  nennt jede Anordnung, die der Bedarf umsetzt, mit dem, was sie für sich verlangt, bei `PROTECTIVE` und auch bei
+  `WITHOUT_ACCESS`, wenn er statt einer Schutzmaßnahme steht (LH-FA-04.a). Hebt eine Person eine Anordnung auf, bildet
+  NET den Bedarf aus den übrigen neu; er entfällt erst mit der letzten.
+- Übergibt NET denselben Bedarf mit neuem Inhalt, ersetzt es diesen, `versions`, `measures` und `changedAt` in derselben
   Transaktion. Die früheren Versionen nennt der Auditnachweis.
 - `resourceId` trägt NET nach dem Commit aus `RecordResult` oder `ResourceView` ein (LH-FA-10.d).
-- `endedAt` steht mit dem Entfall. Zugleich leert NET `desired`.
+- Bei einer Ablösung wechselt nur `bindingId`. `resource` und `desired` behalten den Bezug der letzten Übergabe, und NET
+  übergibt sie so; die BLF übersetzt sie auf die Nachfolgerin (`open-iam:SPEC-675` Nr. 7 d)). Die nächste neue Ableitung
+  schreibt sie in der Form der neuen Bindung.
+- `endedAt` steht mit dem Entfall. Zugleich leert NET `desired`, auch in `measures`.
 - `resource` und `desired` sind Netzwerkmetadaten; sie zu zeigen, verlangt `NET_METADATA_READ` (LH-FA-10.c).
 
 ## 3. Defaults und Konstanten
@@ -2735,7 +2748,7 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
 | `SPEC-012` | `blf-provisioning-api` | open-iam `b883ad207` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `b883ad207` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-039` | `blf-api` | open-iam `b883ad207` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen
 den diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -2753,6 +2766,7 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
 | `SPEC-088` | Meldung, dass eine geführte Ressource wirksame Inhalte trägt, die ihre Klasse nicht deklariert | LH-FA-09.c | Nachweis der Beobachtbarkeit für `ISOLATION_DEFAULT_DENY` (`SPEC-003`) |
 | `SPEC-090` | Eigene Datensätze im `DriftHandler` in der übergebenen Transaktion lesen und schreiben. `open-iam:SPEC-446` Nr. 7 b) nennt nur Verträge nach `open-iam:SPEC-674` Nr. 3, zu denen er nicht gehört; dass er lesen darf, folgt allein aus Nr. 7 d) | LH-FA-09.b, Schritt 2 | In der Rückfrage nur lesen, Befund unmittelbar nach der Antwort in eigener Transaktion |
+| `SPEC-108` | Aussage, ob die BLF `RESUME` für einen überholten Auftrag einer externen Fachdomäne annimmt. `open-iam:SPEC-119` Nr. 3 weist es ab und verweist dafür auf eine Regel allein für `iam`; `open-iam:SPEC-677` Nr. 5 nennt die Abweisung nicht | LH-FA-10.c | Nach einer Abweisung mit `PROVISIONING_RESUME_REJECTED` bietet NET `DISCARD` an |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
