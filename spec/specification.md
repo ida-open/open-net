@@ -31,10 +31,17 @@ geänderte und beendete Zuordnungen (`SPEC-049`) und die daraus folgenden Bedarf
 2. **Reihenfolge prüfen.** Maßstab ist der Lieferstand der Quelle (`SourceState` in `SPEC-050`).
    - Ist `sequence` nicht größer als `lastSequence` oder liegt `observedAt` vor `lastObservedAt`, weist NET die
      Lieferung ab (`ASSIGNMENT_DELIVERY_OUTDATED`).
-   - NET setzt `fullRequired`, wenn vor einer Lieferung mit `mode = CHANGES` eine andere fehlt, wenn eine neue Fassung
-     der Quelle gilt, auch nach erneuter Zulassung, und wenn über ein verlangtes Ende (`endRequestedBy`) an einem Wert
-     entschieden ist, den sie führt. Solange es gesetzt ist, führt NET aus Lieferungen mit `CHANGES` nur die Enden aus,
-     bestätigt keine Zuordnung und antwortet mit `FULL_REQUIRED`. Eine Lieferung mit `mode = FULL` löscht es.
+   - NET verlangt eine vollständige Lieferung und setzt dafür `fullRequiredFrom`, wenn einer dieser Anlässe eintritt.
+     Ein späterer Anlass ersetzt den Zeitpunkt eines früheren.
+     - Vor einer Lieferung mit `mode = CHANGES` fehlt eine andere, oder sie nennt zu einem `externalKey` eine andere
+       Vorgabe, nachdem die bisherige entfallen ist (`SPEC-050`). Der Zeitpunkt ist das `observedAt` dieser Lieferung.
+     - Eine neue Fassung der Quelle gilt, auch nach erneuter Zulassung, ihre Zählung ist zurückgesetzt, oder über ein
+       verlangtes Ende (`endRequestedBy`) an einem Wert, den sie führt, ist entschieden. Der Zeitpunkt ist der des
+       Anlasses zuzüglich `NET_SOURCE_CLOCK_TOLERANCE`.
+   - Solange `fullRequiredFrom` gesetzt ist, bestätigt nur eine Lieferung mit `mode = FULL`, deren `observedAt` nicht
+     davor liegt; sie löscht es. Jede andere beantwortet NET mit `FULL_REQUIRED`. Aus einer mit `CHANGES`, deren
+     `observedAt` nicht davor liegt, führt es noch die Enden aus. Eine Lieferung mit früherem `observedAt` ändert keine
+     Zuordnung, weil die Quelle ihren Stand vor dem Anlass gelesen hat.
 3. **Einträge prüfen.** Ein Eintrag nennt für ein Objekt und eine Art alle Werte, die gelten sollen. NET prüft jeden
    Wert für sich:
    - Form und Inhalt entsprechen `SPEC-049`, sonst `ASSIGNMENT_INVALID`.
@@ -56,7 +63,7 @@ geänderte und beendete Zuordnungen (`SPEC-049`) und die daraus folgenden Bedarf
    mehrere Transaktionen in der Reihenfolge aus Schritt 4. Scheitert eine Transaktion, die etwas verengt, gilt
    LH-FA-01.b, „Gescheiterte Neubewertung“.
 7. **Abschließen.** Sind alle Einträge verarbeitet, schreibt NET `lastSequence` und `lastObservedAt` fest, auch bei
-   gesetztem `fullRequired`. Nach einem Abbruch liefert die Quelle dieselbe Lieferung erneut; sie führt zum selben
+   gesetztem `fullRequiredFrom`. Nach einem Abbruch liefert die Quelle dieselbe Lieferung erneut; sie führt zum selben
    Ergebnis.
 
 **Angabe einer Person:** Für eine Art, die an einem Objekt Personen führen, trägt eine berechtigte Person den Wert mit
@@ -1330,8 +1337,8 @@ BlockTarget = OBJECT { objectId: UUID } | EXTERNAL { sourceId: Text, externalKey
 | `AMBIGUOUS` | sie nach „Eindeutig“ mehrdeutig ist |
 | `EFFECTIVE` | keiner der übrigen zutrifft |
 
-- `expiredAt` setzt NET, wenn es den Ablauf feststellt. Nur eine spätere Lieferung, die den Wert bestätigt, löscht es,
-  bei `origin = PERSON` eine neue Angabe mit Bestätigung.
+- `expiredAt` setzt NET, wenn es den Ablauf feststellt. Nur eine spätere Lieferung, die den Wert bestätigt, löscht es.
+  Bei `origin = PERSON` bleibt es; dort ersetzt eine neue Angabe die abgelaufene („Ein Wert, eine Zuordnung“).
 - `validFrom` ist bei einer Quelle das `observedAt` der Lieferung, die den Wert zuerst nannte.
 - **Führung:** Zuordnungen einer Art zu einem Objekt führt entweder genau eine Quelle, oder Personen führen sie. Ein
   Wechsel ist eine Änderung der Quelle nach `SPEC-050`. Verliert eine Quelle die Führung oder ihre Zulassung oder geht
@@ -1340,8 +1347,9 @@ BlockTarget = OBJECT { objectId: UUID } | EXTERNAL { sourceId: Text, externalKey
 - **Ein Wert, eine Zuordnung:** Zu einem Wert an einem Objekt gibt es höchstens eine gemeldete Zuordnung. Eine Angabe in
   `PENDING` steht daneben und ändert an ihr nichts. Nennt der jetzt Führende einen Wert zulässig, zu dem es eine mit
   `leadLostAt` gibt, endet diese, und in derselben Transaktion entsteht eine neue mit seiner Herkunft und Frist. Führen
-  Personen, gilt das, sobald die neue Angabe bestätigt und `validFrom` erreicht ist, auch gegenüber einer abgelaufenen
-  Angabe. Ist `endRequestedBy` gesetzt, entsteht keine neue, bis über das Verlangen entschieden ist.
+  Personen, ersetzt eine neue Angabe die bisherige zum selben Wert, gleich in welchem Zustand diese ist, sobald die neue
+  bestätigt und ihr `validFrom` erreicht ist. Ist `endRequestedBy` gesetzt, entsteht keine neue, bis über das Verlangen
+  entschieden ist.
 
 **Gemeldet** ist jede Zuordnung, die weder `ENDED` noch `PENDING` ist, also auch eine abgelaufene, gesperrte oder
 mehrdeutige. Wo eine Zuordnung verhindert, dass eine andere wirkt, zählt jede gemeldete, nicht nur die wirksame: bei der
@@ -1405,7 +1413,7 @@ AssignmentScope {
 ObjectTemplate {
   kind: ENDPOINT | WORKLOAD, environment: Text?, enforcement: MANAGED | EXTERNAL, container: UUID
 }
-SourceState { sourceId: Text, lastSequence: Long, lastObservedAt: Instant, fullRequired: Boolean }
+SourceState { sourceId: Text, lastSequence: Long, lastObservedAt: Instant, fullRequiredFrom: Instant? }
 AssignmentDelivery {
   sourceId: Text, sequence: Long, observedAt: Instant, mode: FULL | CHANGES, entries: List<DeliveryEntry>
 }
@@ -1432,7 +1440,10 @@ DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode
     `externalKey` behält die Vorgabe, mit der das Objekt entstand; eine andere ist `ASSIGNMENT_INVALID`, solange diese
     zugelassen ist. Ist sie entfallen, beendet die Quelle das bisherige Objekt, indem sie den `externalKey` in einer
     Lieferung mit `mode = FULL` mit einer zugelassenen Vorgabe nennt. In einer Transaktion endet das bisherige, und das
-    neue entsteht mit allen gelieferten Werten; eine Lieferung mit `CHANGES` bewirkt das nicht.
+    neue entsteht mit allen gelieferten Werten. Weist NET dabei einen Wert ab, der am bisherigen gemeldet ist,
+    unterbleibt der Wechsel: Das bisherige bleibt `RETIRED`, seine Zuordnungen stehen weiter im Weg, und NET eskaliert
+    das. Eine Lieferung mit `CHANGES` bewirkt keinen Wechsel, sondern verlangt eine vollständige (LH-FA-01.a, Schritt
+    2).
   - Das Objekt wird `RETIRED`, wenn eine Lieferung mit `mode = FULL` es nicht mehr nennt, wenn eine mit `CHANGES` für
     seine Zugehörigkeit keine Werte mehr nennt oder wenn seine Vorgabe entfällt. In den ersten beiden Fällen und beim
     Wechsel der Vorgabe enden alle Zuordnungen, in denen es `subject` oder `container` ist. Erst wenn die Quelle es so
@@ -1442,14 +1453,14 @@ DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode
   `principal` und jede Fassung, die mehr zulässt als die geltende, auch ein längeres `maxAge`, ist eine Erweiterung.
 - `maxAge` hat keinen Default; ohne die Angabe ist die Quelle nicht zugelassen.
 - `sequence` steigt je Lieferung um eins. Beginnt eine Quelle ihre Zählung neu, setzt eine berechtigte Person
-  `lastSequence` zurück; NET setzt dabei `fullRequired`.
+  `lastSequence` zurück; NET setzt dabei `fullRequiredFrom`.
 - `observedAt` ist der Zeitpunkt, zu dem die Quelle ihren Stand gelesen hat. Liegt er mehr als
   `NET_SOURCE_CLOCK_TOLERANCE` (`SPEC-054`) in der Zukunft, gilt `ASSIGNMENT_INVALID` für die ganze Lieferung. Liegt er
   weniger weit in der Zukunft, zählt der Zeitpunkt des Eingangs.
 - **Bestätigen:** `mode = FULL` nennt alle Zuordnungen, die die Quelle führt. `mode = CHANGES` nennt nur Objekte und
   Arten, deren Werte sich geändert haben, diese aber mit allen Werten. Beide bestätigen jede Zuordnung der Quelle, die
-  nach der Lieferung gilt; bei `fullRequired` tut das nur `FULL`. Eine Lieferung mit `CHANGES` ohne Einträge bestätigt
-  so den Stand.
+  nach der Lieferung gilt; ist `fullRequiredFrom` gesetzt, gilt LH-FA-01.a, Schritt 2. Eine Lieferung mit `CHANGES` ohne
+  Einträge bestätigt so den Stand.
 
 ### SPEC-051 — Kommunikationsberechtigung
 
