@@ -103,7 +103,7 @@ flowchart TB
 | `ARC-002` | Netzwerkmodell | Typen und Prüfungen für Endpunkte, Workloads, Dienste, Zonen, Kommunikationsparameter und Berechtigungen (LH-FA-01, LH-FA-02); ohne Ein- und Ausgabe |
 | `ARC-003` | Objekte und Zuordnungen | Führt Netzwerkobjekte, ihre versionierten Zuordnungen mit Herkunft und Gültigkeit, die Sperren daran und die zugelassenen Quellen (LH-FA-01) |
 | `ARC-004` | Regeln und Abbildungen | Führt die deklarativen Kundenregeln, Prioritäten und Zielabbildungen, prüft sie und stellt Konflikte fest; aktiviert eine Änderung erst, wenn ihre Wirkung auf bestehende Freigaben ermittelt und eine Erweiterung genehmigt ist (LH-FA-03, LH-QA-01) |
-| `ARC-005` | Governance | Antrag, Genehmigung, Befristung, Widerruf, Rezertifizierung und Notfallentzug von Berechtigungen, mit Funktionstrennung (LH-FA-04) |
+| `ARC-005` | Governance | Führt Genehmigungspolitik, Anträge und Freigaben: Antrag, Genehmigung, Befristung, Widerruf, Rezertifizierung und Notfallentzug von Berechtigungen, mit Funktionstrennung; nimmt auch die Genehmigung jeder anderen Erweiterung entgegen (LH-FA-04) |
 | `ARC-006` | Sollzustand | Leitet aus gültigen Freigaben die Bedarfe je Zielressource ab, prüft sie gegen Bindung und Netzwerkprofil und erkennt unsichere Zwischenzustände; bildet Schutzmaßnahmen, ermittelt vorab die Wirkung geänderter Regeln und stellt den vollständigen Bedarfsbestand für die BLF zusammen (LH-FA-03, LH-FA-05, LH-FA-06) |
 | `ARC-007` | Zielbindung und Eignung | Führt Bindungsnachweis (`SPEC-004`) und Bindungskonfiguration, prüft Eignung und Schreibverantwortung, führt, in welchen Klassen der Entzug gesichert ist, liest und bewertet die Zielumgebung (LH-FA-07, LH-FA-08, LH-FA-13) |
 | `ARC-008` | Provisionierungsanbindung | Einzige Stelle, die mit der BLF-Provisionierung spricht: erfasst Bedarfe, legt Bindungen vor und gibt sie frei, liest Ressourcen und Aufträge, stößt Bestandsläufe an, erteilt Löschvorgaben, hält Erweiterungen zurück und bestätigt die Umgebung, gibt die Restore-Sperre frei, reicht Entscheidungen über Aufträge weiter und beantwortet die Rückfragen der BLF, ohne einen eigenen Stand dazu zu führen (LH-FA-09, LH-FA-11, LH-FA-12) |
@@ -165,6 +165,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-007` | `ARC-006` | Abgleich einer Bindung ist abgeschlossen, auch nach einem Start; `ARC-006` leitet gültige Freigaben und Anordnungen neu ab, zu denen ein Bedarf nicht aufgezeichnet ist (`SPEC-047`) |
 | `ARC-003`, `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung einer Regel oder Quelle und vor der Bestätigung, dass eine Zuordnung endet: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
 | `ARC-005` | `ARC-006` | Prüfung vor Vorlage und Genehmigung: Welchen Umfang hat die Berechtigung jetzt, und liegt sie in den Grenzen (LH-FA-02.a)? |
+| `ARC-005` | `ARC-003`, `ARC-004`, `ARC-006`, `ARC-022` | Antrag zu einem Gegenstand, den diese Komponente führt: Inhalt der Vorlage, erneute Prüfung bei der letzten Genehmigung und Wirksamwerden in derselben Transaktion (LH-FA-04.b) |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand |
 | `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
 | `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten, jeweils nur für diesen Grund (`SPEC-037`) |
@@ -226,6 +227,37 @@ unter „Fehlende Zusagen“. Endpunkte, Workloads, Dienste und Zonen sind eigen
 Typmodul brauchen sie nicht. Das Speicherprodukt hinter `ARC-021` wählt die Anwendung.
 
 ## 4. Sequenz-Diagramme
+
+### Use-Case: LH-FA-04 — Antrag bis zur Genehmigung
+
+```mermaid
+sequenceDiagram
+    participant App as Anwendung (ARC-010)
+    participant Gov as Governance (ARC-005)
+    participant Des as Sollzustand (ARC-006)
+    participant Blf as Autorisierung (ARC-015)
+    App->>Gov: Antrag mit Berechtigung, Zweck und verantwortlicher Stelle
+    Gov->>Des: Umfang und Grenzen prüfen
+    Des-->>Gov: Umfang
+    Gov->>Gov: Anforderung aus der Politik bestimmen
+    Gov-->>App: Vorlage
+    App->>Gov: Entscheidung einer Person zu dieser Vorlage
+    Gov->>Blf: Darf diese Person genehmigen?
+    Blf-->>Gov: ja
+    Gov->>Gov: Person unabhängig vom Antrag, noch nicht gezählt
+    opt letzte nötige Genehmigung
+        Gov->>Des: Umfang und Grenzen erneut prüfen
+        alt nichts hinzugekommen
+            Gov->>Gov: Freigabe wirksam, Antrag geschlossen
+        else etwas hinzugekommen
+            Gov-->>App: neue Vorlage, bisherige Genehmigungen verfallen
+        end
+    end
+```
+
+Das Verfahren legt LH-FA-04.b fest. Bei einem anderen Gegenstand, etwa einer Regel oder Quelle, fragt `ARC-005`
+statt `ARC-006` die Komponente, die ihn führt. Eine Rezertifizierung stößt `ARC-012` an; sie nimmt denselben Weg
+und ändert nur die Frist (LH-FA-04.d).
 
 ### Use-Case: LH-FA-04, LH-FA-06 — Freigabe bis zur verifizierten Umsetzung
 
@@ -496,6 +528,9 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Lieferung einer Quelle ist nicht zugelassen, veraltet oder lückenhaft | `ARC-003` weist sie ab oder führt nur ihre Enden aus und verlangt eine vollständige Lieferung, `ARC-009` eskaliert (LH-FA-01.a) | Code, Quelle, Nummer der Lieferung |
 | Quelle liefert nicht mehr | `ARC-012` stößt die Prüfung an, `ARC-009` warnt vor dem Ablauf, danach gilt die Zeile zur abgelaufenen Zuordnung | Quelle, letzte Bestätigung, Zahl der Freigaben |
 | Berechtigung ist ungültig oder überschreitet die Grenzen | `ARC-005` prüft die Form mit `ARC-002`, `ARC-006` Objekte, Umfang und Grenzen; `ARC-005` speichert sie dann nicht; verengt `ARC-004` die Grenzen, lässt `ARC-006` die Bedarfe entfallen (LH-FA-02.a) | Code, Feld |
+| Antragsteller oder nicht berechtigte Person entscheidet über einen Antrag | `ARC-005` weist die Entscheidung ab, der Antrag bleibt offen (LH-FA-04.b) | Code, Antrag, Person |
+| Umfang wächst zwischen Vorlage und letzter Genehmigung | `ARC-005` macht nichts wirksam und legt neu vor (LH-FA-04.b) | Code, Antrag |
+| Rezertifizierung bleibt aus | `ARC-012` stößt die Prüfung an, `ARC-005` beendet die Freigabe, `ARC-006` lässt die Bedarfe entfallen, `ARC-009` zeigt die Exposition bis zum verifizierten Entzug (LH-FA-04.d) | Freigabe, Frist |
 | Widersprüchliche Regeln | `ARC-004` meldet den Konflikt, `ARC-006` zeichnet keine widersprüchliche Änderung auf; eine autorisierte Schutzmaßnahme zeichnet es auf | Regelversionen, betroffene Berechtigungen |
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
