@@ -513,7 +513,9 @@ Bindung gelesen sind (`SPEC-037`). Den Bestand und die Einträge, über die zu e
 ## 5. Fehlermodelle und Resilienz
 
 Jede Abweisung und jeder Zustandswechsel der Tabelle wird auditiert, ohne Zugangsdaten und ohne ungeschützte
-Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 4 der Spezifikation.
+Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 4 der Spezifikation. Bricht die
+Initialisierung vor dem Zugriff auf die Datenhaltung ab, entsteht kein Audit; den Grund meldet dann allein die
+Initialisierung.
 
 | Fehlerquelle | Behandlung-Schicht | Logging |
 | --- | --- | --- |
@@ -571,7 +573,7 @@ Ausgang; `modul-03-spec.md` §Ziel-Form: Architektur-Sicht).
 | Grenze | Außen | Innen | Was kreuzt |
 | --- | --- | --- | --- |
 | `ARC-010` | Anwendung und die Personen, für die sie handelt | `ARC-003` bis `ARC-009`, `ARC-022` | Anträge, Entscheidungen und Abfragen mit Mandant und Sicherheitskontext; Kundenregeln als Daten, nie als Code |
-| `ARC-011` | Anwendung und Betreiber, die die Komposition bilden | `ARC-007` | Auswahl der Adapter |
+| `ARC-011` | Anwendung und Betreiber, die die Komposition bilden | `ARC-007` | Auswahl der Adapter und ihre Zeitgrenzen |
 | `ARC-016` | Betreiber | BLF-Provisionierung | Nachweise zu den Garantien des Connectors, Abgrenzung der Verwaltungsbereiche, Zuordnung der Zugangsdaten je Bindung; alles prüft die BLF |
 | `ARC-017` | Adapterprojekt | `ARC-007`, `ARC-011` | Netzwerkprofil als Selbstauskunft, gelesene Zielumgebung |
 | `ARC-018` | Zielsystem | `ARC-017` | Zielzustand, Fremdbestand und Umgebungswerte nach innen; Vorgaben nach außen |

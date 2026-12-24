@@ -596,9 +596,11 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   NET zeigt den Zugriff als offene Exposition, bis „Wirksamer Umfang“ erfüllt ist.
 - **Verspätetes Senden:** Sendet ein hängender Adapter erst nach diesen Fristen, hält keine Sperre das auf, und ein
   schon verifiziert entzogener Zugriff kann wieder öffnen. NET sieht das erst, wenn die BLF die Ressource erneut liest,
-  zeigt es dann als offene Exposition und eskaliert. Der Consumer bindet deshalb nur einen Adapter ein, der `PTC-CT-28`
-  bestanden hat; das prüft NET nicht. Fällt ein hängender Adapter auf, beendet der Betreiber die Instanz, in der er
-  läuft.
+  zeigt es dann als offene Exposition und eskaliert. Deshalb verlangt LH-FA-13.a, Schritt 1 den Nachweis `PTC-CT-28`.
+  Sieht NET an einer Ressource mit offenem Entzug einen Auftrag über seine Lesungen hinweg länger als `connect` und
+  `request` zusammen in `IN_PROGRESS`, eskaliert es mit dem Hinweis, dass der Adapter hängen kann. Das ist kein Beweis,
+  weil ein Auftrag mehrere Zielaufrufe enthalten darf. Welche Instanz betroffen ist, nennt der Vertrag nicht; der
+  Betreiber beendet im Zweifel alle.
 - **Grenze:** Einen Fehlversuch, den die BLF zwischen zwei Lesungen selbst wiederholt hat, meldet NET nicht.
 
 **Ungeklärtes Fehlen:** Mit `absenceUnconfirmed` meldet die BLF, dass sie das Fehlen eines Objekts nicht sicher
@@ -856,6 +858,9 @@ Fehler-Code (§4). **Schritte:**
    Installation ausdrücklich an die NET-Komposition. Das Framework entdeckt Adapter nicht selbständig, etwa über
    Klassenpfad-Scan oder Service-Loader. Je `targetKind` ist genau ein Adapter eingebunden; er bedient alle Bindungen
    dieses Zieltyps.
+   - **Einhaltung der Zeitgrenzen:** Der Consumer bindet nur einen Adapter ein, der `PTC-CT-28` für diese
+     `connectorVersion` bestanden hat (LH-FA-05.a, „Verspätetes Senden“). Weder NET noch die BLF weist einen Adapter
+     ohne diesen Nachweis ab.
    - **Zeitgrenzen:** Der Consumer gibt je Adapter an, wie lange der Verbindungsaufbau und wie lange ein Zielaufruf
      höchstens dauert, bei Bedarf abweichend je Bindung (`timeouts` und `bindingTimeouts` in `open-iam:SPEC-678` Nr. 1).
      NET gibt die Werte unverändert an die BLF weiter und verwendet sie auch für die Umgebungsabfrage (`SPEC-002`).
