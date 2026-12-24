@@ -589,7 +589,8 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   ist wieder eingetragen, verlangt NET zuerst `RESUME` und bietet `DISCARD` nur an, wenn der Auftrag danach erneut mit
   diesem Code endet. Vorher lässt NET einen Bedarf mit `ABSENT` entfallen (`open-iam:SPEC-675` Nr. 4 a)); gehört er zu
   einer Schutzmaßnahme, hebt eine berechtigte Person zuerst die Anordnung auf. Danach zeigt NET den Zugriff weiter als
-  offen und eskaliert, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat.
+  offen und eskaliert, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat (LH-FA-10.a, „Nachweis des
+  Betreibers“).
 - **Hängender Aufruf:** Hält ein Adapter seine Zeitgrenze nicht ein, bricht die BLF ihn nicht ab. Ein Entzug an
   derselben Ressource wartet dann mindestens, bis die Lease des laufenden Auftrags endet (`open-iam:SPEC-677` Nr. 1 e),
   `open-iam:SPEC-678` Nr. 1). War der Aufruf schon gesendet, gilt danach die Schreibsperre (`open-iam:SPEC-677` Nr. 3).
@@ -911,8 +912,8 @@ Begründung festgehalten hat (`SPEC-080`).
   (LH-FA-13.a, Schritt 7).
 - **Ende von `AFFECTS`:** Es endet nur durch eine neue Beurteilung, `HARMLESS` oder `GONE`. `GONE` setzt einen
   ausgewerteten Lauf in `COMPLETE` voraus, der das Objekt nicht mehr zeigt, obwohl die Bindung seine Klasse und seinen
-  Teil noch liest; sonst den Nachweis des Betreibers, dass er das Ziel geprüft hat. Danach ruhen die Erweiterungen
-  weiter, bis eine andere Person nach LH-FA-13.a, Schritt 8 bestätigt.
+  Teil noch liest; sonst den Nachweis des Betreibers, dass er das Ziel geprüft hat (LH-FA-10.a, „Nachweis des
+  Betreibers“). Danach ruhen die Erweiterungen weiter, bis eine andere Person nach LH-FA-13.a, Schritt 8 bestätigt.
 
 **Was die Aussage nicht sagt:** Sie betrifft allein die Konfiguration im Verwaltungsbereich der Bindung. Sie belegt
 keine gemessene Erreichbarkeit, nichts über andere Bindungen oder Bereiche, nicht, dass eine Regel den gemeinten
@@ -926,6 +927,199 @@ nennt das bei jeder Anzeige.
 Deshalb verlangt `SPEC-003` für `ISOLATION_DEFAULT_DENY` den Nachweis, dass es keine solchen gibt. In einem geteilten
 Bereich (`coordinationRef`) nennt die BLF fremde Objekte nicht einzeln; solange dort eines steht, bleibt der Zustand
 `UNPROVEN`.
+
+### LH-FA-10.a — Offene Exposition
+
+**Eingabe:** der Stand der Freigaben, Bedarfe, Befunde und der BLF. **Ausgabe:** je betroffener Ressource oder je
+betroffenem Objekt im Ziel ein Datensatz (`SPEC-091`), der den möglichen Zugriff zeigt, bis sein Ende belegt ist.
+**Schritte:**
+
+1. **Feststellen.** NET prüft mindestens alle `NET_ESCALATION_CHECK_INTERVAL` (`SPEC-094`), wo diese Spezifikation eine
+   offene Exposition verlangt, und führt sie mit allen Ursachen und ihrem Beginn. Mehrere Ursachen an derselben
+   Ressource ergeben eine Exposition. Bevor NET `DISCARD` oder eine Stilllegung mit Rest an die BLF weitergibt, führt es
+   die Prüfung für die betroffenen Ressourcen sofort durch, weil die BLF sie danach nicht mehr nennt.
+2. **Beenden.** Eine Exposition endet nur auf einem von zwei Wegen. Dass eine Angabe fehlt, eine Lesung scheitert oder
+   die BLF die Ressource nicht mehr nennt, beendet nichts.
+   - **Belegt durch Lesen:** Für jede Ursache trifft das Ende ein, das ihr Abschnitt nennt, und NET hat das aus einem
+     Stand gelesen, der jünger ist als ihre letzte Feststellung.
+   - **Nachweis des Betreibers** (unten), wo die BLF das Ende nicht mehr belegen kann.
+3. **Zeigen.** Solange sie offen ist, meldet NET keinen erfolgreichen Entzug, und der Gesamtstatus der betroffenen
+   Freigaben nennt sie.
+
+**Nachweis des Betreibers:** Eine Person mit der Berechtigung `NET_EXPOSURE_CLEAR` hat das Ziel unabhängig vom Adapter
+geprüft und hält fest, wann und mit welchem Ergebnis: Das Objekt fehlt, oder es erlaubt nichts mehr, was nicht genehmigt
+ist. Eine zweite Person mit derselben Berechtigung bestätigt das. Die Prüfung muss nach `confirmedAt` (`SPEC-091`)
+begonnen haben, nach einer Stilllegung mit Rest auch erst, wenn `areaHeld` falsch ist, weil vorher ein offener Aufruf
+noch wirken kann (LH-FA-13.a). Der Nachweis gilt für die Ursachen, die beiden Personen gezeigt wurden; kommt vor der
+Bestätigung eine hinzu, gilt `EXPOSURE_CHANGED`, und beide beginnen neu. Er ersetzt keinen Beleg, den die BLF noch
+liefern kann: NET bietet ihn nur für die Ursache `NOT_MANAGED` an und für die Beurteilung `GONE`, wo LH-FA-09.c ihn
+verlangt.
+
+**Risikoentscheidung:** Zwei verschiedene Personen mit der Berechtigung `NET_RISK_ACCEPT` können eine offene Exposition
+für eine begrenzte Zeit tragen, höchstens `NET_RISK_DECISION_MAX_AGE` (`SPEC-097`). Die erste nennt Begründung und Ende,
+die zweite bestätigt genau diese Angaben.
+
+- Die Exposition bleibt offen. NET zeigt sie als „Risiko getragen“ mit beiden Personen, Begründung und Ende, zählt sie
+  nie als Entzug und setzt den Entzug weiter fort. An der Isolationsaussage, an Sperren und am Zurückhalten ändert sich
+  nichts. Allein die Erinnerungen nach LH-FA-10.b entfallen.
+- Sie gilt nur für die Ursachen und den Umfang, die beiden gezeigt wurden (`basis` in `SPEC-091`). Kommt eine Ursache
+  hinzu, betrifft die Exposition eine weitere Freigabe, oder nennt ein Befund neue Unterschiede, verfällt sie. Sie
+  verfällt auch mit ihrem Ende, und wenn eine Initialisierung den Mandanten danach als ungeprüft feststellt
+  (LH-FA-11.a). NET eskaliert dann neu.
+- Eine Person mit `NET_RISK_ACCEPT` nimmt sie allein zurück.
+
+**Ablösung einer Bindung:** Offene Expositionen gehen mit Beginn, Ursachen und Risikoentscheidung auf die neue Bindung
+über (LH-FA-13.b).
+
+**Komplexität:** linear in der Zahl der Ressourcen mit offener Ursache, **Fehlermodi:** Ist der Stand der BLF nicht
+lesbar, bleiben alle Expositionen offen, und NET zeigt den Zeitpunkt der letzten Lesung.
+
+**Grenzen:** Ein Zugriff, der zwischen zwei Prüfungen entsteht und nachweislich endet, erscheint nicht als Exposition;
+Entzug und Verifikation stehen trotzdem im Audit. Nach einem Restore, den NET nicht erkennt (LH-FA-11.a), kann eine
+zurückgenommene Risikoentscheidung wieder gelten; die Exposition ist auch dann sichtbar.
+
+### LH-FA-10.b — Eskalation
+
+**Eingabe:** ein Anlass. **Ausgabe:** eine Meldung (`SPEC-092`), die über den Eskalationsweg zugestellt ist oder
+sichtbar aussteht.
+
+**Anlass** ist jeder Fall, für den diese Spezifikation verlangt, dass NET eskaliert, meldet, warnt oder benachrichtigt,
+jede offene Exposition und jeder Auftrag in `QUARANTINED`. Ein Anlass gehört zu genau einem Gegenstand, etwa einer
+Ressource, Bindung, Quelle oder Freigabe.
+
+**Schritte:**
+
+1. **Bilden.** Mindestens alle `NET_ESCALATION_CHECK_INTERVAL` bildet NET die Anlässe aus seinem Bestand; das ist
+   gemeint, wo ein Abschnitt „sofort“ sagt. Einmalige Ereignisse wie eine abgewiesene Lieferung liest es aus den
+   Auditnachweisen (`SPEC-093`), die seit der letzten Prüfung entstanden sind. Je Art und Gegenstand führt NET eine
+   Meldung. Ändern sich Ursache, Code oder Einstufung oder kommt ein gleiches Ereignis hinzu, schreibt NET sie fort und
+   stellt sie erneut zu.
+2. **Empfänger bestimmen.** Jede Meldung geht an die Betriebsstelle, die der Betreiber in der Komposition für den
+   Mandanten eingetragen hat, sonst an die der Installation. Betrifft sie Freigaben, nennt sie deren verantwortliche
+   Stellen (`responsible`), und der Eskalationsweg benachrichtigt auch diese. Ohne Betriebsstelle der Installation oder
+   ohne Eskalationsweg wird Open NET nicht betriebsbereit.
+3. **Zustellen.** NET ruft den Port `EscalationChannel` außerhalb jeder Transaktion auf. Zugestellt ist eine Meldung
+   nur mit `ACCEPTED`. Nach `FAILED`, einer Ausnahme oder ohne Antwort wiederholt NET sie mit derselben `messageId` und
+   `revision` alle `NET_ESCALATION_RETRY_INTERVAL` (`SPEC-095`), ohne Obergrenze und auch nach einem Neustart. Der
+   Empfänger erkennt Wiederholungen an beiden Werten.
+4. **Erinnern.** Eine offene Exposition ohne geltende Risikoentscheidung stellt NET alle
+   `NET_ESCALATION_REMINDER_INTERVAL` (`SPEC-096`) erneut zu. Andere Anlässe meldet NET je Stand einmal.
+5. **Beenden.** Endet der Anlass, stellt NET das Ende zu und nennt, wodurch es belegt ist. Eine Risikoentscheidung ist
+   kein Ende; NET meldet sie als solche. War die Meldung noch nie zugestellt, nennt die Zustellung Beginn und Ende. Ein
+   einmaliges Ereignis endet mit seiner Zustellung.
+
+**Gescheiterte Zustellung:** Die Betriebssicht zeigt jede nicht zugestellte Meldung mit Zahl der Versuche und letztem
+Fehler, und eine Metrik zählt sie (`SPEC-102`). Am Anlass ändert sie nichts: Fristen laufen weiter, und eine Exposition
+bleibt offen.
+
+**Inhalt:** Art, Gegenstand mit Kennung, Bindung, Beginn, Code, Zahl der betroffenen Freigaben und ihre
+verantwortlichen Stellen, dazu die verlangte Entscheidung. Adressen, `externalKey`, Namen von Mitgliedern, Begründungen
+und Zwecke stehen nie darin; sie zeigt die Betriebssicht (LH-FA-10.c).
+
+**Komplexität:** linear in der Zahl der Anlässe, **Fehlermodi:** Scheitert Schritt 1, wiederholt ihn die nächste
+Prüfung; einmalige Ereignisse liest NET ab der letzten gelungenen.
+
+**Grenzen:** `ACCEPTED` heißt, dass der Weg die Meldung übernommen hat, nicht, dass jemand sie gelesen hat. Zwei
+Instanzen können dieselbe Meldung doppelt zustellen. Für einen Mandanten, der nicht `ACTIVE` ist, erreicht NET seine
+Datensätze nicht (`open-iam:SPEC-446` Nr. 7 a)) und stellt nichts zu.
+
+### LH-FA-10.c — Betriebssicht und Betriebsentscheidungen
+
+**Eingabe:** der Sicherheitskontext einer Person und eine Abfrage oder Entscheidung. **Ausgabe:** die Sicht auf den
+Mandanten dieses Kontexts oder das Ergebnis der Entscheidung.
+
+**Sicht:** Mit der Berechtigung `READ` zeigt NET für den eigenen Mandanten:
+
+- je offenem Auftrag Ressource, Zustand, Code, Grund, Zahl der Versuche und Gründe des Zurückhaltens (LH-FA-05.a,
+  „Lesen“), dazu Zahl und Alter der offenen Aufträge je Bindung;
+- Abweichungen, Isolationsaussage und Alter des Bestands (LH-FA-09);
+- offene Expositionen mit Beginn, Ursachen, letztem Fehler, verlangter Entscheidung und Risikoentscheidung;
+- Meldungen mit dem Stand ihrer Zustellung;
+- Rückstände: ausstehende Ableitungen, Löschvorgaben und Übertragungen in das Verengungsprotokoll.
+
+Kann NET einen Stand nicht lesen, zeigt es das mit dem Zeitpunkt der letzten Lesung, nie eine leere Liste. Adressen,
+`externalKey` und Begründungen zeigt es nur mit der zusätzlichen Berechtigung `NET_METADATA_READ`. Unberührt bleibt, was
+ein Verfahren einer bestimmten Person zeigt, etwa die Vorlage eines Antrags oder einen Befund.
+
+**Berechtigungen:** Für jede Operation, zu der die BLF `ProvisioningAuthority` fragt (`open-iam:SPEC-674` Nr. 3),
+verlangt NET die gleichnamige Berechtigung; `ADOPT` und `OWNERSHIP_RELEASE` verweigert es immer (LH-FA-08.a). Wer welche
+hat, entscheidet die Anwendung über die Autorisierung des BLF-Kerns. Die technische Identität von NET erhält nur
+Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECISION`, `ABSENCE_CONFIRM`,
+`REMOVAL_CONFIRM`, `IDENTITY_DISCLOSE`, `BINDING_ABANDON` oder `RESTORE_RELEASE`.
+
+**Entscheidung über einen Auftrag:** Eine Person mit der Berechtigung `ORDER_DECISION` setzt einen Auftrag in
+`QUARANTINED` fort (`RESUME`) oder verwirft ihn (`DISCARD`).
+
+1. NET prüft die Berechtigung. Fehlt sie, weist es mit `ACCESS_DENIED` ab, bevor es etwas über den Auftrag sagt, und
+   auditiert den Versuch. Die BLF prüft sie über `ProvisioningAuthority` erneut.
+2. NET liest den Auftrag und bietet nur an, was LH-FA-05.a und `SPEC-047` zulassen. Eine andere Entscheidung weist es
+   mit `ORDER_DECISION_NOT_OFFERED` ab.
+3. NET ruft `decide` im Sicherheitskontext der Person auf, mit der `version`, die ihr gezeigt wurde
+   (`open-iam:SPEC-677` Nr. 5). Hat sich der Auftrag geändert, weist die BLF ab, und NET zeigt den neuen Stand.
+4. Bleibt die Antwort aus, wiederholt NET den Aufruf mit derselben `commandId`.
+
+`RESUME` meldet keinen Erfolg. Der Auftrag beginnt mit Lesen, und die Exposition bleibt offen, bis ihr Ende belegt ist.
+
+**Komplexität:** linear in der Zahl der gezeigten Einträge, **Fehlermodi:** Codes der BLF reicht NET unverändert weiter.
+
+### LH-FA-10.d — Auditnachweise
+
+**Eingabe:** ein Vorgang, den diese Spezifikation auditiert, jede Abweisung und jeder Zustandswechsel eines eigenen
+Datensatzes durch eine Entscheidung oder Frist. **Ausgabe:** ein Ereignis in der Audit-Kette des Mandanten und ein
+Nachweis (`SPEC-093`). **Schritte:**
+
+1. **Schreiben.** NET schreibt den Nachweis und übergibt das Ereignis über `ModuleWorkspace.audit` in der Transaktion
+   des Vorgangs (`open-iam:SPEC-446` Nr. 7 c)). Eine Abweisung, die nichts ändert, erhält eine eigene Transaktion, und
+   der Aufrufer erfährt ihren Code erst danach. Führt die BLF die Transaktion, belegt ihr Ereignis den Vorgang.
+2. **Binden.** Das Ereignis trägt nur Kennungen und Codes. Seine `recordId` bildet NET aus dem Inhalt des Nachweises
+   (`SPEC-093`). Weil die Kette der BLF das Ereignis gegen Änderung sichert, fällt auch eine Änderung oder ein Verlust
+   des Nachweises auf.
+3. **Verketten.** Jeder Nachweis trägt die Korrelation des Aufrufs und nennt die Nachweise, aus denen er folgt. Arbeit
+   ohne Aufruf beginnt eine neue Korrelation und nennt ebenso ihren Auslöser.
+
+**Entscheidungskette:** Zu einem ausgeführten Auftrag führen diese Nachweise, in dieser Folge:
+
+| Glied | Nachweis nennt |
+| --- | --- |
+| Entscheidung | Antrag, Vorlage, Personen, Fassung der Politik und die genehmigte Version der Freigabe |
+| Ableitung | Versionen der Freigaben, Regeln, Prioritäten und Zielabbildungen, Bindung mit Fassung, die Kennungen der erfassten und entfallenen Bedarfe |
+| Erfassung | nach dem Commit: Ressourcen und Aufträge aus `RecordResult` (`open-iam:SPEC-676` Nr. 1) |
+| Ausführung | Ereignisse der BLF zu Auftrag und Ressource (`open-iam:SPEC-679` Nr. 2) |
+| Ergebnis | Ressource, Sollversion und Ergebnisart: verifiziert, Teilwirkung, unbekannt, gescheitert oder verworfen |
+
+Fehlt nach einem Abbruch der Nachweis der Erfassung, holt NET ihn aus `ResourceView` nach, das zu jeder Ressource die
+Bedarfe nennt. Den Nachweis des Ergebnisses schreibt NET, sobald es den Ausgang liest. Aufträge, die später zu derselben
+Ressource entstehen, gehören über `resourceId` und Sollversion dazu.
+
+**Scheitert das Audit,** scheitert der ganze Vorgang, weil beides in einer Transaktion steht. Eine Erweiterung wird dann
+nicht wirksam. Eine Verengung wiederholt NET, wenn sie ohne Aufruf fällig war; sonst erhält der Aufrufer den Fehler und
+wiederholt sie. Ein Ablauf gilt unabhängig davon, sobald sein Zeitpunkt erreicht ist (LH-FA-04.c).
+
+**Inhalt:** Nachweise nennen Kennungen, Versionen, Codes, Personen als Principal und, wo ein Verfahren sie verlangt, die
+Begründung. Sie enthalten keine Zugangsdaten, Adressen, `externalKey`, Namen von Mitgliedern oder Feldwerte. Logs und
+Metriken nennen auch Personen und Begründungen nicht.
+
+**Lesen:** Ereignisse liest eine Person mit `audit.read` über die BLF (`open-iam:SPEC-481`). Die Nachweise dazu zeigt
+NET mit derselben Berechtigung und nur für den eigenen Mandanten, Begründungen nur mit `NET_METADATA_READ`.
+
+**Prüfen:** NET rechnet beim Zeigen und auf Verlangen für einen Zeitraum nach, ob jedes eigene Ereignis der Kette,
+dessen Nachweis noch aufzubewahren ist, seinen unveränderten Nachweis hat. Fehlt er oder weicht er ab, zeigt NET
+`EVIDENCE_INVALID` und eskaliert. Die Kette selbst prüft die BLF, wenn der Betreiber `AuditVerifier` aufruft
+(`open-iam:SPEC-482`). Er richtet das regelmäßig ein; einen Befund daraus erhält er, nicht NET.
+
+**Aufbewahrung:** Wie lange Ereignisse bleiben, legt der Betreiber in der BLF fest (`open-iam:SPEC-123`). Für die
+Nachweise trägt er `NET_EVIDENCE_RETENTION` (`SPEC-098`) ein, nicht kürzer als dort; ohne Eintrag entfernt NET keinen.
+Versionen von Freigaben, Regeln und Zielabbildungen, die ein Nachweis nennt, bleiben so lange wie er. Abgelaufene
+Nachweise entfernt NET und auditiert Zeitraum und Zahl. Geschlossene Expositionen, Befunde und Meldungen entfernt es
+nach derselben Frist. Mit einem Mandanten entfernt der Löschlauf der BLF auch alle Datensätze von NET
+(`open-iam:SPEC-446` Nr. 3 i)).
+
+**Komplexität:** konstant je Vorgang, beim Prüfen linear in der Zahl der Ereignisse, **Fehlermodi:** siehe „Scheitert
+das Audit“.
+
+**Grenzen:** Ereignisse seit dem letzten Prüfpunkt der Kette sind gegen jemanden mit Schreibzugriff auf die Datenbank
+nicht gesichert (`open-iam:SPEC-123`). Das Lesen des Audits ist selbst kein Ereignis (`open-iam:SPEC-481` Nr. 6). Dass
+eine Begründung keine Netzwerkdaten enthält, kann NET nicht prüfen; die Eingabe weist darauf hin.
 
 ### LH-FA-11.a — Abgleich mit Verengungen nach einem Restore
 
@@ -1272,7 +1466,7 @@ Dabei kann Zugriff im Ziel bestehen bleiben.
   treffen; dann gibt die BLF den Bereich frei. NET bietet das an, solange `areaHeld` wahr ist, und nennt `areaUntil`,
   wenn ein Ende feststeht.
 - Danach führt NET jeden dieser Zugriffe in seinem Bestand weiter als offene Exposition und eskaliert, bis der Betreiber
-  nachweist, dass er das Ziel bereinigt hat. Die BLF liest es nicht mehr.
+  nachweist, dass er das Ziel bereinigt hat (LH-FA-10.a, „Nachweis des Betreibers“). Die BLF liest es nicht mehr.
 
 **Zwei Personen:** Verlangt die BLF zwei Personen, vergleicht sie sie selbst. Ist eine Identitätsverwaltung eingebunden,
 zählen Personen, sonst die Principals (`open-iam:SPEC-675` Nr. 5, `open-iam:SPEC-348` Nr. 5). NET wendet auf seine
@@ -2233,7 +2427,7 @@ InventoryRecord {
 ```text
 UnconfirmedResource {
   tenantId: TenantId, bindingId: Text, resourceId: UUID, state: UNEXPLAINED | INDETERMINATE, since: Instant,
-  runId: UUID, code: ErrorCode?, escalatedAt: Instant?
+  runId: UUID, code: ErrorCode?
 }
 ```
 
@@ -2243,6 +2437,100 @@ UnconfirmedResource {
   ist der Lauf der letzten Einstufung.
 - NET entfernt den Datensatz mit dem Ende des Zustands und ordnet ihn bei einer Ablösung wie einen offenen Befund der
   neuen Bindung zu (LH-FA-13.b).
+
+### SPEC-091 — Offene Exposition
+
+```text
+Exposure {
+  exposureId: UUID, tenantId: TenantId, bindingId: Text, subject: ExposureSubject, causes: List<ExposureCause>,
+  grants: Set<UUID>, since: Instant, confirmedAt: Instant, clearance: TargetClearance?, risk: RiskDecision?,
+  closedAt: Instant?, closedBy: ClosedBy?, version: Long
+}
+ClosedBy = READING | CLEARANCE
+ExposureSubject = RESOURCE { resourceId: UUID } | OBJECT { resource: ResourceRef }
+ExposureCause { kind: CauseKind, since: Instant, code: ErrorCode?, reasonCode: Text? }
+CauseKind = REMOVAL_OPEN | DERIVATION_PENDING | ISOLATION_MISSING | IDENTITY_LOST | ORPHANED | DEVIATION
+          | UNEXPLAINED | FOREIGN_OBJECT | NOT_MANAGED
+TargetClearance {
+  result: ABSENT | NOTHING_UNAPPROVED, checkedAt: Instant, basis: Set<CauseKind>,
+  statedBy: PrincipalRef, statedAt: Instant, confirmedBy: PrincipalRef?, confirmedAt: Instant?
+}
+RiskDecision {
+  reason: Text, until: Instant, basis: RiskBasis, proposedBy: PrincipalRef, proposedAt: Instant,
+  confirmedBy: PrincipalRef?, confirmedAt: Instant?
+}
+RiskBasis { causes: Set<CauseKind>, grants: Set<UUID>, deviationVersion: Long? }
+```
+
+- Je Bindung und `subject` ist höchstens eine Exposition offen. `OBJECT` steht nur, wenn die BLF keine `resourceId`
+  nennt, also bei einem nicht geführten Objekt (`SPEC-080`).
+- Die Ursachen sind:
+
+  | `kind` | Fall |
+  | --- | --- |
+  | `REMOVAL_OPEN` | Entzug, Verengung oder Löschvorgabe ist nicht verifiziert (LH-FA-05.a), auch nach einem Ablauf |
+  | `DERIVATION_PENDING` | Ableitung steht aus (LH-FA-01.b, LH-FA-04.c) |
+  | `ISOLATION_MISSING` | Fehlende Regel, deren Fehlen Zugriff öffnet (LH-FA-05.a) |
+  | `IDENTITY_LOST` | Verlorene Kennung (LH-FA-05.a) |
+  | `ORPHANED` | Verwaiste Ressource, auch ein Objekt mit `OWN` (LH-FA-05.a) |
+  | `DEVIATION` | Öffnender Befund (LH-FA-09.b) |
+  | `UNEXPLAINED` | Ungeklärte Ressource (LH-FA-09.b) |
+  | `FOREIGN_OBJECT` | Fremdes Objekt mit `AFFECTS` (LH-FA-09.c) |
+  | `NOT_MANAGED` | Die BLF führt die Ressource nicht mehr, etwa nach `DISCARD` oder einer Stilllegung mit Rest |
+
+- `NOT_MANAGED` tritt an die Stelle der übrigen Ursachen, sobald die BLF die Ressource nicht mehr führt und ihr Löschen
+  nicht verifiziert ist oder ihr Entzug aufgegeben wurde. Es endet nur mit dem Nachweis des Betreibers.
+- `since` ist der früheste Beginn einer Ursache und bleibt, wenn sie wechselt. `confirmedAt` ist der Zeitpunkt der
+  letzten Lesung, die den möglichen Zugriff gezeigt hat, bei `NOT_MANAGED` mindestens der, zu dem die BLF die Ressource
+  nicht mehr führte oder ihr Entzug aufgegeben wurde. Eine Prüfung ohne neue Lesung ändert ihn nicht.
+- `clearance` und `risk` gelten erst mit `confirmedBy`; beide Personen sind verschieden, sonst `FOUR_EYES_VIOLATION`
+  (LH-FA-13.a, „Zwei Personen“). `checkedAt` liegt nach `confirmedAt` der Exposition.
+- `until` liegt höchstens `NET_RISK_DECISION_MAX_AGE` nach `confirmedAt` der Risikoentscheidung.
+- Eine verfallene oder zurückgenommene Risikoentscheidung entfernt NET; ihre Nachweise bleiben.
+
+### SPEC-092 — Meldung und Eskalationsweg
+
+```text
+Escalation {
+  messageId: UUID, tenantId: TenantId, kind: Text, subjectId: Text, bindingId: Text?, code: ErrorCode?,
+  since: Instant, occurrences: Int, grants: Int, responsible: Set<Text>, requiredDecision: Text?,
+  state: OPEN | RISK_ACCEPTED | ENDED, endedAt: Instant?, endedBy: Text?, revision: Long,
+  deliveredRevision: Long?, deliveredAt: Instant?, attempts: Int, lastError: Text?, nextAttemptAt: Instant?
+}
+EscalationChannel { deliver(recipient: Text, message: EscalationMessage): DeliveryResult }
+DeliveryResult = ACCEPTED | FAILED { code: Text }
+```
+
+- `EscalationMessage` trägt die Felder von `Escalation` ohne die der Zustellung, also bis einschließlich `revision`.
+- Je `kind` und `subjectId` ist höchstens eine Meldung nicht beendet. `kind` benennt den Fall in Großbuchstaben,
+  `subjectId` ist eine Kennung von NET oder der BLF, nie ein Name aus dem Ziel.
+- `revision` steigt mit jeder Änderung und jeder Erinnerung. Zugestellt ist die Meldung, wenn `deliveredRevision` gleich
+  `revision` ist. Eine ältere, nicht zugestellte Fassung holt NET nicht nach.
+- `attempts` zählt die Versuche der geltenden `revision`. `lastError` ist der Code des Weges, nie sein Text.
+- `recipient` ist die Betriebsstelle nach LH-FA-10.b, Schritt 2. Die Anwendung setzt `EscalationChannel` um.
+
+### SPEC-093 — Auditnachweis
+
+```text
+AuditEvidence {
+  evidenceId: UUID, tenantId: TenantId, recordType: Text, transition: Text, outcome: EXECUTED | REJECTED,
+  code: ErrorCode?, subjectId: Text, actor: PrincipalRef, at: Instant, correlationId: Text, causedBy: List<UUID>,
+  versions: List<VersionRef>, bindingId: Text?, bindingVersion: Long?, demands: List<UUID>,
+  resources: List<ResourceVersion>, orders: List<UUID>, result: ResultKind?, reason: Text?, nonce: UUID
+}
+VersionRef { kind: Text, objectId: Text, version: Long }
+ResourceVersion { resourceId: UUID, desiredVersion: Long? }
+ResultKind = VERIFIED | PARTIAL | UNKNOWN | FAILED | DISCARDED
+```
+
+- `evidenceId` ist eine UUID der Version 8 (RFC 9562) aus den ersten 122 Bits des SHA-256 über alle übrigen Felder in
+  der kanonischen Form nach RFC 8785. Leere Felder fehlen darin. `nonce` ist zufällig und macht gleiche Vorgänge
+  unterscheidbar.
+- Das Ereignis der BLF (`ModuleAuditEvent`, `open-iam:SPEC-446` Nr. 7) übernimmt `actor`, `correlationId`, `recordType`,
+  `transition`, `outcome` und `code`; seine `recordId` ist `evidenceId`.
+- Ein Nachweis wird nie geändert. Was danach folgt, steht in einem neuen, der ihn in `causedBy` nennt.
+- `versions` nennt jede Version einer Freigabe, Regel, Priorität, Zielabbildung oder Politik, auf der der Vorgang
+  beruht.
 
 ## 3. Defaults und Konstanten
 <!-- 
@@ -2275,6 +2563,11 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-083` | `NET_DEVIATION_DECISION_MAX_AGE` | 24 h | Höchstdauer, für die eine Entscheidung über eine Abweichung gilt (LH-FA-09.b) |
 | `SPEC-084` | `NET_FOREIGN_ASSESSMENT_MAX_AGE` | 90 d | Höchstdauer der Beurteilung `HARMLESS` (LH-FA-09.c) |
 | `SPEC-085` | `NET_DEVIATION_REPEAT_LIMIT` | 3 | Zahl der in 24 Stunden begonnenen Befunde an einer Ressource, ab der NET auf eine andere Verwaltung hinweist (LH-FA-09.b) |
+| `SPEC-094` | `NET_ESCALATION_CHECK_INTERVAL` | 1 min | Höchstabstand zwischen zwei Prüfungen auf offene Expositionen und Anlässe (LH-FA-10.a, LH-FA-10.b) |
+| `SPEC-095` | `NET_ESCALATION_RETRY_INTERVAL` | 5 min | Abstand zwischen zwei Versuchen, eine Meldung zuzustellen (LH-FA-10.b) |
+| `SPEC-096` | `NET_ESCALATION_REMINDER_INTERVAL` | 24 h | Abstand der Erinnerungen an eine offene Exposition (LH-FA-10.b) |
+| `SPEC-097` | `NET_RISK_DECISION_MAX_AGE` | 90 d | Höchstdauer einer Risikoentscheidung (LH-FA-10.a) |
+| `SPEC-098` | `NET_EVIDENCE_RETENTION` | keine Entfernung | Aufbewahrung der Auditnachweise und geschlossener Betriebsdatensätze, vom Betreiber festzulegen (LH-FA-10.d) |
 
 ## 4. Fehler-Codes und Logging-Felder
 
@@ -2320,6 +2613,9 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-075` | `GRANT_VALIDITY_EXCEEDED` | Gültigkeit länger, als die Politik zulässt, oder unzulässig unbefristet | Antrag abweisen |
 | `SPEC-076` | `GRANT_ENDED` | Änderung oder Rezertifizierung einer beendeten Freigabe | Antrag abweisen |
 | `SPEC-086` | `DEVIATION_CHANGED` | Entscheidung nennt nicht den aktuellen Stand des Befunds (`SPEC-079`) | Entscheidung abweisen, Befund neu vorlegen |
+| `SPEC-099` | `EXPOSURE_CHANGED` | Nachweis oder Risikoentscheidung nennt nicht den aktuellen Stand der Exposition (`SPEC-091`) | Abweisen, Stand neu vorlegen |
+| `SPEC-100` | `ORDER_DECISION_NOT_OFFERED` | `RESUME` oder `DISCARD` ist für den Auftrag nicht zulässig (LH-FA-10.c) | Entscheidung abweisen, nicht an die BLF geben |
+| `SPEC-101` | `EVIDENCE_INVALID` | Zu einem Ereignis der Audit-Kette fehlt der Nachweis, oder er passt nicht zur `recordId` (LH-FA-10.d) | Anzeigen und eskalieren |
 
 ## 5. Metriken und Tracing-Felder
 
@@ -2328,14 +2624,21 @@ Regeln dieser Sektion: verbindliche OTel-Felder pro Span
 (Baseline-Regelwerk `modul-15-observability.md`).
 -->
 
-Noch keine Festlegungen.
+Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant zeigt die Werte die Betriebssicht
+(LH-FA-10.c). Felder für Spans sind noch nicht festgelegt.
+
+| ID | Metrik | Bedeutung | Merkmale |
+| --- | --- | --- | --- |
+| `SPEC-102` | `net.escalation.undelivered` | Zahl nicht zugestellter Meldungen (LH-FA-10.b) | `kind` |
+| `SPEC-103` | `net.exposure.open` | Zahl offener Expositionen, auch mit Risikoentscheidung (LH-FA-10.a) | `cause`, `risk_accepted` |
+| `SPEC-104` | `net.exposure.oldest_age` | Alter der ältesten offenen Exposition in Sekunden | `cause` |
 
 ## 6. Externe Verträge
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
 | `SPEC-012` | `blf-provisioning-api` | open-iam `b883ad207` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `b883ad207` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze) |
+| `SPEC-039` | `blf-api` | open-iam `b883ad207` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen
 den diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -2423,3 +2726,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-24 | Antrag, Genehmigungspolitik, Geltung und Rezertifizierung von Freigaben         |
 | 2026-12-24 | Zeitgrenzen je Adapter und Bindung, Abgleich mit dem Stand des BLF-Vertrags     |
 | 2026-12-24 | Bestandsläufe, Umgang mit Abweichungen und Isolationsaussage                  |
+| 2026-12-24 | Offene Exposition, Eskalation, Betriebssicht und Auditnachweise                 |
