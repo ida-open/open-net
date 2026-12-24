@@ -21,6 +21,189 @@ Lastenheft-IDs (Baseline-Regelwerk `grundlagen-source-precedence.md`
 trägt eine `SPEC-<NNN>` — siehe §2 bis §7.
 -->
 
+### LH-FA-01.a — Zuordnungen übernehmen
+
+**Eingabe:** eine Lieferung einer zugelassenen Quelle (`SPEC-050`) oder die Angabe einer Person. **Ausgabe:** neue,
+geänderte und beendete Zuordnungen (`SPEC-049`) und die daraus folgenden Bedarfe. **Schritte:**
+
+1. **Quelle prüfen.** NET nimmt eine Lieferung nur von der technischen Identität an, die für die Quelle hinterlegt ist,
+   und nur im Mandanten der Quelle. Sonst weist es sie ganz ab (`ASSIGNMENT_SOURCE_NOT_TRUSTED`).
+2. **Reihenfolge prüfen.** Eine Lieferung, deren `sequence` nicht größer ist als die der letzten abgeschlossenen, oder
+   deren `observedAt` vor deren `observedAt` liegt, weist NET ab (`ASSIGNMENT_DELIVERY_OUTDATED`). Fehlt vor einer
+   Lieferung mit `mode = CHANGES` eine andere, führt NET nur ihre Enden aus und antwortet mit `FULL_REQUIRED`. Bis zu
+   einer Lieferung mit `mode = FULL` bestätigt keine weitere eine Zuordnung dieser Quelle.
+3. **Einträge prüfen.** Jeder Eintrag wird für sich geprüft:
+   - Form und Werte entsprechen `SPEC-049`, sonst `ASSIGNMENT_INVALID`.
+   - Die Quelle führt Zuordnungen dieser Art für dieses Objekt, und der Wert liegt ganz in ihrem bestätigten
+     Verwaltungsbereich, sonst `ASSIGNMENT_OUT_OF_SCOPE`.
+
+   Ein abgewiesener Eintrag ersetzt nichts. Nennt er eine bestehende Zuordnung, endet sie, weil die Quelle ihren alten
+   Wert nicht mehr bestätigt.
+4. **Enden zuerst.** NET beendet, was die Lieferung als entfallen nennt, bei `mode = FULL` auch jede Zuordnung der
+   Quelle, die darin fehlt. Danach übernimmt es neue und geänderte Werte. Zieht eine Adresse um, verliert sie so das
+   bisherige Objekt, bevor das neue sie erhält.
+5. **Eindeutigkeit feststellen.** Nach jeder Änderung bestimmt NET den Zustand aller Zuordnungen neu, deren Wert sich
+   mit dem alten oder neuen überschneidet (`SPEC-049`, „Eindeutig“). Im selben `addressSpace` laufen Prüfung und
+   Festschreiben nacheinander.
+6. **Aufzeichnen.** Die Änderung an einem Objekt, der Eintrag einer Verengung (LH-FA-11.a) und die Bedarfe, die
+   entfallen oder entstehen (LH-FA-05.a), stehen in einer Transaktion. Eine Lieferung für viele Objekte verteilt NET auf
+   mehrere Transaktionen in der Reihenfolge aus Schritt 4.
+7. **Abschließen.** Sind alle Einträge verarbeitet, hält NET `sequence` und `observedAt` fest. Nach einem Abbruch
+   liefert die Quelle dieselbe Lieferung erneut; sie führt zum selben Ergebnis.
+
+**Angabe einer Person:** Sie gilt erst, wenn eine zweite berechtigte Person sie bestätigt hat, sonst
+`FOUR_EYES_VIOLATION`. Mit der Bestätigung ist auch ihr Verwaltungsbereich bestätigt. Sie nennt immer `validUntil`.
+Beenden oder aussetzen darf eine berechtigte Person jede Zuordnung allein; eine ausgesetzte belebt keine Lieferung
+wieder, sondern nur eine Aufhebung mit Bestätigung durch eine zweite Person. Die Aussetzung gilt für Objekt, Art und
+Wert. Sie bleibt bestehen, wenn die Quelle den Wert beendet und später neu liefert.
+
+**Keine Übertragung:** Eine Freigabe nennt Objekte, nie Adressen als Kennung eines Objekts. Erhält ein anderer Workload
+eine frei gewordene Adresse, gilt für ihn keine Freigabe des bisherigen. Ein außer Betrieb genommenes Objekt wird nicht
+wieder aktiv; ein neues mit demselben Namen hat eine neue `objectId` und keine Freigaben.
+
+**Komplexität:** O(n log n) in der Zahl der Einträge und der überschneidenden Zuordnungen, **Fehlermodi:** Abweisungen
+tragen die Codes aus §4 und werden auditiert. NET eskaliert, wenn eine Lieferung abgewiesen wird oder ein Ende Zugriff
+beendet, der noch freigegeben ist.
+
+**Grenzen:** NET erkennt nicht, ob eine zugelassene Quelle falsche Werte liefert. Der Verwaltungsbereich begrenzt den
+Schaden. Eine Quelle, die ihren Stand nicht vollständig kennt, darf nicht mit `mode = FULL` liefern, weil jede fehlende
+Zuordnung endet.
+
+### LH-FA-01.b — Gültigkeit und Neubewertung
+
+**Eingabe:** eine Zuordnung, deren Zustand sich geändert hat oder deren Frist abläuft. **Ausgabe:** neu bewertete
+Freigaben, angestoßene Entzüge und offene Expositionen. **Schritte:**
+
+1. **Ablauf bestimmen.** Eine Zuordnung läuft zum früheren dieser Zeitpunkte ab: `validUntil` oder, bei einer Quelle,
+   `observedAt` der letzten Lieferung, die sie bestätigt hat, zuzüglich `maxAge` der Quelle. Meldet eine Quelle, dass
+   sie nicht verfügbar ist, oder schweigt sie, läuft die Frist weiter.
+2. **Vorwarnen.** Hat eine Quelle ihre Zuordnungen seit der Hälfte von `maxAge` nicht bestätigt, eskaliert NET
+   (LH-FA-10) und nennt, wie viele Freigaben am Ablauf hängen.
+3. **Feststellen.** NET prüft mindestens alle `NET_ASSIGNMENT_CHECK_INTERVAL` (`SPEC-053`) auf abgelaufene Zuordnungen
+   und führt sie als `EXPIRED`. Unabhängig davon prüft jede Ableitung die Frist selbst, sodass eine abgelaufene
+   Zuordnung auch vorher keinen neuen Bedarf begründet. Eine zurückgestellte Uhr belebt sie nicht wieder.
+4. **Neu bewerten.** NET leitet jede Freigabe neu ab, die das Objekt selbst oder über einen Dienst oder eine Zone nennt
+   (LH-FA-02.b). Was nicht mehr folgt, entfällt nach LH-FA-05.a. Die Freigabe bleibt bestehen und erscheint als nicht
+   oder nur teilweise umgesetzt.
+5. **Exposition zeigen.** Bis der Entzug verifiziert ist, gilt der alte Wert im Ziel als wirksam (LH-FA-05.a, „Wirksamer
+   Umfang“). Gehört eine Adresse inzwischen einem anderen Objekt, zeigt NET, dass der Zugriff jetzt dieses trifft. Lässt
+   sich der Entzug nicht sicher ausführen, eskaliert NET sofort.
+6. **Wieder wirksam.** Wird eine Zuordnung erneut bestätigt oder wieder eindeutig, holt NET die Bedarfe gültiger
+   Freigaben nach `SPEC-047`, „Nachholen“ nach. Eine neue Genehmigung ist nicht nötig, weil die Freigabe das Objekt
+   nennt und der Wert im bestätigten Verwaltungsbereich liegt.
+
+**Entzug des Vertrauens:** Nimmt der Betreiber die Zulassung einer Quelle zurück, enden alle ihre Zuordnungen sofort,
+ohne auf `maxAge` zu warten. Verengt er ihren Verwaltungsbereich, enden die, die nicht mehr ganz darin liegen. Vorher
+zeigt NET, welche Freigaben das trifft.
+
+**Komplexität:** linear in der Zahl der Freigaben, die das Objekt betreffen, **Fehlermodi:** Scheitert eine
+Neubewertung, bleibt die Zuordnung unwirksam, NET zeigt den Zugriff als offene Exposition und wiederholt sie.
+
+**Grenzen:** Fällt eine Quelle länger als `maxAge` aus, verlieren alle Freigaben, die auf ihr beruhen, ihre Wirkung. Das
+ist gewollt; der Betreiber wählt `maxAge` entsprechend. Zwischen einer Änderung im Netz und der Lieferung, die sie
+nennt, kann eine Regel ein fremdes Objekt treffen, höchstens bis zum Ablauf und dem Entzug danach.
+
+### LH-FA-02.a — Prüfung einer Kommunikationsberechtigung
+
+**Eingabe:** eine beantragte oder geänderte Berechtigung (`SPEC-051`). **Ausgabe:** eine geprüfte Berechtigung in
+Normalform, die genehmigt werden kann, oder eine Abweisung. **Schritte:**
+
+1. **Form prüfen.** NET prüft Typen, Wertebereiche und die Kombinationen aus `SPEC-051`. Ein Verstoß ist
+   `COMMUNICATION_INVALID` und nennt das Feld. NET korrigiert keinen Wert.
+2. **Objekte prüfen.** Quelle und Ziel sind aktive Objekte des Mandanten. Nennt ein Objekt eine Umgebung, ist es die der
+   Berechtigung. Sonst gilt `COMMUNICATION_INVALID`.
+3. **Normalform bilden.** Portbereiche und Adressbereiche werden sortiert; überlappende und aneinandergrenzende werden
+   zusammengefasst, wenn das Ergebnis genau dieselbe Kommunikation erlaubt. Zwei Berechtigungen mit derselben Wirkung
+   haben so dieselben Parameter.
+4. **Weite Angaben prüfen.** Jede weite Angabe nach der Tabelle unten steht ausdrücklich in der Berechtigung und liegt
+   innerhalb der geltenden Grenzen (`SPEC-052`), sonst `COMMUNICATION_LIMIT_EXCEEDED`. Eine fehlende Angabe wird nie als
+   „beliebig“ gelesen, außer beim Quellport.
+5. **Vorlegen.** NET zeigt der genehmigenden Person die Objekte, die die Berechtigung jetzt umfasst, jede weite Angabe,
+   bei einem Netz die bekannten Endpunkte darin und jede Seite, die Open NET nicht durchsetzt. Die Genehmigung gilt für
+   diese Version der Berechtigung (LH-FA-04).
+
+| Weite Angabe | Steht in der Berechtigung als |
+| --- | --- |
+| Beliebige Adresse | Endpunkt, dessen Netz `0.0.0.0/0` oder `::/0` ist |
+| Netz | Endpunkt mit `extent = NETWORK` |
+| Beliebiger Port | `destinationPorts = ANY` |
+| Portbereich | ein `PortRange`, dessen Grenzen verschieden sind |
+| Beliebiges Protokoll | `protocol = any` |
+| Künftige Mitglieder | `membership = FOLLOW` mit `limits` |
+
+**Geänderte Berechtigung:** Eine Änderung, die Kommunikation hinzufügt, die Gültigkeit verlängert oder `limits` weitet,
+ist eine Erweiterung und braucht eine neue Genehmigung; bis dahin gilt die bisherige Version. Eine reine Verengung gilt
+sofort und steht im Verengungsprotokoll (LH-FA-11.a). Tauscht eine Änderung etwas aus, ist sie beides und braucht die
+Genehmigung.
+
+**Verengte Grenzen:** Die Grenzen sind eine Regel nach LH-FA-03.a. Überschreitet eine bestehende Berechtigung nach einer
+Verengung die Grenzen, entfallen ihre Bedarfe ganz, und NET zeigt sie mit `COMMUNICATION_LIMIT_EXCEEDED` als nicht
+umgesetzt. NET kürzt sie nicht. Die Vorschau nennt sie vor der Aktivierung.
+
+**Komplexität:** O(n log n) in der Zahl der Bereiche, **Fehlermodi:** Eine abgewiesene Berechtigung wird nicht
+gespeichert und kann nicht genehmigt werden.
+
+### LH-FA-02.b — Auflösung einer Kommunikationsberechtigung
+
+**Eingabe:** eine genehmigte Berechtigung und die Zuordnungen des Mandanten. **Ausgabe:** je durchsetzender Seite die
+aufgelöste Kommunikation, aus der NET die Bedarfe ableitet (LH-FA-05.a), und jeder Teil, der sich nicht auflösen lässt,
+mit Grund. **Schritte:**
+
+1. **Gültigkeit prüfen.** Die Berechtigung ist genehmigt, nicht beendet, und der Zeitpunkt liegt in `validFrom` bis vor
+   `validUntil`. Sonst ist das Ergebnis leer. Eine einmal abgelaufene Berechtigung lebt nicht wieder auf, auch nicht mit
+   einer zurückgestellten Uhr.
+2. **Mitglieder bestimmen.** Eine Zone oder ein Dienst steht für die Workloads und Endpunkte, die ihm wirksam zugeordnet
+   sind.
+   - `FIXED`: Es zählen allein die, die bei der Genehmigung dazugehörten und noch dazugehören.
+   - `FOLLOW`: Neue zählen mit, soweit sie ganz in `limits` liegen. Wird `maxMembers` überschritten, bleiben die
+     bisherigen, und die überzähligen fehlen. Jedes ausgelassene Mitglied zeigt NET mit `RESOLUTION_LIMIT_EXCEEDED`.
+3. **Werte bestimmen.** Für jedes Mitglied nimmt NET allein Zuordnungen im Zustand `EFFECTIVE`, bei Adressen nur die im
+   `addressSpace` des Durchsetzungsorts (Schritt 6). Ein Selektor gilt nur in dem Teil einer Bindung, den seine
+   Zuordnung nennt; sonst zählen die Adressen. NET wandelt einen Selektor nie selbst in Adressen um und löst keinen
+   DNS-Namen auf.
+4. **Dienst anwenden.** Nennt die Berechtigung einen Dienst als Kommunikation, gilt die Schnittmenge aus dessen
+   genehmigter und dessen geltender Version. Ein neuer Port des Dienstes verlangt eine neue Genehmigung, ein entfallener
+   entfällt sofort.
+5. **Adressfamilien trennen.** Quelle und Ziel werden nur innerhalb derselben Adressfamilie verbunden. Steht eine Seite
+   mit Adressen in der Regel und fehlt ihr für eine verlangte Familie eine, ist dieser Teil nicht auflösbar; die andere
+   Familie ersetzt ihn nicht.
+6. **Seiten bestimmen.** Die Quelle wird mit Egress an ihrem Durchsetzungsort durchgesetzt, das Ziel mit Ingress an
+   seinem (`PLACEMENT` in `SPEC-049`). Ein Objekt mit `enforcement = EXTERNAL` hat keinen; NET zeigt seine Seite als
+   nicht verwaltet. Sind beide Seiten `EXTERNAL`, ist die Berechtigung nicht umsetzbar. Fehlt einem Objekt mit `MANAGED`
+   ein wirksamer Ort, ist dieser Teil nicht auflösbar.
+7. **Übergeben.** Jeder aufgelöste Teil nennt Berechtigung und Version, die Versionen der benutzten Zuordnungen, Seite,
+   Bindung und Teil, Quelle, Ziel, Protokoll und Ports. Haben sich die Zuordnungen bis zur Transaktion nach LH-FA-05.a
+   geändert, beginnt die Auflösung neu.
+
+**Nur enger, nie weiter:** Lässt sich ein Teil nicht auflösen, fehlt er mit `ASSIGNMENT_NOT_EFFECTIVE`, und die übrigen
+Teile werden umgesetzt; der Gesamtstatus ist dann Teilwirkung (LH-FA-05). NET fasst Teile nur zusammen, wenn das
+Ergebnis genau dieselbe Kommunikation erlaubt. Kann das Ziel eine Form nicht darstellen, weist die Prüfung nach
+LH-FA-13.a, Schritt 6 den Bedarf ab; NET wählt keine andere Form.
+
+**Rückverkehr:** `from` nennt, wer die Verbindung aufbaut. Die Gegenrichtung ist eine eigene Berechtigung. Antworten
+sind nur über die Zustandsverfolgung des Ziels zulässig:
+
+- Mit `expectsReply = true` braucht jede beteiligte Bindung die Fähigkeit `RETURN_TRAFFIC_STATEFUL` (`SPEC-003`), sonst
+  weist NET den Bedarf ab. Es legt dafür keine Regel in Gegenrichtung an.
+- Mit `expectsReply = false` ist die Fähigkeit nicht verlangt. Lässt das Ziel Antworten trotzdem zu (`returnTraffic =
+  STATEFUL`), zeigt NET das vor der Genehmigung.
+
+**Formen der Parameter:** Für `restrictions` und `portRanges` (`SPEC-001`) verwendet eine aufgelöste Kommunikation diese
+Formen:
+
+| Form | Verwendet, wenn |
+| --- | --- |
+| `PORT_RANGE` | ein `PortRange` mit verschiedenen Grenzen vorkommt |
+| `SOURCE_PORT` | `sourcePorts` nicht `ANY` ist |
+| `ANY_PORT` | `destinationPorts = ANY` bei einem Protokoll mit Ports, oder `protocol = any` |
+| `ADDRESS_RANGE` | ein Adressbereich mehr als eine Adresse umfasst, aber nicht die ganze Familie |
+| `ANY_ADDRESS` | ein Adressbereich die ganze Familie umfasst |
+| `PROTOCOL_PARAMETER` | `icmp` steht |
+| `DYNAMIC_TARGET` | ein Selektor steht, den das Ziel selbst auswertet |
+
+**Komplexität:** linear in der Zahl der Paare aus Quell- und Zielwerten, **Fehlermodi:** Ein nicht auflösbarer Teil
+begründet keinen Bedarf. NET zeigt ihn mit Objekt und Grund.
+
 ### LH-FA-03.a — Vorschau vor der Aktivierung einer Regel
 
 **Eingabe:** eine geprüfte neue Version einer Regel, Priorität oder Zielabbildung und die genehmigten Freigaben, auch
@@ -88,10 +271,12 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 
 ### LH-FA-05.a — Aufzeichnen und Entfall von Bedarfen
 
-**Eingabe:** eine geänderte, beendete oder neue Freigabe. **Ausgabe:** erfasste und entfallene Bedarfe. **Schritte:**
+**Eingabe:** eine geänderte, beendete oder neue Freigabe oder eine geänderte Zuordnung (LH-FA-01.b). **Ausgabe:**
+erfasste und entfallene Bedarfe. **Schritte:**
 
-1. NET leitet die Bedarfe ab und prüft jeden nach LH-FA-13.a, Schritt 6. Ein abgewiesener Bedarf wird nicht
-   aufgezeichnet. Die Genehmigung bleibt bestehen, und der Gesamtstatus weist sie als nicht umgesetzt aus.
+1. NET löst die Freigabe auf (LH-FA-02.b), leitet daraus die Bedarfe ab und prüft jeden nach LH-FA-13.a, Schritt 6. Ein
+   abgewiesener Bedarf wird nicht aufgezeichnet. Die Genehmigung bleibt bestehen, und der Gesamtstatus weist sie als
+   nicht umgesetzt aus.
 2. NET zeichnet die fachliche Änderung, die neuen und die entfallenen Bedarfe in einer Transaktion auf. Ein Entzug wird
    auch aufgezeichnet, wenn ein anderer Bedarf derselben Ableitung abgewiesen wurde. Änderungen an derselben Ressource
    laufen nacheinander. Scheitert die Transaktion mit `FIELD_NOT_MANAGED`, etwa weil gleichzeitig eine neue Fassung der
@@ -277,7 +462,8 @@ Eine **Verengung** ist:
   oder Bestätigung jeder neuen Fassung (LH-FA-13.a, Schritt 9) und jeder Beginn von `confirmationRequired` (`SPEC-004`).
 
 Eine Änderung, die zugleich erweitert, etwa eine ausgetauschte Adresse, zählt mit, ebenso jede, bei der sich eine
-Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe zählt nicht, weil sein Zeitpunkt schon in den Daten steht.
+Verengung nicht ausschließen lässt. Der Ablauf einer Freigabe oder Zuordnung zählt nicht, weil sein Zeitpunkt schon in
+den Daten steht.
 
 **Schritte:**
 
@@ -1004,6 +1190,185 @@ ihn und verlangt `RESUME` (`open-iam:SPEC-677` Nr. 5):
   nennt oder `findings` aus einem anderen Grund `CAPABILITY_MISSING` enthält, sieht NET das nicht; es bietet `RESUME`
   dann nach jedem Start und auf Verlangen der berechtigten Person an.
 
+### SPEC-048 — Netzwerkobjekt
+
+```text
+NetworkObject {
+  objectId: UUID, tenantId: TenantId, kind: ENDPOINT | WORKLOAD | SERVICE | ZONE, name: Text, environment: Text?,
+  extent: (HOST | NETWORK)?, enforcement: (MANAGED | EXTERNAL)?, traffic: List<Traffic>, state: ACTIVE | RETIRED,
+  version: Long
+}
+```
+
+- `objectId` vergibt NET einmalig. Sie ist die Kennung des Objekts; `name` ist eine Anzeige und darf sich ändern.
+- `environment` ist die Umgebung, etwa `production`. Fehlt sie, darf das Objekt in jeder Umgebung stehen, etwa ein
+  gemeinsam genutzter Dienst; das ist eine ausdrückliche Angabe beim Anlegen.
+- `extent` steht nur bei `ENDPOINT`. `HOST` ist ein einzelner Teilnehmer, `NETWORK` ein Adressbereich, dessen Teilnehmer
+  NET nicht einzeln kennt.
+- `enforcement` steht nur bei `ENDPOINT` und `WORKLOAD`. `MANAGED` heißt, dass Open NET an diesem Objekt Regeln
+  durchsetzt, `EXTERNAL`, dass es das nicht tut. Fehlt einem Objekt mit `MANAGED` der Durchsetzungsort, ist das ein
+  Fehler und wird nicht als `EXTERNAL` gelesen. Ein Wechsel auf `EXTERNAL` ist erst möglich, wenn an dem Objekt kein
+  Bedarf mehr lebt.
+- `traffic` steht nur bei `SERVICE` und nennt die Kommunikation, die der Dienst anbietet (`SPEC-051`).
+- `RETIRED` ist endgültig. Damit enden alle Zuordnungen des Objekts.
+- Die Zielbindung ist ebenfalls ein typisiertes Objekt des Mandanten. Ihre Kennung ist `bindingId`, ihre Daten stehen in
+  `SPEC-004` und im `TargetBinding` der BLF.
+
+### SPEC-049 — Zuordnung
+
+```text
+Assignment {
+  assignmentId: UUID, tenantId: TenantId, subject: UUID, value: AssignmentValue, origin: SOURCE | PERSON,
+  sourceId: Text?, observedAt: Instant, validFrom: Instant, validUntil: Instant?, suspended: Boolean,
+  state: EFFECTIVE | PENDING | AMBIGUOUS | EXPIRED | SUSPENDED | ENDED, version: Long
+}
+AssignmentValue = ADDRESS { addressSpace: Text, range: AddressRange }
+                | SELECTOR { bindingId: Text, part: Text, labels: Map<Text, Text>, selects: Set<UUID>? }
+                | MEMBER { container: UUID }
+                | PLACEMENT { bindingId: Text, part: Text, addressSpace: Text }
+AddressRange { address: Text, prefixLength: Int }
+```
+
+| Art | Zulässig für `subject` | Bedeutung |
+| --- | --- | --- |
+| `ADDRESS` | `ENDPOINT` | Adresse oder Netz des Endpunkts |
+| `SELECTOR` | `WORKLOAD` | Merkmale, an denen das Ziel den Workload erkennt |
+| `MEMBER` | `ENDPOINT` in `WORKLOAD`, `SERVICE` oder `ZONE`; `WORKLOAD` in `SERVICE` oder `ZONE`; `SERVICE` in `ZONE` | Zugehörigkeit |
+| `PLACEMENT` | `ENDPOINT`, `WORKLOAD`, `SERVICE` | Bindung und Teil, an denen Regeln für das Objekt durchgesetzt werden |
+
+- `validFrom` ist bei einer Quelle das `observedAt` der Lieferung, die den Wert zuerst nannte.
+- **Zustand:** Nur `EFFECTIVE` begründet einen Bedarf. NET bestimmt den Zustand aus den übrigen Feldern in dieser
+  Reihenfolge: `ENDED`, `SUSPENDED`, `EXPIRED`, `PENDING` (vor `validFrom` oder ohne die nötige Bestätigung),
+  `AMBIGUOUS`, sonst `EFFECTIVE`.
+- **Führung:** Zuordnungen einer Art zu einem Objekt führt entweder genau eine Quelle, oder Personen führen sie. Ein
+  Wechsel ist eine Änderung der Quelle nach `SPEC-050`.
+- **Eindeutig:** Eine Zuordnung ist `AMBIGUOUS`, wenn eine Bedingung zutrifft. Es zählen nur Zuordnungen, die weder
+  beendet noch abgelaufen oder ausgesetzt sind.
+  - Zwei Endpunkte mit `extent = HOST` nennen im selben `addressSpace` dieselbe Adresse. Dann sind beide mehrdeutig; NET
+    wählt keinen aus.
+  - `selects` fehlt oder enthält etwas anderes als genau das eigene `subject`. Die Quelle nennt darin alle bekannten
+    Workloads, die der Selektor im Ziel trifft.
+  - Ein Objekt ohne eigenes `PLACEMENT` erhält das seiner Dienste, und diese nennen verschiedene.
+- **Mehrere Werte:** Ein Endpunkt kann mehrere Adressen haben, ein Objekt mehrere eigene `PLACEMENT`. Jeder Ort setzt
+  die Regel dann durch.
+- **Gemeinsame Adresse:** Teilen sich mehrere Workloads eine Adresse, etwa hinter NAT, sind sie Workloads eines
+  gemeinsamen Endpunkts. Eine Freigabe, die über diese Adresse durchgesetzt wird, trifft alle; NET zeigt das vor der
+  Genehmigung.
+- **Netz:** Ein Endpunkt mit `extent = NETWORK` darf Adressen anderer Endpunkte enthalten und macht sie nicht
+  mehrdeutig.
+- `addressSpace` nennt den Bereich, in dem eine Adresse nur einmal vorkommt, etwa ein Netz eines Cloud-Kontos.
+  `PLACEMENT` nennt den `addressSpace`, dessen Adressen an diesem Ort gelten; eine Regel dort enthält nur Adressen
+  daraus. Ein Endpunkt, der aus mehreren solchen Bereichen erreichbar ist, etwa ein Netz im Internet, trägt je Bereich
+  eine eigene Adresse, so wie sie dort sichtbar ist.
+- **Schreibweise:** `address` ist eine IPv4- oder IPv6-Adresse in Normalform (IPv6 nach RFC 5952). NET weist ab:
+  gesetzte Bits hinter `prefixLength`, führende Nullen bei IPv4, IPv4 in IPv6 abgebildet, Adressen mit Zonenangabe,
+  Loopback und die unbestimmte Adresse als einzelne Adresse. Bei `HOST` ist `prefixLength` 32 oder 128.
+- **DNS:** Eine Quelle, die Namen auflöst, liefert die Ergebnisse als `ADDRESS`. Für sie gilt derselbe
+  Verwaltungsbereich; ein neues Ergebnis außerhalb wird nicht übernommen.
+
+### SPEC-050 — Quelle und Lieferung von Zuordnungen
+
+```text
+AssignmentSource {
+  sourceId: Text, tenantId: TenantId, principal: PrincipalRef, scope: AssignmentScope, maxAge: Duration, version: Long
+}
+AssignmentScope {
+  leads: Set<(subject: UUID, kind: ADDRESS | SELECTOR | MEMBER | PLACEMENT)>, creates: List<ObjectTemplate>,
+  addresses: Map<Text, List<AddressRange>>, parts: Set<(bindingId: Text, part: Text)>, labelKeys: Set<Text>,
+  containers: Set<UUID>
+}
+ObjectTemplate { kind: ENDPOINT | WORKLOAD, environment: Text?, enforcement: MANAGED | EXTERNAL, container: UUID }
+AssignmentDelivery {
+  sourceId: Text, sequence: Long, observedAt: Instant, mode: FULL | CHANGES,
+  current: List<(subject: SubjectRef, value: AssignmentValue, validUntil: Instant?)>,
+  ended: List<(subject: SubjectRef, value: AssignmentValue)>
+}
+SubjectRef = OBJECT { objectId: UUID } | EXTERNAL { externalKey: Text, template: Int }
+DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode)> } | FULL_REQUIRED
+               | REJECTED { code: ErrorCode }
+```
+
+- `scope` ist der bestätigte Verwaltungsbereich der Quelle: welche Objekte und Arten sie führt und welche Werte sie
+  nennen darf, je `addressSpace` die Adressen, dazu die Teile von Bindungen, die Schlüssel von Selektoren und die
+  Dienste, Zonen und Workloads, denen sie etwas zuordnen darf.
+- `creates` erlaubt einer Quelle, Endpunkte oder Workloads nach einer festen Vorgabe anzulegen, etwa die laufenden
+  Instanzen eines Workloads. Sie führt für diese alle Arten in den Grenzen von `scope`. Ein so angelegtes Objekt ist
+  immer Mitglied von `container` und hat keine eigenen Freigaben. Die Quelle nennt es mit einem eigenen `externalKey`
+  und der Stelle seiner Vorgabe in `creates`; NET vergibt dazu die `objectId`. Endet die Mitgliedschaft in `container`,
+  wird das Objekt `RETIRED`. Nennt die Quelle denselben `externalKey` später erneut, entsteht ein neues Objekt. In
+  `value` und `selects` stehen `externalKey` der Quelle anstelle der `objectId`, wo sie ein solches Objekt meint.
+- Quelle, `scope` und `maxAge` sind eine Regel nach LH-FA-03.a: versioniert, mit Vorschau und bei jeder Erweiterung
+  genehmigt. Ein längeres `maxAge` ist eine Erweiterung.
+- `maxAge` hat keinen Default; ohne die Angabe ist die Quelle nicht zugelassen.
+- `sequence` steigt je Lieferung um eins. Beginnt eine Quelle ihre Zählung neu, setzt eine berechtigte Person den Stand
+  zurück; die nächste Lieferung muss dann `mode = FULL` haben.
+- `observedAt` ist der Zeitpunkt, zu dem die Quelle ihren Stand gelesen hat. Liegt er mehr als
+  `NET_SOURCE_CLOCK_TOLERANCE` (`SPEC-054`) in der Zukunft, gilt `ASSIGNMENT_INVALID` für die ganze Lieferung. Liegt er
+  weniger weit in der Zukunft, zählt der Zeitpunkt des Eingangs.
+- `mode = FULL` nennt alle Zuordnungen, die die Quelle führt, und bestätigt sie. `mode = CHANGES` nennt nur die
+  geänderten und bestätigt auch die übrigen, wenn keine Lieferung davor fehlt. Eine leere Lieferung mit `CHANGES`
+  bestätigt so den Stand.
+
+### SPEC-051 — Kommunikationsberechtigung
+
+Die Angaben zu Antrag, Genehmigung und Rezertifizierung gehören zu LH-FA-04 und stehen hier nicht.
+
+```text
+CommunicationPermission {
+  permissionId: UUID, tenantId: TenantId, from: Peer, to: Peer, communication: Communication, environment: Text,
+  expectsReply: Boolean, validFrom: Instant, validUntil: Instant?, version: Long
+}
+Peer { object: UUID, membership: FIXED | FOLLOW, approvedMembers: Set<UUID>, limits: MemberLimits? }
+MemberLimits { addresses: Map<Text, List<AddressRange>>, parts: Set<(bindingId: Text, part: Text)>, maxMembers: Int }
+Communication = SERVICE { serviceVersion: Long } | EXPLICIT { traffic: List<Traffic> }
+Traffic {
+  addressFamilies: Set<IPV4 | IPV6>, protocol: Text, sourcePorts: Ports, destinationPorts: Ports?,
+  icmp: List<(type: Int, code: Int?)>?
+}
+Ports = ANY | LIST { ranges: List<PortRange> }
+PortRange { first: Int, last: Int }
+```
+
+- `membership` gilt für Dienste und Zonen. `FIXED` ist die Vorgabe, wenn nichts anderes angegeben ist. `approvedMembers`
+  hält NET bei der Genehmigung fest: die Workloads und die Endpunkte ohne Workload. Bei einem Workload zählen seine
+  Endpunkte immer mit, soweit ihre Zuordnungen wirksam sind; seine Kennung ist die genehmigte Grenze.
+- `limits` ist bei `FOLLOW` Pflicht und sonst leer. Ein Mitglied liegt darin, wenn alle seine wirksamen Adressen in
+  `addresses` und alle seine Durchsetzungsorte in `parts` liegen.
+- `SERVICE` ist nur zulässig, wenn `to` ein Dienst ist, und meint dessen `traffic` in der genannten Version.
+- `addressFamilies` ist nicht leer. Eine Berechtigung für IPv4 gilt nie für IPv6 und umgekehrt.
+- `protocol` ist der Name in Kleinbuchstaben wie in `SPEC-001`: `tcp`, `udp`, `sctp`, `icmp`, `icmpv6`, `any` oder `ip-`
+  mit der Protokollnummer, etwa `ip-47`. Für ein Protokoll mit Namen ist die Nummer unzulässig.
+- `validUntil` fehlt nur, wenn die Genehmigungspolitik unbefristete Berechtigungen zulässt (LH-FA-04).
+- `from` und `to` nennen nicht dasselbe Objekt, außer bei einer Zone oder einem Dienst. Dort gilt die Berechtigung
+  zwischen verschiedenen Mitgliedern.
+
+| Protokoll | `sourcePorts` | `destinationPorts` | `icmp` |
+| --- | --- | --- | --- |
+| `tcp`, `udp`, `sctp` | `ANY`, wenn nicht angegeben | Pflicht | unzulässig |
+| `icmp`, nur `IPV4`; `icmpv6`, nur `IPV6` | `ANY` | unzulässig | Pflicht; ohne `code` sind alle Codes des Typs gemeint |
+| `any`, `ip-<Nummer>` | `ANY` | unzulässig | unzulässig |
+
+Ports liegen zwischen 1 und 65535, `first` ist nicht größer als `last`, und eine Liste ist nicht leer. `type` und `code`
+liegen zwischen 0 und 255.
+
+### SPEC-052 — Grenzen für weite Angaben
+
+```text
+CommunicationLimits {
+  tenantId: TenantId, environment: Text?, anyAddress: Boolean, anyPort: Boolean, anyProtocol: Boolean,
+  maxPortsPerRange: Int, minPrefixIpv4: Int, minPrefixIpv6: Int, followMembers: Boolean, version: Long
+}
+```
+
+- Ohne eine geltende Fassung ist keine weite Angabe zulässig: keine beliebige Adresse, kein beliebiger Port, kein
+  beliebiges Protokoll, `maxPortsPerRange = 1`, `minPrefixIpv4 = 32`, `minPrefixIpv6 = 128` und `followMembers = false`.
+- Eine Fassung mit `environment` gilt allein für diese Umgebung und ersetzt dort die ohne.
+- `maxPortsPerRange` gilt je Bereich in Normalform (LH-FA-02.a, Schritt 3). Aneinandergrenzende Bereiche umgehen die
+  Grenze deshalb nicht.
+- `minPrefixIpv4` und `minPrefixIpv6` gelten für jedes Netz in einer Berechtigung und in `limits`. Eine beliebige
+  Adresse regelt allein `anyAddress`.
+- Kundenregeln können die Grenzen enger, aber nicht weiter fassen.
+
 ## 3. Defaults und Konstanten
 <!-- 
 Regeln dieser Sektion: Die ADR, die einen Wert festlegt, deklariert das
@@ -1021,6 +1386,8 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-043` | `NET_HOLD_RECONCILE_INTERVAL` | 1 min | Höchstabstand zwischen zwei Abgleichen der Ursachen einer Bindung (`SPEC-037`) |
 | `SPEC-044` | `NET_REMOVAL_CHECK_INTERVAL` | 1 min | Höchstabstand zwischen zwei Lesungen der Aufträge offener Entzüge (LH-FA-05.a) |
 | `SPEC-046` | `NET_REMOVAL_ESCALATION_AGE` | 10 min | Alter, ab dem NET einen nicht verifizierten Entzug eskaliert (LH-FA-05.a) |
+| `SPEC-053` | `NET_ASSIGNMENT_CHECK_INTERVAL` | 1 min | Höchstabstand zwischen zwei Prüfungen auf abgelaufene Zuordnungen (LH-FA-01.b) |
+| `SPEC-054` | `NET_SOURCE_CLOCK_TOLERANCE` | 1 min | Zulässiger Vorlauf der Uhr einer Quelle (`SPEC-050`) |
 
 ## 4. Fehler-Codes und Logging-Felder
 
@@ -1051,6 +1418,14 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-038` | `REMOVAL_EFFECT_NOT_DECLARED` | `removalMayExpose = true`, aber keine Klasse nennt ein erweiterndes Entfernen | Keine Vorlage |
 | `SPEC-040` | *zurückgezogen* | Eine neue `connectorVersion` sichert die BLF ab (LH-FA-13.b, Schritt 4) | — |
 | `SPEC-041` | `PARTS_NOT_COVERED` | Bedarf nennt einen Teil außerhalb der geltenden Fassung | Bedarf nicht aufzeichnen |
+| `SPEC-055` | `ASSIGNMENT_SOURCE_NOT_TRUSTED` | Lieferung nicht von der hinterlegten Identität oder für einen anderen Mandanten | Lieferung ganz abweisen |
+| `SPEC-056` | `ASSIGNMENT_DELIVERY_OUTDATED` | Lieferung älter als die letzte abgeschlossene | Lieferung ganz abweisen |
+| `SPEC-057` | `ASSIGNMENT_INVALID` | Wert oder Form verstößt gegen `SPEC-049` oder `SPEC-050` | Eintrag abweisen, bisherige Zuordnung endet; bei ungültigem `observedAt` Lieferung ganz abweisen |
+| `SPEC-058` | `ASSIGNMENT_OUT_OF_SCOPE` | Wert oder Objekt außerhalb des bestätigten Verwaltungsbereichs der Quelle | Eintrag abweisen, bisherige Zuordnung endet |
+| `SPEC-059` | `ASSIGNMENT_NOT_EFFECTIVE` | Für einen Teil einer Berechtigung fehlt eine Zuordnung in `EFFECTIVE`; der Zustand steht dabei | Teil nicht ableiten, bestehender Bedarf entfällt |
+| `SPEC-060` | `COMMUNICATION_INVALID` | Berechtigung verstößt gegen `SPEC-051` | Berechtigung nicht speichern |
+| `SPEC-061` | `COMMUNICATION_LIMIT_EXCEEDED` | Weite Angabe außerhalb der Grenzen (`SPEC-052`) | Berechtigung nicht speichern; bei verengten Grenzen Bedarfe entfallen lassen |
+| `SPEC-062` | `RESOLUTION_LIMIT_EXCEEDED` | Neues Mitglied außerhalb von `limits` | Mitglied nicht ableiten |
 
 ## 5. Metriken und Tracing-Felder
 
@@ -1148,3 +1523,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-23 | Voraussetzungen der neutralen Anlage, Grenzen des Entzugs zur Isolation         |
 | 2026-12-23 | Ausführbarkeit, gesicherter Entzug und Nachholen an einer Stelle (`SPEC-047`)   |
 | 2026-12-23 | Ursache offener Aufträge, verlorene Kennung, Stilllegung mit Rest               |
+| 2026-12-24 | Zuordnungen, ihre Quellen, Prüfung und Auflösung von Berechtigungen           |

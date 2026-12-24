@@ -299,6 +299,39 @@ sequenceDiagram
 Das Verfahren legt LH-FA-05.a fest. Den vollständigen Bedarfsbestand stellt `ARC-006` zusammen, `ARC-008` übergibt ihn,
 und `ARC-012` stößt das an.
 
+### Use-Case: LH-FA-01, LH-FA-05 — Geänderte Zuordnung
+
+```mermaid
+sequenceDiagram
+    participant Src as Quelle (ARC-019)
+    participant App as Anwendungsports (ARC-010)
+    participant Obj as Zuordnungen (ARC-003)
+    participant Nar as Verengungsprotokoll (ARC-022)
+    participant Des as Sollzustand (ARC-006)
+    participant Link as Anbindung (ARC-008)
+    participant Blf as BLF-Provisionierung (ARC-016)
+
+    Src->>App: Lieferung mit Nummer und Zeitpunkt
+    App->>Obj: Lieferung im Kontext der Quelle
+    Obj->>Obj: Quelle, Reihenfolge und Einträge prüfen
+    loop je Objekt, Enden zuerst
+        rect rgba(128, 128, 128, 0.15)
+            Note over Obj,Blf: eine Transaktion
+            Obj->>Obj: Zuordnung ändern, Eindeutigkeit feststellen
+            Obj->>Nar: Verengung
+            Obj->>Des: Zuordnung geändert
+            Des->>Des: betroffene Freigaben neu auflösen und ableiten
+            Des->>Link: Bedarfe entstehen oder entfallen
+            Link->>Blf: Bedarfe erfassen
+        end
+    end
+    Obj-->>App: angenommen, abgewiesene Einträge oder vollständige Lieferung nötig
+    App-->>Src: Ergebnis
+```
+
+Das Verfahren legen LH-FA-01.a und LH-FA-01.b fest. Den Ablauf einer Zuordnung stößt `ARC-012` an; er nimmt ab der
+Transaktion denselben Weg. Braucht der Entfall eine Löschvorgabe, folgt sie wie beim Entzug durch Ablauf.
+
 ### Use-Case: LH-FA-13 — Adapter einbinden und Bindung freigeben
 
 ```mermaid
@@ -456,7 +489,10 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Operation nicht nachgewiesen, mit der ein Zugriff entsteht oder endet | `ARC-007` zeigt sie vor der Freigabe, `ARC-006` zeichnet keinen erweiternden Bedarf auf, `ARC-016` hält schon aufgezeichnete zurück (`SPEC-037`), `ARC-009` eskaliert einen Entzug, der deshalb nicht läuft, und bestehenden Zugriff, dessen Entzug nicht gesichert ist | Code, Bindung, Klasse |
 | Fähigkeit nicht deklariert oder nicht nachgewiesen | `ARC-007` verweigert die Freigabe, `ARC-006` zeichnet den Bedarf nicht auf | Code, Bindung, Fähigkeit |
 | Ziel kann einen Parameter nicht darstellen | `ARC-006` zeichnet den Bedarf nicht auf und ersetzt ihn nicht durch einen weiteren | Code, Bindung, Parameterform |
-| Zuordnung mehrdeutig oder abgelaufen | `ARC-003` lässt sie keine Freigabe begründen, `ARC-006` leitet den Entzug ab | Objekt, Herkunft, Gültigkeit |
+| Zuordnung mehrdeutig oder abgelaufen | `ARC-003` lässt sie keine Freigabe begründen, `ARC-006` leitet den Entzug ab, `ARC-009` zeigt die Exposition bis zum verifizierten Entzug (LH-FA-01.b) | Objekt, Herkunft, Gültigkeit |
+| Lieferung einer Quelle ist nicht zugelassen, veraltet oder lückenhaft | `ARC-003` weist sie ab oder führt nur ihre Enden aus und verlangt eine vollständige Lieferung, `ARC-009` eskaliert (LH-FA-01.a) | Code, Quelle, Nummer der Lieferung |
+| Quelle liefert nicht mehr | `ARC-012` stößt die Prüfung an, `ARC-009` warnt vor dem Ablauf, danach gilt die Zeile zur abgelaufenen Zuordnung | Quelle, letzte Bestätigung, Zahl der Freigaben |
+| Berechtigung ist ungültig oder überschreitet die Grenzen | `ARC-002` prüft sie, `ARC-005` speichert sie nicht; verengt `ARC-004` die Grenzen, lässt `ARC-006` die Bedarfe entfallen (LH-FA-02.a) | Code, Feld |
 | Widersprüchliche Regeln | `ARC-004` meldet den Konflikt, `ARC-006` zeichnet keine widersprüchliche Änderung auf; eine autorisierte Schutzmaßnahme zeichnet es auf | Regelversionen, betroffene Berechtigungen |
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
