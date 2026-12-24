@@ -164,7 +164,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-003`, `ARC-004`, `ARC-005` | `ARC-006` | Freigabe, Regel oder Zuordnung ist geändert; `ARC-006` leitet neu ab |
 | `ARC-007` | `ARC-006` | Abgleich einer Bindung ist abgeschlossen, auch nach einem Start; `ARC-006` leitet gültige Freigaben und Anordnungen neu ab, zu denen ein Bedarf nicht aufgezeichnet ist (`SPEC-047`) |
 | `ARC-003`, `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung einer Regel oder Quelle und vor der Bestätigung, dass eine Zuordnung endet: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
-| `ARC-005` | `ARC-006` | Prüfung vor Vorlage und Genehmigung: Welchen Umfang hat die Berechtigung jetzt, und liegt sie in den Grenzen (LH-FA-02.a)? |
+| `ARC-005` | `ARC-006` | Prüfung vor Vorlage und Genehmigung: Welchen Umfang und welche Wirkung hat die Berechtigung jetzt, und liegt sie in den Grenzen (LH-FA-02.a, LH-FA-04.b)? |
 | `ARC-005` | `ARC-003`, `ARC-004`, `ARC-006`, `ARC-022` | Antrag zu einem Gegenstand, den diese Komponente führt: Inhalt der Vorlage, erneute Prüfung bei der letzten Genehmigung und Wirksamwerden in derselben Transaktion (LH-FA-04.b) |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand; Beginn und Ende einer ausstehenden Ableitung aus `ARC-003` oder `ARC-005`, die Erweiterungen zurückhält (`SPEC-037`) |
 | `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
@@ -238,8 +238,8 @@ sequenceDiagram
     participant Des as Sollzustand (ARC-006)
     participant Blf as Autorisierung (ARC-015)
     App->>Gov: Antrag mit Berechtigung, Zweck und verantwortlicher Stelle
-    Gov->>Des: Umfang und Grenzen prüfen
-    Des-->>Gov: Umfang
+    Gov->>Des: Umfang, Wirkung und Grenzen prüfen
+    Des-->>Gov: Umfang und Wirkung
     Gov->>Gov: Anforderung aus der Politik bestimmen
     Gov-->>App: Vorlage
     App->>Gov: Entscheidung einer Person zu dieser Vorlage
@@ -247,10 +247,10 @@ sequenceDiagram
     Blf-->>Gov: ja
     Gov->>Gov: Person unabhängig vom Antrag, noch nicht gezählt
     opt letzte nötige Genehmigung
-        Gov->>Des: Umfang und Grenzen erneut prüfen
+        Gov->>Des: Umfang, Wirkung und Grenzen erneut prüfen
         alt Vorlage passt noch
             Gov->>Gov: Freigabe wirksam, höchstens im vorgelegten Umfang, Antrag geschlossen
-        else geltende Version oder Anforderung geändert
+        else geltende Version, Anforderung oder Wirkung geändert
             Gov-->>App: neue Vorlage, bisherige Genehmigungen verfallen
         else Berechtigung nicht mehr gültig
             Gov-->>App: Antrag geschlossen, mit Grund

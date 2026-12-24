@@ -217,11 +217,12 @@ mit Grund. **Schritte:**
    - `FOLLOW`: Die in `approvedExtent.members`, die noch dazugehören, zählen immer mit. Andere zählen, solange sie ganz
      in `limits` liegen und alle zusammen `maxMembers` nicht überschreiten. NET nimmt sie in der Reihenfolge ihres
      `validFrom`, bei Gleichstand der `objectId`, und hält sie in `followedMembers` fest; wer dort steht, geht neuen
-     vor. Jedes neue Mitglied prüft NET einzeln gegen die geltende Politik: Es zählt nicht, wenn eine Regel es über
-     `environments` oder `objects` trifft und für eine `authority` mehr Personen verlangt, als `approvedBy` der Freigabe
-     nennt (`SPEC-065`). Eine Regel ohne diese Bedingungen schließt kein Mitglied aus. Ein ausgeschlossenes zählt,
-     sobald eine Rezertifizierung oder Änderung mit den verlangten Personen genehmigt ist. Einen Platz gibt ein Mitglied
-     erst frei, wenn seine Zugehörigkeit nicht mehr gemeldet ist (`SPEC-049`).
+     vor. Solange die Sperre für einen ungeprüften Mandanten gilt (LH-FA-04.b), nimmt NET kein neues auf. Sonst prüft es
+     jedes neue Mitglied einzeln gegen die geltende Politik: Es zählt nicht, wenn eine Regel es über `environments` oder
+     `objects` trifft und für eine `authority` mehr Personen verlangt, als `approvedBy` der Freigabe nennt (`SPEC-065`).
+     Eine Regel ohne diese Bedingungen schließt kein Mitglied aus. Ein ausgeschlossenes zählt, sobald eine
+     Rezertifizierung oder Änderung mit den verlangten Personen genehmigt ist. Einen Platz gibt ein Mitglied erst frei,
+     wenn seine Zugehörigkeit nicht mehr gemeldet ist (`SPEC-049`).
 3. **Werte bestimmen.** Für jedes Mitglied nimmt NET allein Zuordnungen in `EFFECTIVE`, bei Adressen nur die im
    `addressSpace` des Durchsetzungsorts (Schritt 6). Ein Selektor gilt nur in dem Teil einer Bindung, den seine
    Zuordnung nennt; sonst zählen die Adressen. NET wandelt einen Selektor nie selbst in Adressen um und löst keinen
@@ -291,16 +292,19 @@ die noch nicht gültigen. **Ausgabe:** die aktivierte Version oder eine Abweisun
    Freigabe den neuen Bereich schon abdeckt. Bei Quellen (`SPEC-050`) und Grenzen (`SPEC-052`) liegt sie auch vor, wenn
    die Version mehr zulässt, ohne dass sich jetzt ein Zugriff ändert.
 3. Ohne Erweiterung wird die Version aktiviert. Mit Erweiterung braucht sie die Genehmigung nach LH-FA-04.b.
-4. Haben sich Freigaben oder Zuordnungen seit Schritt 1 geändert, wiederholt NET die Schritte 1 und 2 in der Transaktion
+4. Hat sich seit Schritt 1 etwas geändert, wovon die Ableitung abhängt, also eine Freigabe, eine Zuordnung oder eine
+   andere Regel, Priorität, Zielabbildung, Quelle oder Grenze, wiederholt NET die Schritte 1 und 2 in der Transaktion
    der Aktivierung. Ergibt sich dabei ohne Genehmigung eine Erweiterung, gilt Schritt 3. Eine erteilte Genehmigung deckt
    nur, was ihre Vorlage zeigt: Jede jetzige Erweiterung, die einer einzelnen Freigabe und die des Sollzustands, muss
-   dort mit Freigabe, Protokoll, Port, Richtung und Durchsetzungsort stehen. Weniger als vorgelegt ist gedeckt. Andere
-   Mitglieder und Adressen einer genannten Freigabe hindern die Deckung nicht, weil sie der Freigabe folgen. Sonst gilt
-   `APPROVAL_STALE` (LH-FA-04.b, Schritt 6).
+   dort mit Freigabe, Protokoll, Port, Richtung, Durchsetzungsort, Mitgliedern und Adressen stehen. Weniger als
+   vorgelegt ist gedeckt. Andere Mitglieder und Adressen einer genannten Freigabe hindern die Deckung nur dann nicht,
+   wenn sie allein aus geänderten Zuordnungen stammen, weil sie der Freigabe dann folgen. Sonst gilt `APPROVAL_STALE`
+   (LH-FA-04.b, Schritt 6).
 
-**Neue Freigaben:** Wird eine Freigabe nach der Vorlage genehmigt und von der Version erweitert, ist sie nicht gedeckt,
-und NET legt die Version neu vor. Kommen ständig solche Freigaben hinzu, kann sich das wiederholen; die nötigen Personen
-entscheiden dann kurz nacheinander über dieselbe Vorlage.
+**Neue und geänderte Freigaben:** Wird eine Freigabe oder ihre Erweiterung nach der Vorlage wirksam und erweitert die
+Version sie über das Vorgelegte hinaus, ist das nicht gedeckt, und NET legt die Version neu vor. Kommen ständig solche
+Freigaben hinzu, kann sich das wiederholen; die nötigen Personen entscheiden dann kurz nacheinander über dieselbe
+Vorlage.
 
 **Komplexität:** linear in der Zahl der betroffenen Freigaben, **Fehlermodi:** Ist die Wirkung nicht bestimmbar, wird
 die Version nicht aktiviert.
@@ -408,8 +412,8 @@ Wirksamwerden schon abgelaufen wäre. Liegt `validFrom` in der Vergangenheit, gi
 verfallen, und NET legt neu vor. Die wiederhergestellte Politik kann schwächer sein als die zuletzt geltende, auch ohne
 dass ein Eintrag das belegt. Ist der Vergleich nach LH-FA-11.a, Schritt 3 nicht abgeschlossen oder der Mandant
 ungeprüft, wird deshalb kein Antrag wirksam, bis seit dieser Feststellung ein Antrag mit `POLICY` wirksam geworden ist;
-er führt eine neue Fassung ein oder behält die geltende bei. Wird danach ein weiterer unbekannter Eintrag mit
-`APPROVAL_POLICY` bekannt, gilt die Sperre wieder, bis auch er entschieden ist. Ausgenommen sind:
+er führt eine neue Fassung ein oder behält die geltende bei. Die Sperre gilt auch, solange ein unbekannter Eintrag mit
+`APPROVAL_POLICY` nicht entschieden ist, gleich wann er bekannt wurde. Ausgenommen sind:
 
 - der Antrag mit `POLICY` selbst;
 - eine Rezertifizierung. Sie setzt `recertifyBy` dann höchstens auf den Zeitpunkt der letzten Bestätigung zuzüglich
@@ -445,9 +449,10 @@ der die Freigabe Bedarfe hat (`NET_DERIVATION_PENDING` in `SPEC-037`). Das gilt 
 Freigabe gleich. Entzüge laufen weiter, auch die anderer Freigaben.
 
 **Rückfrage der BLF:** Die Antwort gilt für eine ganze Sollversion, und eine Verneinung verwirft auch deren Entzüge. NET
-verneint deshalb nur, wenn die Sollversion etwas hinzufügt, das keine geltende Freigabe mehr begründet, und keinen
-Entzug enthält. Enthält sie einen, bejaht NET; den hinzugefügten Teil hält die Ursache nach `SPEC-037` zurück. Trifft
-die Rückfrage auf eine erreichte Frist, stößt NET das Ende der Freigabe sofort an.
+verneint deshalb nur, wenn die Sollversion etwas hinzufügt, das keine geltende Freigabe mehr begründet, und mit ihr kein
+Entzug verworfen würde. Das ist der Fall, wenn weder sie selbst einen Entzug enthält noch eine ältere Sollversion
+derselben Ressource, deren Entzug noch nicht verifiziert ist. Sonst bejaht NET; den hinzugefügten Teil hält die Ursache
+nach `SPEC-037` zurück. Trifft die Rückfrage auf eine erreichte Frist, stößt NET das Ende der Freigabe sofort an.
 
 **Ende:** NET prüft mindestens alle `NET_GRANT_CHECK_INTERVAL` (`SPEC-070`), ob `validUntil` oder `recertifyBy` erreicht
 ist, und setzt dann `endedAt`. Auch jede Änderung, Genehmigung und Rezertifizierung prüft das in ihrer Transaktion
@@ -480,7 +485,7 @@ Zugriff als offene Exposition, eskaliert und wiederholt die Ableitung. Erst mit 
 
 **Komplexität:** linear in der Zahl der Bedarfe der Freigabe.
 
-**Grenze:** Eine Sollversion, die auch einen Entzug enthält, kann den hinzugefügten Teil noch öffnen, bis das Ende
+**Grenze:** Eine Sollversion, die NET wegen eines Entzugs bejaht, kann den hinzugefügten Teil noch öffnen, bis das Ende
 festgeschrieben (`NET_GRANT_CHECK_INTERVAL`) und die Ursache gesetzt ist (`NET_HOLD_RECONCILE_INTERVAL`). NET zeigt ihn
 als offene Exposition und entzieht ihn mit der nächsten Ableitung.
 
