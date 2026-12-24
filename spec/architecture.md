@@ -110,7 +110,7 @@ flowchart TB
 | `ARC-009` | Betriebssicht | Bildet den Gesamtstatus einer Berechtigung (LH-FA-05), zeigt Aufträge, Abweichungen, verbleibende Exposition und Alter der Beobachtungen, nimmt Betriebsentscheidungen entgegen, misst die Betriebsgrenzen und eskaliert (LH-FA-10, LH-QA-06, LH-QA-08) |
 | `ARC-010` | Anwendungsports | Öffentliche Schnittstellen, über die die Anwendung Open NET aufruft, und solche, die sie selbst umsetzt: Eskalationsweg (`ARC-020`) und Speicher des Verengungsprotokolls (`ARC-021`) |
 | `ARC-011` | Einbindung | Stellt der Anwendung die Bausteine von Open NET für ihre Komposition bereit, nimmt dabei die Adapter entgegen, prüft ihre Netzwerkprofile, gibt nur passende Connectoren für die BLF heraus und stellt die Quelle der Bindungskonfiguration bereit (LH-FA-13.a, Schritte 1 und 2); nimmt an der BLF-Initialisierung teil und nennt dort die Ports, ohne die Open NET nicht betriebsbereit ist (LH-FA-12) |
-| `ARC-012` | Zeitgesteuerte Arbeit | Stößt an, was ohne Aufruf der Anwendung fällig wird: Ablauf und Rezertifizierung, Gültigkeit von Zuordnungen, Umgebungslesungen, Bestandsläufe, Aufbau des Bedarfsbestands, ausstehende Löschvorgaben, Prüfung offener Entzüge, Abgleich der Ursachen für das Zurückhalten und danach das Nachholen nicht umgesetzter Freigaben und Anordnungen, nicht abgeschlossene Freigaben von Bindungen, nicht vollzogene Bindungssperren, Übertragung des Verengungsprotokolls, belegte Enden von Freigaben nach einem Restore, erneute Eskalation; arbeitet erst nach dem Startsignal der BLF-Initialisierung und handelt je Mandant unter einer eigenen, vom BLF-Kern autorisierten technischen Identität (LH-QA-02) |
+| `ARC-012` | Zeitgesteuerte Arbeit | Stößt an, was ohne Aufruf der Anwendung fällig wird: Ablauf und Rezertifizierung von Freigaben, Ablauf offener Anträge, ausstehende Ableitungen, Gültigkeit von Zuordnungen, Umgebungslesungen, Bestandsläufe, Aufbau des Bedarfsbestands, ausstehende Löschvorgaben, Prüfung offener Entzüge, Abgleich der Ursachen für das Zurückhalten und danach das Nachholen nicht umgesetzter Freigaben und Anordnungen, nicht abgeschlossene Freigaben von Bindungen, nicht vollzogene Bindungssperren, Übertragung des Verengungsprotokolls, belegte Enden von Freigaben nach einem Restore, erneute Eskalation; arbeitet erst nach dem Startsignal der BLF-Initialisierung und handelt je Mandant unter einer eigenen, vom BLF-Kern autorisierten technischen Identität (LH-QA-02) |
 | `ARC-013` | Testkit | Contract-Tests, mit denen ein Adapterprojekt seine Umsetzung unabhängig prüft (LH-FA-13, LH-QA-07) |
 | `ARC-014` | Simuliertes Netzwerkziel | Steuerbares Ziel mit Adapter für die Nachweise des Frameworks ohne Produktadapter (LH-QA-07) |
 | `ARC-022` | Verengungsprotokoll | Hält jede Verengung fest und überträgt sie in den Speicher außerhalb des Restore-Bereichs, vergleicht beide nach jeder Initialisierung, führt je Mandant, ob er geprüft ist, und nimmt die Bestätigung entgegen (LH-FA-11) |
@@ -196,7 +196,8 @@ aus `ARC-010` mit dem Speicher (`ARC-021`).
 (LH-FA-06), dazu der Eintrag einer Verengung. Alle eigenen Datensätze führt Open NET über den Arbeitsbereich, den der
 BLF-Kern externen Modulen gibt (`SPEC-039`). Scheitert die Ableitung zu einer verengten Zuordnung, schreibt `ARC-003`
 die ganze Änderung am Objekt ohne die Bedarfe fest, vermerkt das an den betroffenen Zuordnungen, die bis dahin nichts
-begründen, und `ARC-012` stößt die Ableitung erneut an (LH-FA-01.b). Die Löschvorgabe an die BLF folgt unmittelbar
+begründen, und `ARC-012` stößt die Ableitung erneut an (LH-FA-01.b). Ebenso hält `ARC-005` das Ende oder die Verengung
+einer Freigabe allein fest, wenn die Ableitung scheitert (LH-FA-04.c). Die Löschvorgabe an die BLF folgt unmittelbar
 danach in einer eigenen Transaktion (LH-FA-05.a). Auch Ursachen zum Zurückhalten folgen dem festgeschriebenen Stand von
 Open NET in einer eigenen Transaktion; ein wiederkehrender Abgleich holt Versäumtes nach (`SPEC-037`). Aufrufe an ein
 Zielsystem, auch die lesende Umgebungsabfrage, und an `ARC-021` liegen außerhalb jeder Transaktion.
@@ -247,10 +248,12 @@ sequenceDiagram
     Gov->>Gov: Person unabhängig vom Antrag, noch nicht gezählt
     opt letzte nötige Genehmigung
         Gov->>Des: Umfang und Grenzen erneut prüfen
-        alt nichts hinzugekommen
-            Gov->>Gov: Freigabe wirksam, Antrag geschlossen
-        else etwas hinzugekommen
+        alt Vorlage passt noch
+            Gov->>Gov: Freigabe wirksam, höchstens im vorgelegten Umfang, Antrag geschlossen
+        else geltende Version oder Anforderung geändert
             Gov-->>App: neue Vorlage, bisherige Genehmigungen verfallen
+        else Berechtigung nicht mehr gültig
+            Gov-->>App: Antrag geschlossen, mit Grund
         end
     end
 ```
@@ -529,7 +532,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Quelle liefert nicht mehr | `ARC-012` stößt die Prüfung an, `ARC-009` warnt vor dem Ablauf, danach gilt die Zeile zur abgelaufenen Zuordnung | Quelle, letzte Bestätigung, Zahl der Freigaben |
 | Berechtigung ist ungültig oder überschreitet die Grenzen | `ARC-005` prüft die Form mit `ARC-002`, `ARC-006` Objekte, Umfang und Grenzen; `ARC-005` speichert sie dann nicht; verengt `ARC-004` die Grenzen, lässt `ARC-006` die Bedarfe entfallen (LH-FA-02.a) | Code, Feld |
 | Antragsteller oder nicht berechtigte Person entscheidet über einen Antrag | `ARC-005` weist die Entscheidung ab, der Antrag bleibt offen (LH-FA-04.b) | Code, Antrag, Person |
-| Umfang wächst zwischen Vorlage und letzter Genehmigung | `ARC-005` macht nichts wirksam und legt neu vor (LH-FA-04.b) | Code, Antrag |
+| Geltende Version, Anforderung oder Wirkung ändert sich zwischen Vorlage und letzter Genehmigung | `ARC-005` macht nichts wirksam und legt neu vor (LH-FA-04.b) | Code, Antrag |
 | Rezertifizierung bleibt aus | `ARC-012` stößt die Prüfung an, `ARC-005` beendet die Freigabe, `ARC-006` lässt die Bedarfe entfallen, `ARC-009` zeigt die Exposition bis zum verifizierten Entzug (LH-FA-04.d) | Freigabe, Frist |
 | Widersprüchliche Regeln | `ARC-004` meldet den Konflikt, `ARC-006` zeichnet keine widersprüchliche Änderung auf; eine autorisierte Schutzmaßnahme zeichnet es auf | Regelversionen, betroffene Berechtigungen |
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
