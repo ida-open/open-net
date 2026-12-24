@@ -1393,7 +1393,8 @@ Fehler-Code (§4). **Schritte:**
        zuerst selbst (`RETRYABLE`).
      - **Nur nicht Deklariertes:** Fehlt der Beleg allein für Inhalte, die die Klasse nicht deklariert, bleibt das
        Ergebnis des Lesens bestehen, und ein Entzug läuft. `undeclaredContent` ist dann `PRESENT`, wenn der Adapter
-       einen solchen Inhalt kennt, sonst `UNDETERMINED`, nie `NONE`.
+       einen solchen Inhalt kennt, sonst `UNDETERMINED`, nie `NONE`. Angaben, die Kennung, Eigentum, Teile oder
+       Aktivsein einer Regel belegen, zählen nicht dazu; fehlt der Beleg dafür, ist die Regel `UNREADABLE`.
      - **Verlust vor dem Schreiben:** Geht der Beleg erst zwischen dem Lesen der BLF und dem Schreiben verloren, sendet
        der Connector ein Entfernen noch, soweit er es nicht aus dem Lesen bilden muss; bestätigt ist es damit nicht.
        Nennt `unguardedClasses` die Klasse, sendet er nichts, wenn er die betroffenen Teile nicht lesen kann.
