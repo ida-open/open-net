@@ -167,7 +167,6 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-005` | `ARC-006` | Prüfung vor Vorlage und Genehmigung: Welchen Umfang und welche Wirkung hat die Berechtigung jetzt, und liegt sie in den Grenzen (LH-FA-02.a, LH-FA-04.b)? |
 | `ARC-005` | `ARC-003`, `ARC-004`, `ARC-006`, `ARC-022` | Antrag zu einem Gegenstand, den diese Komponente führt: Inhalt der Vorlage, erneute Prüfung bei der letzten Genehmigung und Wirksamwerden in derselben Transaktion (LH-FA-04.b) |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand; Beginn und Ende einer ausstehenden Ableitung aus `ARC-003` oder `ARC-005`, die Erweiterungen zurückhält (`SPEC-037`) |
-| `ARC-006` | `ARC-007` | Über eine Abweichung ist entschieden; ein Bestandslauf ist nötig (LH-FA-09.b) |
 | `ARC-007` | `ARC-008` | Bestandslauf starten; Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
 | `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten, jeweils nur für diesen Grund (`SPEC-037`) |
 | `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |
@@ -183,10 +182,13 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | Darf die Restore-Sperre freigegeben werden? | `ARC-022`, nur für einen geprüften Mandanten (LH-FA-11.a), dazu die Autorisierung des BLF-Kerns (`ARC-015`) |
 
 **Stand der BLF.** Was `ARC-008` in der BLF liest, gibt es an die Komponente weiter, die den Stand führt: nicht
-nachgewiesene Operationen und Befunde einer Bindung an `ARC-007`, den Ausgang eines Entzugs an `ARC-006`. `ARC-006`
-fragt vor jedem Bedarf, der etwas anlegt oder hinzufügt, und vor jeder Entscheidung über eine Abweichung bei `ARC-007`,
-was ausführbar ist und ob die Schreibverantwortung gilt (`SPEC-047`). Es ändert eine Schutzmaßnahme, deren Entzug am
-fehlenden Nachweis scheitert (LH-FA-04.a).
+nachgewiesene Operationen und Befunde einer Bindung an `ARC-007`, ebenso das Ergebnis eines Bestandslaufs mit den
+nicht geführten Objekten (`SPEC-080`, `SPEC-087`); den Ausgang eines Entzugs, vorgelegte Abweichungen und den Stand
+jeder Ressource nach einem Lauf an `ARC-006`. Dabei übersetzt es die Typen der BLF in eigene, damit `ARC-006` ohne sie
+auskommt. `ARC-009` bildet die Isolationsaussage aus dem, was `ARC-006` und `ARC-007` führen. `ARC-006` fragt vor
+jedem Bedarf, der etwas anlegt oder hinzufügt, und vor jeder Entscheidung über eine Abweichung bei `ARC-007`, was
+ausführbar ist und ob die Schreibverantwortung gilt (`SPEC-047`), und veranlasst dort nach einer Entscheidung einen
+Bestandslauf. Es ändert eine Schutzmaßnahme, deren Entzug am fehlenden Nachweis scheitert (LH-FA-04.a).
 
 **Verengungsprotokoll.** `ARC-003`, `ARC-004`, `ARC-005` und `ARC-007` melden jede Verengung ihres Bestands in deren
 Transaktion an `ARC-022`, eine Sperre oder Stilllegung einer Bindung schon davor (LH-FA-11.a). Die Anordnung einer
@@ -473,6 +475,8 @@ sequenceDiagram
     Des->>Des: einstufen, Befund festhalten
     Des-->>Link: nur melden
     Link-->>Blf: nur melden
+    Bind->>Link: Ergebnis des Laufs lesen
+    Link-->>Bind: Zustand und nicht geführte Objekte
     Ops->>Des: offene Befunde
     Des-->>Ops: Befund, Einstufung, betroffene Freigaben
     Ops->>Des: Entscheidung einer berechtigten Person
@@ -481,11 +485,11 @@ sequenceDiagram
     Link->>Blf: Lauf starten
     Blf->>Link: Abweichung erneut vorlegen
     Link->>Des: Soll sie korrigiert werden?
-    alt Entscheidung deckt die Abweichung
+    alt Entscheidung gilt für die Vorlage
         Des-->>Link: wiederherstellen oder verengen
         Link-->>Blf: Antwort
         Blf->>Blf: Auftrag anlegen und verifizieren
-    else mehr als gezeigt
+    else verfallen
         Des-->>Link: nur melden
         Link-->>Blf: nur melden
         Ops->>Des: offene Befunde
@@ -581,7 +585,9 @@ Initialisierung.
 | Widersprüchliche Regeln | `ARC-004` meldet den Konflikt, `ARC-006` zeichnet keine widersprüchliche Änderung auf; eine autorisierte Schutzmaßnahme zeichnet es auf | Regelversionen, betroffene Berechtigungen |
 | Verwaltete Regel wurde im Ziel verändert | `ARC-006` hält den Befund fest und antwortet der BLF, `ARC-009` zeigt ihn, eskaliert und nimmt die Entscheidung entgegen (LH-FA-09.b) | Ressource, Einstufung, Zahl der Unterschiede, Antwort |
 | Bestandslauf ist unvollständig, beginnt nicht oder der letzte vollständige ist zu alt | `ARC-007` führt den Bestand als veraltet, `ARC-009` zeigt Alter und Umfang und eskaliert (LH-FA-09.a) | Bindung, Code, Beginn des letzten vollständigen Laufs |
+| Ressource stimmt nach einem Lauf nicht mit dem Sollzustand überein, und nichts erklärt es | `ARC-006` stellt es fest, `ARC-009` zeigt die Exposition und eskaliert (LH-FA-09.b) | Bindung, Ressource |
 | Fremdes Objekt mit unbekannter Wirkung im Verwaltungsbereich | `ARC-007` führt es ohne Beurteilung, `ARC-009` weist die Isolation als nicht nachgewiesen aus (LH-FA-09.c) | Bindung, Zahl der Objekte |
+| Fremdes Objekt öffnet den Verwaltungsbereich | `ARC-007` hält die Beurteilung fest, `ARC-016` hält Erweiterungen zurück (`SPEC-037`), `ARC-009` eskaliert (LH-FA-09.c) | Bindung, beurteilende Person |
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
 | Entzug hat noch nicht gewirkt oder sein Ausgang ist ungeklärt | `ARC-016` setzt ihn fort, `ARC-009` meldet ihn bei der nächsten Lesung und eskaliert nach Ablauf der Frist (LH-FA-05.a) | Exposition, Zustand, Code und Grund des Adapters |

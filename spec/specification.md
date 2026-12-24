@@ -725,121 +725,181 @@ die Abweichungen (LH-FA-09.b) und der Fremdbestand (LH-FA-08.a). **Schritte:**
 
    Läuft schon einer, folgt danach ein weiterer. Mehrere Anlässe während eines Laufs ergeben zusammen einen.
 2. **Umgebung lesen.** Zu jedem Lauf liest NET die Zielumgebung (LH-FA-13.a, Schritt 7).
-3. **Auswerten.** NET liest das Ergebnis mit `get` und `findings`. Was ein Lauf gelesen hat, zählt auch bei
-   `INCOMPLETE`: Eine gezeigte Abweichung und ein gezeigtes fremdes Objekt gelten. Was er nicht zeigt, belegt nur ein
-   Lauf in `COMPLETE`. NET leitet aus einem fehlenden Objekt nie selbst ab, dass es gelöscht ist.
+3. **Auswerten.** NET führt je Lauf einen Datensatz (`SPEC-087`) und je gezeigtem, von der BLF nicht geführtem Objekt
+   einen (`SPEC-080`). Es liest das Ergebnis mit `get` und `findings` und wertet es nur aus, wenn die Liste `AVAILABLE`
+   ist und vollständig gelesen wurde.
+   - Was ein Lauf zeigt, gilt auch bei `INCOMPLETE`. Ein gezeigtes Objekt bleibt geführt, bis ein ausgewerteter Lauf in
+     `COMPLETE` es nicht mehr zeigt.
+   - Was ein Lauf nicht zeigt, belegt nur ein ausgewerteter Lauf in `COMPLETE`. NET leitet aus einem fehlenden Objekt
+     nie selbst ab, dass es gelöscht ist.
 4. **Anzeigen.** NET zeigt je Bindung den Beginn des letzten vollständigen Laufs, den letzten Lauf mit Zustand und Code,
    den gelesenen Umfang (Klassen und Teile der Bindung) und die Zahl nicht einzeln genannter Objekte (`withheld`).
 
-**Aktuell** ist der Bestand einer Bindung, wenn ihr letzter Lauf in `COMPLETE` unter der geltenden Fassung und der
-eingebundenen `connectorVersion` begann und sein Beginn höchstens `NET_INVENTORY_MAX_AGE` (`SPEC-082`) zurückliegt. In
-einem ungeprüften Mandanten muss er außerdem nach der letzten Initialisierung begonnen haben. Sonst zeigt NET den
-Bestand als veraltet und eskaliert (LH-FA-10).
+**Aktuell** ist der Bestand einer Bindung, wenn ihr letzter ausgewerteter Lauf in `COMPLETE` alle Bedingungen erfüllt:
+
+- Er begann höchstens `NET_INVENTORY_MAX_AGE` (`SPEC-082`) vor der Anzeige.
+- Fassung und `connectorVersion` waren bei seinem Beginn und bei der Auswertung die jetzt geltenden.
+- Er begann, nachdem eine Initialisierung den Mandanten zuletzt als ungeprüft festgestellt hat (LH-FA-11.a), auch wenn
+  der Mandant inzwischen geprüft ist. So zählt kein Lauf aus einer Sicherung.
+
+Sonst zeigt NET den Bestand als veraltet und eskaliert einmal, bis er wieder aktuell war (LH-FA-10).
 
 **Komplexität:** linear in der Zahl der gelesenen Objekte, **Fehlermodi:** Beginnt kein Lauf oder endet er `INCOMPLETE`,
 zeigt NET den Code und versucht es mit dem nächsten Anlass erneut. Der letzte vollständige Lauf bleibt mit seinem
 Zeitpunkt sichtbar.
 
 **Grenze:** Ist für den Adapter `inventory = COMPLETE` nicht nachgewiesen, endet jeder Lauf `INCOMPLETE`
-(`open-iam:SPEC-679` Nr. 1). Der Bestand einer solchen Bindung ist nie aktuell; NET sagt das vor ihrer Freigabe. Was
-zwischen zwei Läufen entsteht und wieder verschwindet, sieht NET nicht.
+(`open-iam:SPEC-679` Nr. 1). Der Bestand einer solchen Bindung ist nie aktuell. Vor der Freigabe erkennt NET das nur,
+wenn schon der `ConnectorDescriptor` etwas anderes als `COMPLETE` nennt; ob der Nachweis vorliegt, zeigt erst der Lauf
+nach der Freigabe. NET sagt der freigebenden Person beides. Was zwischen zwei Läufen entsteht und wieder verschwindet,
+sieht NET nicht.
 
 ### LH-FA-09.b — Umgang mit Abweichungen
 
 **Eingabe:** eine Abweichung, die die BLF über `DriftHandler` vorlegt (`open-iam:SPEC-679` Nr. 1). **Ausgabe:** eine
 Antwort und ein geführter Befund (`SPEC-079`). **Schritte:**
 
-1. **Einstufen.** NET bestimmt aus den Angaben der Klasse in der Bindung, ob die Abweichung Zugriff öffnen kann. Das ist
-   der Fall, wenn
-   - ein zusätzliches Mitglied steht und `membersGrant` gilt, oder eines fehlt und `memberRemovalGrants` nicht `NEVER`
-     ist;
-   - ein Feld mit `grants` abweicht, außer mit `LESS` bei `removalGrants = NEVER`;
-   - ein anderes Feld abweicht und `removalGrants` nicht `NEVER` ist;
-   - die Ressource fehlt oder inaktiv ist und `absenceGrants` gilt;
-   - die Ressource aktiv ist, obwohl sie es nicht sein soll, und `absenceGrants` nicht gilt.
+1. **Einstufen.** Jede Abweichung gilt als **öffnend**, außer jeder ihrer Unterschiede nimmt nach den Angaben der Klasse
+   in der Bindung sicher nur Zugriff weg. Das sind allein:
+   - ein fehlendes Mitglied bei `membersGrant = true` und `memberRemovalGrants = NEVER`;
+   - ein Feld mit `grants = true`, `removalGrants = NEVER` und der Richtung `LESS`;
+   - eine fehlende oder, obwohl aktiv verlangt, inaktive Ressource bei `absenceGrants = false`.
 
-   Lässt sich eine Bedingung nicht bestimmen, gilt sie als erfüllt. Eine solche Abweichung zeigt NET als offene
-   Exposition und eskaliert sofort (LH-FA-10). Jede andere zeigt es als Störung, weil eine genehmigte Kommunikation
-   fehlen kann.
+   Ein Feld mit `grants = false` ist also immer öffnend, weil es bestimmen kann, für wen eine Regel gilt (LH-FA-13.a,
+   Schritt 3). Eine öffnende Abweichung zeigt NET als offene Exposition und eskaliert sofort (LH-FA-10). Eine andere
+   zeigt es als Störung, weil eine genehmigte Kommunikation fehlt.
 2. **Festhalten.** NET schreibt den Befund in der Transaktion der BLF. Es ruft darin nichts außerhalb der Datenhaltung
-   auf und wartet auf niemanden.
+   auf und wartet auf niemanden. War ein Befund einmal öffnend, bleibt er es bis zu seinem Ende, auch wenn eine spätere
+   Vorlage weniger nennt: Die BLF legt nicht erneut vor, was sie nach einem gescheiterten `RESTORE` als hinzuzufügen
+   führt.
 3. **Antworten.** Es gilt der erste zutreffende Punkt:
-   - Eine Entscheidung nach Schritt 4 deckt die Abweichung: NET antwortet mit ihr. Fehlt die Schreibverantwortung, gilt
-     für `RESTORE` stattdessen `REPORT_ONLY` (`SPEC-047`), und die Entscheidung bleibt unverbraucht.
-   - Die Bindung hat `deviationMode = RESTRICT` (`SPEC-004`), der Mandant ist geprüft, die Abweichung kann Zugriff
-     öffnen, und das Entfernen des Zusätzlichen kann selbst keinen öffnen: NET antwortet mit `RESTRICT`. Es entfernt
-     nur, was niemand genehmigt hat, und stellt nichts wieder her.
+   - Eine Entscheidung nach Schritt 4 gilt für die Vorlage: NET antwortet mit ihr.
+   - Die Automatik der Bindung greift: NET antwortet mit `RESTRICT`. Dafür müssen `deviationMode = RESTRICT` gesetzt
+     (`SPEC-004`), die Schreibverantwortung gültig, der Mandant geprüft, die Abweichung öffnend und das Entfernen des
+     Zusätzlichen selbst nicht öffnend sein. Sie entfernt nur, was niemand genehmigt hat, und stellt nichts wieder her.
    - Sonst antwortet NET mit `REPORT_ONLY`. Das ändert im Ziel nichts.
 4. **Entscheiden.** Eine Person mit der Berechtigung `NET_DEVIATION_DECIDE` sieht den Befund mit Einstufung, betroffenen
    Freigaben und Folgen und wählt mit Begründung:
-   - `RESTORE` stellt den genehmigten Zustand ganz her. Das ist keine neue Genehmigung, weil nur wirkt, was gültige
-     Freigaben jetzt verlangen. NET weist darauf hin, dass jemand den Zugriff im Ziel absichtlich gesperrt haben kann.
-   - `RESTRICT` entfernt nur das Zusätzliche.
-   - `REPORT_ONLY` lässt die Abweichung stehen. Der Befund und die Exposition bleiben offen.
-5. **Ausführen.** NET startet einen Lauf (LH-FA-09.a). Die BLF legt die Abweichung erneut vor, und NET antwortet nach
-   Schritt 3. Was danach geschrieben wird, unterliegt allen Prüfungen und Ursachen zum Zurückhalten wie jeder andere
-   Auftrag (`SPEC-037`).
-6. **Schließen.** Ein Befund endet, wenn eine Lesung der Ressource, die nach seiner letzten Vorlage begann,
-   `ResourceView.inSync` zeigt oder die BLF die Ressource nicht mehr führt. Dass ein Lauf ihn nicht mehr nennt, genügt
-   nicht.
+   - `RESTORE` stellt den Sollzustand ganz her. NET bietet es nur an, wenn es **zulässig** ist (unten), und weist darauf
+     hin, dass jemand den Zugriff im Ziel absichtlich gesperrt haben kann.
+   - `RESTRICT` entfernt nur das Zusätzliche. Kann das Entfernen selbst Zugriff öffnen, sagt NET das vorher.
+   - `REPORT_ONLY` lässt die Abweichung vorerst stehen und setzt für sie die Automatik aus. Befund und Exposition
+     bleiben offen.
+5. **Ausführen.** Nach `RESTORE` oder `RESTRICT` startet NET einen Lauf (LH-FA-09.a). Die BLF legt die Abweichung erneut
+   vor, und NET antwortet nach Schritt 3. Was danach geschrieben wird, unterliegt allen Prüfungen und Ursachen zum
+   Zurückhalten wie jeder andere Auftrag (`SPEC-037`). NET zeigt am Befund den entstandenen Auftrag mit seinem Zustand
+   oder dass keiner entstanden ist.
+6. **Schließen.** Ein Befund endet, wenn NET die Ressource nach der letzten Vorlage liest und `ResourceView.inSync` wahr
+   ist, oder mit dem verifizierten Löschen der Ressource. Dass ein Lauf ihn nicht mehr nennt, genügt nicht. Führt die
+   BLF die Ressource nicht mehr, ohne dass ihr Löschen verifiziert ist, bleibt ein öffnender Befund als Exposition
+   offen, bis der Betreiber nachweist, dass er das Objekt im Ziel geprüft hat (LH-FA-05.a, „`DISCARD`“).
 
-**Deckung einer Entscheidung:** Eine Entscheidung gilt für dieselbe Ressource und `desiredVersion`, einmal und höchstens
-`NET_DEVIATION_DECISION_MAX_AGE` (`SPEC-083`). Sie deckt die Abweichung nur, wenn diese nichts nennt, was der Person
-nicht gezeigt wurde. Sonst verfällt sie, und NET legt den Befund neu vor. Entscheidet jemand über einen überholten
-Stand, gilt `DEVIATION_CHANGED`.
+**Zulässig** ist `RESTORE`, wenn alle Bedingungen gelten; NET prüft sie beim Anbieten und erneut beim Antworten:
 
-**Wiederholung:** Tritt an derselben Ressource innerhalb von 24 Stunden zum `NET_DEVIATION_REPEAT_LIMIT`-ten Mal
-(`SPEC-085`) eine Abweichung auf, eskaliert NET mit dem Hinweis, dass eine andere Verwaltung in denselben Bereich
-schreiben kann. Der Betreiber prüft dann die Schreibverantwortung. NET antwortet weiter nach Schritt 3.
+- Die Schreibverantwortung gilt (`SPEC-047`).
+- Mindestens ein Bedarf ohne `protective` lebt an der Ressource, und jeder solche beruht auf einer geltenden Freigabe
+  oder ist ein Bedarf ohne erlaubende Inhalte (LH-FA-05.a). Sonst kann `RESTORE` widerrufenen Zugriff wieder öffnen,
+  weil die BLF ohne Bedarf bestätigte Inhalte weiter als verlangt führt (`open-iam:SPEC-677` Nr. 7 a)).
+- Für keine dieser Freigaben steht eine Ableitung aus.
+
+Lebt an der Ressource eine Schutzmaßnahme, fügt `RESTORE` nichts hinzu, sondern entfernt nur (`open-iam:SPEC-676` Nr.
+3). NET sagt das vor der Entscheidung und nennt den Weg nach LH-FA-05.a.
+
+**Geltung einer Entscheidung:** Sie gilt für dieselbe Ressource und `desiredVersion`, höchstens
+`NET_DEVIATION_DECISION_MAX_AGE` (`SPEC-083`) lang und nur, solange die Vorlage kein Feld, keine Richtung, kein Mitglied
+und keinen Unterschied nennt, die der Person nicht gezeigt wurden.
+
+- `RESTORE` und `RESTRICT` gelten für eine einzige Antwort, `REPORT_ONLY` für jede Vorlage innerhalb dieser Zeit.
+- Trifft eine Bedingung nicht mehr zu oder ist `RESTORE` nicht mehr zulässig, verfällt die Entscheidung. NET antwortet
+  nach dem nächsten Punkt aus Schritt 3, legt den Befund neu vor und eskaliert einen öffnenden erneut. Ebenso nach
+  Ablauf von `REPORT_ONLY`.
+- Entscheidet jemand über einen überholten Stand des Befunds, gilt `DEVIATION_CHANGED`.
+- Feldwerte nennt `Drift` nicht. NET sagt der Person deshalb: `RESTORE` und `RESTRICT` entfernen, was bei der Ausführung
+  im Ziel steht, auch wenn der Wert sich seit der Anzeige geändert hat. Nach `REPORT_ONLY` fällt eine weitere Öffnung im
+  selben Feld bis zum Ablauf nicht auf.
+
+**Wiederholung:** NET zählt je Ressource die Befunde, die in den letzten 24 Stunden begonnen haben; eine erneute Vorlage
+desselben Befunds zählt nicht. Erreicht die Zahl `NET_DEVIATION_REPEAT_LIMIT` (`SPEC-085`), eskaliert NET mit dem
+Hinweis, dass eine andere Verwaltung in denselben Bereich schreiben kann. Der Betreiber prüft dann die
+Schreibverantwortung und entzieht sie, wenn sie nicht mehr stimmt; damit endet auch die Automatik. Bis dahin läuft sie
+weiter, damit niemand sie durch Wiederholen abschalten kann.
+
+**Nicht vorgelegte Abweichung:** Scheitert die Vorlage, wertet die BLF das als `REPORT_ONLY`, und es entsteht kein
+Befund. `inSync` ist ebenso falsch, wenn eine Ressource einen Teil außerhalb der Bindung berührt (`FIELD_NOT_MANAGED`).
+NET liest deshalb nach jedem Lauf alle Ressourcen der Bindung. Ist eine nicht `inSync`, ohne dass ein offener Befund,
+ein offener Auftrag oder ein Fall nach LH-FA-05.a das erklärt, zeigt NET sie als ungeklärt mit offener Exposition und
+eskaliert sofort. Der nächste Lauf folgt nach dem gewöhnlichen Abstand.
 
 **Abgrenzung:** Den Entzug einer Schutzmaßnahme setzt die BLF ohne Vorlage durch (`open-iam:SPEC-677` Nr. 7 f)). Für
 eine fehlende Regel, deren Fehlen Zugriff öffnet, für eine verlorene Kennung und für eine verwaiste Ressource gilt
-zusätzlich LH-FA-05.a. Ein fremdes Objekt ist keine Abweichung; NET ändert es nie (LH-FA-08.a).
+zusätzlich LH-FA-05.a. Ein fremdes Objekt ist keine Abweichung; NET ändert es nie (LH-FA-08.a). Eine Abweichung hält
+andere Erweiterungen der Bindung nicht auf, weil sonst auch ihre eigene Wiederherstellung ruhte.
 
-**Schutz der Angaben:** Namen von Mitgliedern führt NET nur im Befund und zeigt sie nur Personen mit
-`NET_DEVIATION_DECIDE`. Audit, Logs und Metriken nennen Ressource, Einstufung, Zahl der Unterschiede und Antwort.
+**Schutz der Angaben:** Namen von Mitgliedern führt NET nur im offenen Befund, zeigt sie nur Personen mit
+`NET_DEVIATION_DECIDE` und entfernt sie mit dem Schließen. Audit, Logs und Metriken nennen Ressource, Einstufung, Zahl
+der Unterschiede und Antwort. Die Aufbewahrung des übrigen Befunds richtet sich nach LH-QA-09, mindestens aber 24
+Stunden für die Zählung.
 
-**Komplexität:** linear in der Zahl der vorgelegten Unterschiede, **Fehlermodi:** Scheitert die Vorlage, wertet die BLF
-das als `REPORT_ONLY`, und es entsteht kein Befund. NET erkennt den Fall an `drifts` des Laufs und an `inSync`, zeigt
-die Ressource als ungeklärt mit offener Exposition und startet einen weiteren Lauf.
+**Komplexität:** linear in der Zahl der Unterschiede und, nach einem Lauf, der Ressourcen der Bindung, **Fehlermodi:**
+Scheitert der Lauf nach einer Entscheidung, bleibt sie bis zu ihrem Ablauf für den nächsten bestehen.
 
-**Grenze:** `Drift` nennt keine Feldwerte. NET zeigt deshalb Feld und Richtung, nicht den Wert im Ziel; die Person liest
-ihn dort selbst. Ändert `RESTRICT` ein Feld nicht, weil sein Wechsel nicht eindeutig einschränkt, bleibt der Befund
-offen, und NET bietet `RESTORE` an.
+**Grenze:** Ändert `RESTRICT` ein Feld nicht, weil sein Wechsel nicht eindeutig einschränkt, bleibt der Befund offen.
+NET bietet `RESTORE` an, wenn es zulässig ist; sonst sperrt der Betreiber den Zugriff im Ziel.
 
 ### LH-FA-09.c — Isolationsaussage
 
-**Eingabe:** eine Bindung und ein Zeitpunkt. **Ausgabe:** `PROVEN`, `UNPROVEN` oder `BROKEN`, mit Gründen und dem
-Zeitpunkt der ältesten benutzten Beobachtung.
+**Eingabe:** eine Bindung und ein Zeitpunkt. **Ausgabe:** ein Zustand je **Gegenstand** mit Gründen und dem Zeitpunkt
+der ältesten benutzten Beobachtung.
 
-NET bildet die Aussage bei jeder Anzeige neu und speichert sie nicht. Es gilt der erste zutreffende Punkt:
+**Gegenstand:** Worüber NET etwas sagt, hängt davon ab, woher die Isolation im Ziel kommt:
 
-1. **`BROKEN`:** Ein Befund, der Zugriff öffnen kann, eine offene Exposition nach LH-FA-05.a oder ein fremdes Objekt mit
-   der Beurteilung `AFFECTS` ist bekannt.
-2. **`UNPROVEN`:** Eine Bedingung für `PROVEN` fehlt.
-3. **`PROVEN`:** Alle Bedingungen gelten zugleich:
+- **`removalMayExpose = false`** (`SPEC-001`): Das Ziel sperrt im ganzen Bereich auch ohne Regel. Der Gegenstand ist der
+  Verwaltungsbereich.
+- **`removalMayExpose = true`:** Ein Workload kann offen sein, solange ihn keine Regel auswählt. Gegenstand ist jede
+  verwaltete Regel mit ihrer Auswahl und den Richtungen, die sie isoliert. Für den Bereich als Ganzes gibt es dann keine
+  Isolationsaussage. NET sagt das und zeigt jedes bekannte Netzwerkobjekt im Bereich, für das eine solche Regel in einer
+  Richtung fehlt, als nicht nachweislich isoliert.
+
+NET bildet den Zustand bei jeder Anzeige neu und speichert ihn nicht. Es gilt der erste zutreffende Punkt:
+
+1. **`BROKEN`:** In der Bindung ist ein öffnender Befund, eine offene Exposition nach LH-FA-05.a oder LH-FA-09.b oder
+   ein fremdes Objekt mit der Beurteilung `AFFECTS` bekannt.
+2. **`UNPROVEN`:** Eine dieser Bedingungen fehlt:
    - Die Bindung verlangt `ISOLATION_DEFAULT_DENY`, und der Nachweis gilt (`SPEC-003`).
    - Die Umgebung ist belegt (LH-FA-13.a, Schritt 7), und der Mandant ist geprüft.
-   - Der Bestand ist aktuell (LH-FA-09.a), und jede Ressource der Bindung ist `inSync`.
-   - `withheld` ist 0, und jedes gezeigte fremde Objekt ist als `HARMLESS` beurteilt.
+   - Der Bestand ist aktuell (LH-FA-09.a), und jede Ressource der Bindung ist `inSync`. Ist der Gegenstand eine Regel,
+     besteht sie, und eine Lesung hat sie bestätigt.
+   - `withheld` des letzten ausgewerteten Laufs und des letzten in `COMPLETE` ist 0, und jedes geführte fremde Objekt
+     hat eine geltende Beurteilung.
+3. **`ASSESSED`:** Mindestens ein fremdes Objekt ist als `HARMLESS` beurteilt. Der Zustand ist kein Nachweis der
+   Isolation: Er stützt sich insoweit auf das Urteil einer Person. NET zeigt Zahl und ältestes Datum der Beurteilungen
+   und den Hinweis, dass eine spätere Änderung am Inhalt dieser Objekte nicht auffällt.
+4. **`PROVEN`:** sonst. Fremde Objekte sind dann im gelesenen Bereich keine bekannt.
 
 **Fremdes Objekt beurteilen:** Die BLF nennt von einem fremden Objekt nur Klasse, Kennung und Herkunft, nicht was es
 erlaubt. Seine Wirkung ist deshalb unbekannt, bis eine Person mit `NET_DEVIATION_DECIDE` sie im Ziel geprüft und mit
-Begründung als `HARMLESS` oder `AFFECTS` festgehalten hat (`SPEC-080`). `HARMLESS` gilt höchstens
-`NET_FOREIGN_ASSESSMENT_MAX_AGE` (`SPEC-084`) und nur für die Fassung der Bindung und die Zielumgebung, unter denen es
-entstand. Es endet auch, wenn ein vollständiger Lauf das Objekt nicht mehr oder mit anderer Herkunft zeigt. Danach ist
-neu zu beurteilen.
+Begründung festgehalten hat (`SPEC-080`).
+
+- **`HARMLESS`** gilt höchstens `NET_FOREIGN_ASSESSMENT_MAX_AGE` (`SPEC-084`) und nur, solange Fassung, freigegebene
+  Zielumgebung und Herkunft des Objekts dieselben sind und das Objekt ununterbrochen geführt ist. Nach einer
+  Feststellung des Mandanten als ungeprüft gilt keine ältere mehr (LH-FA-11.a). Danach ist neu zu beurteilen.
+- **`AFFECTS`** eskaliert sofort (LH-FA-10). Verlangt die Bindung `ISOLATION_DEFAULT_DENY`, ist damit eine Voraussetzung
+  der Isolation entfallen, und die erweiternden Aufträge der Bindung ruhen (`NET_ISOLATION_BROKEN`, `SPEC-037`). Es
+  endet nur durch eine neue Beurteilung: `HARMLESS` oder, sobald ein ausgewerteter Lauf in `COMPLETE` das Objekt nicht
+  mehr zeigt, `GONE`.
 
 **Was die Aussage nicht sagt:** Sie betrifft allein die Konfiguration im Verwaltungsbereich der Bindung. Sie belegt
-keine gemessene Erreichbarkeit, nichts über andere Bindungen oder Bereiche und nicht, dass bestehende Verbindungen
-beendet sind. NET nennt das bei jeder Anzeige.
+keine gemessene Erreichbarkeit, nichts über andere Bindungen oder Bereiche, nicht, dass eine Regel den gemeinten
+Workload auswählt (dafür gilt seine Zuordnung nach LH-FA-01), und nicht, dass bestehende Verbindungen beendet sind. NET
+nennt das bei jeder Anzeige.
 
-**Komplexität:** linear in der Zahl der Ressourcen, Befunde und fremden Objekte der Bindung, **Fehlermodi:** Ist eine
-Angabe nicht lesbar, fehlt die Bedingung, und die Aussage ist höchstens `UNPROVEN`.
+**Komplexität:** linear in der Zahl der Ressourcen, Befunde, bekannten Netzwerkobjekte und fremden Objekte der Bindung,
+**Fehlermodi:** Ist eine Angabe nicht lesbar, fehlt die Bedingung, und der Zustand ist höchstens `UNPROVEN`.
 
-**Grenze:** Ändert jemand ein als `HARMLESS` beurteiltes Objekt, ohne dass sich Kennung oder Herkunft ändern, sieht NET
-das nicht, bis die Beurteilung abläuft. In einem geteilten Bereich (`coordinationRef`) nennt die BLF fremde Objekte
-nicht einzeln; solange dort eines steht, bleibt die Aussage `UNPROVEN`.
+**Grenze:** Wirksame Inhalte einer eigenen Regel, die ihre Klasse nicht deklariert, meldet die BLF nicht (`SPEC-088`).
+Deshalb verlangt `SPEC-003` für `ISOLATION_DEFAULT_DENY` den Nachweis, dass es keine solchen gibt. In einem geteilten
+Bereich (`coordinationRef`) nennt die BLF fremde Objekte nicht einzeln; solange dort eines steht, bleibt der Zustand
+`UNPROVEN`.
 
 ### LH-FA-11.a — Abgleich mit Verengungen nach einem Restore
 
@@ -935,10 +995,11 @@ den Daten steht.
      diesen Nachweis scheitert die Bestätigung. Die Liste der BLF hilft bei der Prüfung, ersetzt sie aber nicht: Sie
      nennt nichts aus Bindungen und Teilen, die der wiederhergestellte Stand nicht kennt, und in geteilten Bereichen nur
      eigene Objekte.
-   - Eine noch nicht verbrauchte Genehmigung gilt nur weiter, wenn sie erteilt wurde, nachdem die letzte
-     Initialisierung den Mandanten als ungeprüft festgestellt hat; jede ältere ist neu zu erteilen. Jede Initialisierung
-     setzt diesen Zeitpunkt neu. Bei einem angegebenen Restore erkennt NET ältere auch
-     an `lastRestoreId` (`open-iam:SPEC-446` Nr. 7 e)).
+   - Eine noch nicht verbrauchte Genehmigung gilt nur weiter, wenn sie erteilt wurde, nachdem die letzte Initialisierung
+     den Mandanten als ungeprüft festgestellt hat; jede ältere ist neu zu erteilen. Dasselbe gilt für Entscheidungen
+     über Abweichungen und für Beurteilungen `HARMLESS` (LH-FA-09.b, LH-FA-09.c). Jede Initialisierung setzt diesen
+     Zeitpunkt neu. Bei einem angegebenen Restore erkennt NET ältere auch an `lastRestoreId` (`open-iam:SPEC-446` Nr. 7
+     e)).
    - Mit der Bestätigung des ganzen Bestands übernimmt NET in einer Transaktion die unbekannten Einträge als erledigt in
      die Datenhaltung, stellt fehlende Einträge des Protokolls zur erneuten Übertragung an, beendet den ungeprüften
      Zustand und auditiert das. Sie scheitert, solange ein unbekannter Eintrag nicht entschieden ist, auch wenn er erst
@@ -1041,6 +1102,9 @@ Fehler-Code (§4). **Schritte:**
    `WRITE_RESPONSIBILITY_NOT_EVIDENCED`, ruft NET `approveBinding` im Sicherheitskontext der freigebenden Person auf.
    Die BLF prüft dabei die Überschneidung (`BINDING_OVERLAP`), das Vier-Augen-Prinzip, die eingebundene
    Connector-Identität und -Version und deren Nachweise für den `configurationDigest` (`open-iam:SPEC-675` Nr. 5 b)).
+   - NET sagt der freigebenden Person, wenn der `ConnectorDescriptor` für `inventory` nicht `COMPLETE` nennt, und sonst,
+     dass erst der erste Bestandslauf den Nachweis dafür zeigt. Ohne ihn gibt es für die Bindung keine Isolationsaussage
+     (LH-FA-09.a).
    - NET zeigt der freigebenden Person die Klassen in `unguardedClasses`. Dort laufen nur Entzüge, und ein Entzug kann
      einen fremden Bereich treffen, der unmittelbar vorher hinzukam.
    - Die geprüfte Fassung und die dabei gelesene Zielumgebung stehen vor dem Aufruf als `proposed` im Bindungsnachweis.
@@ -1109,8 +1173,8 @@ Fehler-Code (§4). **Schritte:**
    - Es steht keine Bestätigung nach Schritt 8 aus (`confirmationRequired` in `SPEC-004`).
 
    Ist sie nicht belegt, gilt die **Umgebungssperre** der Bindung:
-   - Die Isolationsaussage der Bindung ist nicht mehr aktuell (LH-FA-07). NET zeigt sie nur mit dem Zeitpunkt der
-     letzten Lesung an.
+   - NET nimmt die Isolationsaussage der Bindung zurück (LH-FA-07): Sie ist höchstens `UNPROVEN` (LH-FA-09.c). Angezeigt
+     wird sie mit dem Zeitpunkt der letzten Lesung.
    - Bei einer Abweichung und einem abgelaufenen Nachweis wird sofort kein erweiternder Schreibaufruf mehr freigegeben,
      auch keiner aus einer Driftkorrektur. Ist die Umgebung nur nicht lesbar, gilt das spätestens, wenn die letzte
      Bestätigung älter als `NET_ENVIRONMENT_MAX_AGE` ist. Entzüge, verengende Korrekturen und die neutrale Anlage einer
@@ -1402,6 +1466,13 @@ Ausprägung desselben Felds erfüllt sie nicht und ersetzt sie nicht.
 Ist der Profilwert nicht erfüllt, ist das `CAPABILITY_NOT_DECLARED`. Ist er erfüllt, fehlt aber ein passender
 Nachweis nach `SPEC-004`, ist das `CAPABILITY_NOT_EVIDENCED`.
 
+Der Nachweis zu `ISOLATION_DEFAULT_DENY` belegt außer der Durchsetzung auch die **Beobachtbarkeit**: Jeder Inhalt, der
+an einem Objekt der verwalteten Klassen Zugriff erweitern oder die Auswahl ändern kann, steht in einem deklarierten Feld
+oder Mitglied, sodass jede Änderung daran als Abweichung erscheint. Das schließt die Teile ein, die ein Objekt über ein
+`partField` mit `written = false` erreicht. Er nennt außerdem jede Art von Objekt, die im Ziel Zugriff in den Bereich
+öffnen kann, auch eine bereichsübergreifende. Jede davon wird als Klasse der Bindung gelesen oder steht mit ihrem
+Zustand in `environmentKeys` (`SPEC-001`). Fehlt etwas davon, gilt die Fähigkeit als nicht nachgewiesen.
+
 ### SPEC-004 — Bindungsnachweis
 
 Führt NET je BLF-Bindung; die Bindung selbst ist das BLF-`TargetBinding`.
@@ -1535,6 +1606,7 @@ Nr. 6). Jede Ursache wirkt für sich; endet eine, wirken die anderen weiter.
 | `NET_REMOVAL_NOT_EVIDENCED` | wenn `unsecuredClasses` nicht leer ist (`SPEC-004`) | wenn sie leer ist |
 | `NET_BINDING_LOCK_PENDING` | wenn eine eingetragene Sperre oder Stilllegung nicht vollzogen ist | wenn sie vollzogen oder der Eintrag erledigt ist (LH-FA-11.a, Schritt 1) |
 | `NET_DERIVATION_PENDING` | wenn an einer Freigabe, einer Zuordnung oder einem Objekt mit Bedarfen in der Bindung `derivationPending` gesetzt ist | wenn der Vermerk an keiner davon mehr steht |
+| `NET_ISOLATION_BROKEN` | wenn `current` `ISOLATION_DEFAULT_DENY` verlangt und ein fremdes Objekt der Bindung als `AFFECTS` beurteilt ist (`SPEC-080`) | wenn keines mehr so beurteilt ist (LH-FA-09.c) |
 
 - `NET_START_CHECK` nennt NET über `InitializationHoldCheck` (`open-iam:SPEC-674` Nr. 3 e)). So ruht jede Erweiterung,
   bevor die BLF nach dem Start Aufträge bearbeitet. Vergleich und Lesung zählen nur, wenn die beendende Instanz sie im
@@ -1610,7 +1682,8 @@ ausführbar ist, `findings` der Bindung leer ist und die Schreibverantwortung gi
 - Eine Abweichung beantwortet es höchstens mit `RESTRICT` (`open-iam:SPEC-677` Nr. 7 d)), nie mit `RESTORE`. `RESTRICT`
   ändert ein Feld ohne `UNION` nur, wenn der verlangte Wert in `narrowToWide` vor dem gelesenen steht. Was danach vom
   Sollzustand abweicht und Zugriff öffnet, auch eine fehlende Regel, bleibt eine offene Exposition; NET sagt das der
-  entscheidenden Person und eskaliert.
+  entscheidenden Person und eskaliert. Ohne Entscheidung einer Person antwortet es allein mit `REPORT_ONLY` (LH-FA-09.b,
+  Schritt 3).
 
 **Nachholen:** Bei jedem Abgleich nach `SPEC-037` und nach jedem Start prüft NET jede gültige Freigabe und jede geltende
 Anordnung, zu der ein abgeleiteter Bedarf nicht aufgezeichnet ist, gleich aus welchem Grund. Es leitet sie neu ab und
@@ -2027,35 +2100,63 @@ Deviation {
   decision: DeviationDecision?, lastAnswer: RESTORE | RESTRICT | REPORT_ONLY, closedAt: Instant?, version: Long
 }
 DeviationContent {
-  fields: List<FieldDrift>, missingMembers: Set<Text>, additionalMembers: Set<Text>,
+  fields: List<DeviationField>, missingMembers: Set<Text>, additionalMembers: Set<Text>,
   presenceDiffers: Boolean, activeDiffers: Boolean
 }
+DeviationField { field: Text, direction: LESS | MORE | BOTH | UNKNOWN }
 DeviationDecision {
   answer: RESTORE | RESTRICT | REPORT_ONLY, decidedBy: PrincipalRef, decidedAt: Instant, reason: Text,
   usedAt: Instant?
 }
 ```
 
-- `DeviationContent` übernimmt die Angaben aus `Drift` der BLF (`open-iam:SPEC-679` Nr. 1) unverändert.
+- `DeviationContent` übernimmt die Angaben aus `Drift` der BLF (`open-iam:SPEC-679` Nr. 1) unverändert in eigene Typen.
 - Je Ressource ist höchstens ein Befund offen. Legt die BLF sie erneut vor, ersetzt NET `shown`, `desiredVersion` und
-  `lastSeenAt`; `firstSeenAt` bleibt. Eine unverbrauchte Entscheidung bleibt nur, wenn sie die neue Vorlage deckt.
-- Eine Entscheidung nennt die `version`, die der Person gezeigt wurde. `usedAt` steht, sobald NET mit ihr geantwortet
-  hat. `REPORT_ONLY` verbraucht sich nicht und gilt, bis sich der Befund ändert.
+  `lastSeenAt`; `firstSeenAt` bleibt. `mayExpose` wechselt nur von `false` auf `true` (LH-FA-09.b, Schritt 2).
+- `version` steigt, wenn sich `shown`, `desiredVersion`, `mayExpose`, `decision` oder `closedAt` ändert. Eine
+  unveränderte erneute Vorlage erhöht sie nicht.
+- Eine Entscheidung nennt die `version`, die der Person gezeigt wurde. `usedAt` steht nur bei `RESTORE` und `RESTRICT`,
+  sobald NET mit ihr geantwortet hat. Wie lange eine Entscheidung gilt, sagt LH-FA-09.b. Eine verfallene entfernt NET.
+- Mit `closedAt` leert NET `missingMembers` und `additionalMembers`.
 - Jede Vorlage, Entscheidung, Antwort und Schließung wird in ihrer Transaktion auditiert (LH-FA-10).
 
-### SPEC-080 — Beurteilung eines fremden Objekts
+### SPEC-080 — Nicht geführtes Objekt und seine Beurteilung
 
 ```text
+UnmanagedObject {
+  tenantId: TenantId, bindingId: Text, resource: ResourceRef, ownership: OWN | NOT_OWN | UNDETERMINED,
+  firstSeenAt: Instant, lastSeenAt: Instant, assessment: ForeignAssessment?, version: Long
+}
 ForeignAssessment {
-  tenantId: TenantId, bindingId: Text, resource: ResourceRef, ownership: NOT_OWN | UNDETERMINED,
   verdict: HARMLESS | AFFECTS, reason: Text, assessedBy: PrincipalRef, assessedAt: Instant,
-  bindingVersion: Long, environment: Map<Text, Text>, version: Long
+  bindingVersion: Long, environment: Map<Text, Text>
 }
 ```
 
-- Eine neue Beurteilung ersetzt die bisherige; das Audit hält beide. `AFFECTS` läuft nicht ab und endet nur mit einer
-  neuen Beurteilung oder wenn ein vollständiger Lauf das Objekt nicht mehr zeigt.
+- NET legt den Datensatz an, sobald ein ausgewerteter Lauf das Objekt zeigt, und entfernt ihn, wenn ein ausgewerteter
+  Lauf in `COMPLETE` es nicht mehr zeigt oder die BLF es inzwischen führt. Trägt er `AFFECTS`, bleibt er, bis eine
+  Person ihn mit der Beurteilung `GONE` entfernt (LH-FA-09.c).
+- Eine Beurteilung gibt es nur bei `NOT_OWN` und `UNDETERMINED`. Für `OWN` gilt LH-FA-05.a, „Verwaiste Ressource“.
+- Eine neue Beurteilung ersetzt die bisherige; das Audit hält beide mit Person und Begründung, auch `GONE`.
 - `externalKey` in `resource` gehört zu den Netzwerkmetadaten nach LH-QA-09 und steht nicht im Audit.
+
+### SPEC-087 — Bestandslauf
+
+```text
+InventoryRecord {
+  tenantId: TenantId, bindingId: Text, commandId: Text, runId: UUID?, bindingVersion: Long, connectorVersion: Text,
+  startedAt: Instant?, state: REQUESTED | RUNNING | COMPLETE | INCOMPLETE, evaluatedAt: Instant?,
+  drifts: Int?, withheld: Int?, code: ErrorCode?
+}
+```
+
+- NET legt den Datensatz mit `commandId`, Fassung und `connectorVersion` an, bevor es `run` aufruft, und wiederholt nach
+  einem Abbruch denselben Aufruf.
+- `startedAt`, `drifts` und `code` übernimmt es aus `InventoryRun`, `withheld` aus einer Liste in `AVAILABLE`.
+- `evaluatedAt` steht, wenn die ganze Liste gelesen und in einer Transaktion nach `SPEC-080` übernommen ist. Ein Lauf,
+  dessen Liste vorher entfiel (`EXPIRED`), bleibt ohne Auswertung und belegt nichts.
+- NET behält je Bindung mindestens den letzten Lauf, den letzten ausgewerteten und den letzten ausgewerteten in
+  `COMPLETE`.
 
 ## 3. Defaults und Konstanten
 <!-- 
@@ -2085,9 +2186,9 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-078` | `NET_ENVIRONMENT_READ_TIMEOUT` | 5 min | Höchstdauer einer Umgebungslesung mit allen ihren Zielaufrufen (`SPEC-002`) |
 | `SPEC-081` | `NET_INVENTORY_INTERVAL` | 1 h | Höchstabstand zwischen zwei Bestandsläufen einer Bindung (LH-FA-09.a) |
 | `SPEC-082` | `NET_INVENTORY_MAX_AGE` | 3 h | Höchstalter des letzten vollständigen Laufs, ab dessen Überschreiten der Bestand veraltet ist (LH-FA-09.a) |
-| `SPEC-083` | `NET_DEVIATION_DECISION_MAX_AGE` | 24 h | Höchstalter einer nicht verbrauchten Entscheidung über eine Abweichung (LH-FA-09.b) |
+| `SPEC-083` | `NET_DEVIATION_DECISION_MAX_AGE` | 24 h | Höchstdauer, für die eine Entscheidung über eine Abweichung gilt (LH-FA-09.b) |
 | `SPEC-084` | `NET_FOREIGN_ASSESSMENT_MAX_AGE` | 90 d | Höchstdauer der Beurteilung `HARMLESS` (LH-FA-09.c) |
-| `SPEC-085` | `NET_DEVIATION_REPEAT_LIMIT` | 3 | Zahl der Abweichungen an einer Ressource in 24 Stunden, ab der NET auf eine andere Verwaltung hinweist (LH-FA-09.b) |
+| `SPEC-085` | `NET_DEVIATION_REPEAT_LIMIT` | 3 | Zahl der in 24 Stunden begonnenen Befunde an einer Ressource, ab der NET auf eine andere Verwaltung hinweist (LH-FA-09.b) |
 
 ## 4. Fehler-Codes und Logging-Felder
 
@@ -2164,6 +2265,7 @@ eigene Auftragslogik (LH-FA-12).
 | ID | Fehlende Fähigkeit | Betroffen | Bis dahin |
 | --- | --- | --- | --- |
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
+| `SPEC-088` | Meldung, dass eine geführte Ressource wirksame Inhalte trägt, die ihre Klasse nicht deklariert | LH-FA-09.c | Nachweis der Beobachtbarkeit für `ISOLATION_DEFAULT_DENY` (`SPEC-003`) |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
