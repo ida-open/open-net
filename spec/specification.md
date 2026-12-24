@@ -40,10 +40,13 @@ geänderte und beendete Zuordnungen (`SPEC-049`) und die daraus folgenden Bedarf
    - Die Quelle führt diese Art für dieses Objekt, und der Wert liegt ganz in ihrem bestätigten Verwaltungsbereich,
      sonst `ASSIGNMENT_OUT_OF_SCOPE`.
 
-   Ein abgewiesener Wert fehlt in der Liste. Ein Eintrag wirkt nur auf Zuordnungen, die diese Quelle führt.
-4. **Enden zuerst.** Eine Zuordnung der Quelle endet, wenn der Eintrag zu ihrem Objekt und ihrer Art ihren Wert nicht
-   mehr nennt, bei `mode = FULL` auch, wenn der Eintrag fehlt. Erst danach übernimmt NET neue Werte. Zieht eine Adresse
-   um, verliert sie so das bisherige Objekt, bevor das neue sie erhält.
+   Einen abgewiesenen Wert übernimmt NET nicht. Gibt es dazu schon eine Zuordnung, endet sie nicht, sondern wird mit
+   `valueRejected` unwirksam, bis eine Lieferung den Wert zulässig nennt. Ein Eintrag wirkt nur auf Zuordnungen, deren
+   Objekt und Art diese Quelle führt.
+4. **Enden zuerst.** Eine Zuordnung, deren Objekt und Art die Quelle führt, endet, wenn der Eintrag dazu ihren Wert
+   nicht nennt, bei `mode = FULL` auch, wenn der Eintrag fehlt. Das gilt auch für eine, die ein früherer Führender
+   angegeben hat. Erst danach übernimmt NET neue Werte. Zieht eine Adresse um, verliert sie so das bisherige Objekt,
+   bevor das neue sie erhält.
 5. **Zustand bestimmen.** Nach jeder Änderung bestimmt NET den Zustand aller Zuordnungen neu, auf die sie nach
    `SPEC-049`, „Eindeutig“ wirken kann. Prüfung und Festschreiben laufen im selben `addressSpace` und im selben Teil
    einer Bindung nacheinander.
@@ -57,29 +60,34 @@ geänderte und beendete Zuordnungen (`SPEC-049`) und die daraus folgenden Bedarf
 
 **Angabe einer Person:** Für eine Art, die an einem Objekt Personen führen, trägt eine berechtigte Person den Wert mit
 `validUntil` ein. Er gilt erst, wenn eine zweite berechtigte Person ihn bestätigt hat (`confirmedBy`), sonst
-`FOUR_EYES_VIOLATION`. Damit ist auch sein Verwaltungsbereich bestätigt. Beenden darf ihn eine berechtigte Person nach
-„Eine Person allein“.
+`FOUR_EYES_VIOLATION`. Damit ist auch sein Verwaltungsbereich bestätigt.
 
-**Sperre durch eine Person:** Zuordnungen, die eine Quelle führt, beendet eine Person nicht, sie sperrt sie
-(`AssignmentBlock` in `SPEC-049`), und zwar nach „Eine Person allein“. Keine Lieferung hebt eine Sperre auf, nur eine
-berechtigte Person mit Bestätigung durch eine zweite. Eine Sperre ist eine Verengung mit `origin = PERSON` (LH-FA-11.a).
+**Ende einer Zuordnung:** Eine Zuordnung kann einer anderen im Weg stehen (`SPEC-049`, „Gemeldet“); ihr Ende kann
+deshalb Zugriff öffnen. Sie endet nur auf zwei Wegen:
 
-**Eine Person allein** darf eine Zuordnung beenden oder sperren und ein Objekt außer Betrieb nehmen, wenn dadurch keine
-Freigabe etwas hinzugewinnt. Das Ende einer Angabe kann eine andere eindeutig machen und so Zugriff öffnen. NET leitet
-deshalb in derselben Transaktion ab, was sich ändert. Wächst der Zugriff auch nur einer Freigabe, führt es die Handlung
-erst aus, wenn eine zweite berechtigte Person sie bestätigt hat, und zeigt beiden, was hinzukäme. Scheitert die
-Ableitung, gilt LH-FA-01.b, „Gescheiterte Neubewertung“; gewinnt eine Freigabe erst bei der Wiederholung etwas hinzu,
-bleibt der Vermerk an der Zuordnung, die das bewirkt, bis eine zweite Person es bestätigt. Zugriff sofort beenden lässt
-sich bis dahin mit dem Notfallentzug (LH-FA-04.a).
+- Die Quelle, die Objekt und Art führt, nennt den Wert in einer angenommenen Lieferung nicht mehr, oder die Quelle
+  beendet das Objekt, das sie selbst angelegt hat (`SPEC-050`, „Anlegen“).
+- Eine berechtigte Person verlangt das Ende (`endRequestedBy`), und eine zweite bestätigt es (`endConfirmedBy`). NET
+  zeigt beiden, welche Zuordnungen dadurch wirksam werden. Bei einer Zuordnung, die eine zugelassene Quelle führt, geht
+  das nur, wenn sie abgelaufen ist.
+
+Alles andere macht sie nur unwirksam: eine Sperre, das Verlangen einer einzelnen Person, der Ablauf, die
+Außerbetriebnahme eines Objekts, der Entzug des Vertrauens und ein Wechsel der Führung. Das wirkt sofort und öffnet
+nirgends Zugriff. Eine Angabe, die noch niemand bestätigt hat, darf eine Person allein zurücknehmen.
+
+**Sperre durch eine Person:** Eine berechtigte Person darf eine Zuordnung allein sperren (`AssignmentBlock` in
+`SPEC-049`). Keine Lieferung hebt eine Sperre auf, nur eine berechtigte Person mit Bestätigung durch eine zweite. Eine
+Sperre und das Verlangen nach einem Ende sind Verengungen mit `origin = PERSON` (LH-FA-11.a).
 
 **Keine Übertragung:** Eine Freigabe nennt Objekte, nie Adressen als Kennung eines Objekts. Erhält ein anderer Workload
 eine frei gewordene Adresse, gilt für ihn keine Freigabe des bisherigen. Ein außer Betrieb genommenes Objekt wird nicht
 wieder aktiv; ein neues mit demselben Namen hat eine neue `objectId` und keine Freigaben.
 
 **Eskalation:** NET eskaliert (LH-FA-10) eine abgewiesene Lieferung, einen abgewiesenen Wert, eine Lücke und eine
-Zuordnung, die mehrdeutig wird. Beendet eine Quelle eine Zuordnung, ist das der Normalfall, und NET zeigt es am Status
-der betroffenen Freigaben. Verliert eine Freigabe dadurch auf einer Seite den letzten auflösbaren Teil, eskaliert NET
-auch das, je Lieferung in einer Meldung.
+Zuordnung, die mehrdeutig wird. Zu jeder Zuordnung, die nicht wirkt, zeigt es den Grund und die Zuordnung, die ihr im
+Weg steht. Beendet eine Quelle eine Zuordnung, ist das der Normalfall, und NET zeigt es am Status der betroffenen
+Freigaben. Verliert eine Freigabe dadurch auf einer Seite den letzten auflösbaren Teil, eskaliert NET auch das, je
+Lieferung in einer Meldung.
 
 **Komplexität:** O(n log n) in der Zahl der Einträge und der Zuordnungen, die sich mit ihnen überschneiden,
 **Fehlermodi:** Abweisungen tragen die Codes aus §4 und werden auditiert.
@@ -110,19 +118,19 @@ Freigaben, angestoßene Entzüge und offene Expositionen. **Schritte:**
    trifft. Lässt sich der Entzug nicht sicher ausführen, eskaliert NET sofort.
 6. **Wieder wirksam.** Wird eine Zuordnung erneut bestätigt oder wieder eindeutig, holt NET die Bedarfe gültiger
    Freigaben nach `SPEC-047`, „Nachholen“ nach. Eine neue Genehmigung ist nicht nötig, weil die Freigabe das Objekt
-   nennt und der Wert im bestätigten Verwaltungsbereich liegt. Endet eine Zuordnung, weil die Quelle sie beendet, kann
-   eine andere eindeutig werden; durch eine Person allein geschieht das nicht (LH-FA-01.a, „Eine Person allein“).
+   nennt und der Wert im bestätigten Verwaltungsbereich liegt. Eindeutig wird eine Zuordnung nur, wenn die andere nach
+   LH-FA-01.a, „Ende einer Zuordnung“ endet.
 
 **Gescheiterte Neubewertung:** Scheitert die gemeinsame Transaktion, obwohl die Änderung etwas verengt, schreibt NET die
 ganze Änderung am Objekt mit ihrem Protokolleintrag ohne die Bedarfe fest, auch neue Werte. An jeder geänderten
 Zuordnung, an jeder, deren Zustand sich dadurch ändert, und an einem geänderten Objekt setzt es `derivationPending`.
-Solche Zuordnungen begründen keinen Bedarf; gemeldet bleiben sie (`SPEC-049`), außer sie sind beendet. NET zeigt den
+Solche Zuordnungen begründen keinen Bedarf. Ob sie gemeldet sind, ändert der Vermerk nicht (`SPEC-049`). NET zeigt den
 bisherigen Zugriff als offene Exposition, eskaliert und wiederholt die Ableitung; erst mit ihr endet der Vermerk. Einer
 reinen Erweiterung geht nichts voraus, das offen bleiben könnte; sie wiederholt NET ganz.
 
-**Entzug des Vertrauens:** Nimmt der Betreiber die Zulassung einer Quelle zurück, enden alle ihre Zuordnungen sofort,
-ohne auf `maxAge` zu warten. Verengt er ihren Verwaltungsbereich, enden die, die nicht mehr ganz darin liegen. Vorher
-zeigt NET, welche Freigaben das trifft.
+**Entzug des Vertrauens:** Nimmt der Betreiber die Zulassung einer Quelle zurück, sind alle ihre Zuordnungen sofort
+`BLOCKED`, ohne auf `maxAge` zu warten. Verengt er ihren Verwaltungsbereich, sind es die, die nicht mehr ganz darin
+liegen. Vorher zeigt NET, welche Freigaben das trifft.
 
 **Komplexität:** linear in der Zahl der Freigaben, die das Objekt betreffen, **Fehlermodi:** siehe „Gescheiterte
 Neubewertung“.
@@ -192,7 +200,7 @@ mit Grund. **Schritte:**
    - `FOLLOW`: Die in `approvedExtent.members`, die noch dazugehören, zählen immer mit. Andere zählen, solange sie ganz
      in `limits` liegen und alle zusammen `maxMembers` nicht überschreiten. NET nimmt sie in der Reihenfolge ihres
      `validFrom`, bei Gleichstand der `objectId`, und hält sie in `followedMembers` fest; wer dort steht, geht neuen
-     vor.
+     vor. Einen Platz gibt ein Mitglied erst frei, wenn seine Zugehörigkeit nicht mehr gemeldet ist (`SPEC-049`).
 3. **Werte bestimmen.** Für jedes Mitglied nimmt NET allein Zuordnungen in `EFFECTIVE`, bei Adressen nur die im
    `addressSpace` des Durchsetzungsorts (Schritt 6). Ein Selektor gilt nur in dem Teil einer Bindung, den seine
    Zuordnung nennt; sonst zählen die Adressen. NET wandelt einen Selektor nie selbst in Adressen um und löst keinen
@@ -205,9 +213,10 @@ mit Grund. **Schritte:**
      Sonst träfe die Freigabe einen Workload, den niemand genehmigt hat; NET eskaliert das.
 
    Was hier und in Schritt 2 ausgelassen wird, zeigt NET mit `RESOLUTION_LIMIT_EXCEEDED` und dem Grund.
-4. **Dienst anwenden.** Nennt die Berechtigung einen Dienst als Kommunikation, gilt `remaining` (`SPEC-051`): was seit
-   der Genehmigung ununterbrochen zum Dienst gehört. Ein neuer Port des Dienstes verlangt eine neue Genehmigung der
-   Berechtigung, auch einer, der gestrichen war und wiederkommt; ein entfallener entfällt sofort.
+4. **Dienst anwenden.** Nennt die Berechtigung einen Dienst als Kommunikation, gilt die Schnittmenge aller seiner
+   Versionen von der genannten bis zur geltenden, also was ununterbrochen zum Dienst gehört hat. Ein neuer Port des
+   Dienstes verlangt eine neue Genehmigung der Berechtigung, auch einer, der gestrichen war und wiederkommt; ein
+   entfallener entfällt sofort.
 5. **Adressfamilien trennen.** Quelle und Ziel werden nur innerhalb derselben Adressfamilie verbunden. Steht eine Seite
    mit Adressen in der Regel und fehlt ihr für eine verlangte Familie eine, ist dieser Teil nicht auflösbar; die andere
    Familie ersetzt ihn nicht.
@@ -1263,14 +1272,14 @@ NetworkObject {
   Fehler und wird nicht als `EXTERNAL` gelesen. Ein Wechsel auf `EXTERNAL` ist erst möglich, wenn an dem Objekt kein
   Bedarf mehr lebt.
 - `traffic` steht nur bei `SERVICE` und nennt die Kommunikation, die der Dienst anbietet (`SPEC-051`). Eine berechtigte
-  Person ändert es allein; eine Weitung wirkt auf keine bestehende Berechtigung.
+  Person ändert es allein; eine Weitung wirkt auf keine bestehende Berechtigung. NET bewahrt alle Versionen des Dienstes
+  seit der ältesten auf, die eine nicht beendete Berechtigung nennt.
 - `derivationPending` ist gesetzt, solange eine Verengung des Objekts noch nicht abgeleitet ist (LH-FA-01.b).
 - `sourceId` und `externalKey` stehen nur bei einem Objekt, das eine Quelle angelegt hat (`SPEC-050`).
-- `RETIRED` ist endgültig. Damit enden alle Zuordnungen, in denen das Objekt `subject` oder `container` ist, und jede
-  Berechtigung, die es als Quelle oder Ziel nennt, verliert ihre Bedarfe. Einen Wert, der ein solches Objekt als
-  `subject` oder `container` nennt, weist NET mit `ASSIGNMENT_INVALID` ab. Nimmt eine Person ein Objekt mit
-  `externalKey` außer Betrieb, setzt NET zugleich eine Sperre aller seiner Zugehörigkeiten für diesen `externalKey`
-  (`SPEC-049`, „Sperre“).
+- `RETIRED` ist endgültig; eine berechtigte Person darf es allein setzen. Alle Zuordnungen, in denen das Objekt
+  `subject` oder `container` ist, sind damit unwirksam (`BLOCKED`), auch solche, die eine Quelle noch liefert. Jede
+  Berechtigung, die das Objekt als Quelle oder Ziel nennt, verliert ihre Bedarfe. Eine Angabe einer Person, die ein
+  solches Objekt nennt, weist NET mit `ASSIGNMENT_INVALID` ab.
 - `environment`, `extent` und `kind` ändern sich nach dem Anlegen nicht.
 - Die Zielbindung ist ebenfalls ein typisiertes Objekt des Mandanten. Ihre Kennung ist `bindingId`, ihre Daten stehen in
   `SPEC-004` und im `TargetBinding` der BLF.
@@ -1281,7 +1290,8 @@ NetworkObject {
 Assignment {
   assignmentId: UUID, tenantId: TenantId, subject: UUID, value: AssignmentValue, origin: SOURCE | PERSON,
   sourceId: Text?, enteredBy: PrincipalRef?, confirmedBy: PrincipalRef?, observedAt: Instant, validFrom: Instant,
-  validUntil: Instant?, expiredAt: Instant?, endedAt: Instant?, derivationPending: Boolean, version: Long
+  validUntil: Instant?, expiredAt: Instant?, endRequestedBy: PrincipalRef?, endConfirmedBy: PrincipalRef?,
+  endedAt: Instant?, valueRejected: Boolean, derivationPending: Boolean, version: Long
 }
 AssignmentValue = ADDRESS { addressSpace: Text, range: AddressRange }
                 | SELECTOR { bindingId: Text, part: Text, labels: Map<Text, Text>, selects: Set<UUID>? }
@@ -1310,7 +1320,7 @@ BlockTarget = OBJECT { objectId: UUID } | EXTERNAL { sourceId: Text, externalKey
 | `ENDED` | `endedAt` gesetzt ist |
 | `PENDING` | `validFrom` noch nicht erreicht ist oder bei `origin = PERSON` `confirmedBy` fehlt |
 | `EXPIRED` | `expiredAt` gesetzt ist oder die Frist nach LH-FA-01.b, Schritt 1 abgelaufen ist |
-| `BLOCKED` | eine nicht aufgehobene Sperre sie trifft oder `derivationPending` gesetzt ist |
+| `BLOCKED` | eine nicht aufgehobene Sperre sie trifft, `endRequestedBy`, `valueRejected` oder `derivationPending` gesetzt ist, ihr `subject` oder `container` `RETIRED` ist oder ihre Quelle nicht mehr zugelassen ist, Objekt und Art nicht mehr führt oder den Wert nicht mehr nennen darf; bei `origin = PERSON`, wenn eine Quelle Objekt und Art führt |
 | `AMBIGUOUS` | sie nach „Eindeutig“ mehrdeutig ist |
 | `EFFECTIVE` | keiner der übrigen zutrifft |
 
@@ -1318,12 +1328,14 @@ BlockTarget = OBJECT { objectId: UUID } | EXTERNAL { sourceId: Text, externalKey
   bei `origin = PERSON` eine neue Angabe mit Bestätigung.
 - `validFrom` ist bei einer Quelle das `observedAt` der Lieferung, die den Wert zuerst nannte.
 - **Führung:** Zuordnungen einer Art zu einem Objekt führt entweder genau eine Quelle, oder Personen führen sie. Ein
-  Wechsel ist eine Änderung der Quelle nach `SPEC-050`. Mit ihm enden alle Zuordnungen dieser Art an dem Objekt, die der
-  bisherige Führende angegeben hat; Sperren bleiben.
+  Wechsel ist eine Änderung der Quelle nach `SPEC-050`. Was der bisherige Führende angegeben hat, ist damit unwirksam
+  und endet nach LH-FA-01.a, „Ende einer Zuordnung“. Das gilt auch für Angaben von Personen, wenn eine Quelle die
+  Führung übernimmt. Sperren bleiben.
 
-**Gemeldet** ist eine Zuordnung in `EFFECTIVE`, `AMBIGUOUS` oder `BLOCKED`. Wo eine Zuordnung verhindert, dass eine
-andere wirkt, zählt jede gemeldete, nicht nur die wirksame: bei der Eindeutigkeit, beim geerbten Ort und beim geteilten
-Endpunkt. Eine Sperre nimmt so nie ein Hindernis weg.
+**Gemeldet** ist jede Zuordnung, die weder `ENDED` noch `PENDING` ist, also auch eine abgelaufene, gesperrte oder
+mehrdeutige. Wo eine Zuordnung verhindert, dass eine andere wirkt, zählt jede gemeldete, nicht nur die wirksame: bei der
+Eindeutigkeit, beim geerbten Ort und beim geteilten Endpunkt. Ein Hindernis verschwindet so nur mit dem Ende der
+Zuordnung.
 
 **Eindeutig:** Verglichen werden gemeldete Zuordnungen des Mandanten. Mehrdeutig sind:
 
@@ -1338,15 +1350,17 @@ Endpunkt. Eine Sperre nimmt so nie ein Hindernis weg.
 **Sperre:** Sie trifft alle jetzigen und künftigen Zuordnungen ihrer Art an ihrem Objekt. Nennt sie `addresses`, trifft
 sie nur Adressen und Netze, die sich mit diesen überschneiden; nennt sie `container`, nur diese Zugehörigkeit. Für ein
 Objekt, das eine Quelle angelegt hat, nennt sie `EXTERNAL` und gilt für jedes Objekt, das die Quelle unter diesem
-`externalKey` anlegt.
+`externalKey` anlegt. Nimmt eine Person ein solches Objekt außer Betrieb, setzt NET zugleich eine Sperre seiner
+Zugehörigkeiten mit diesem `externalKey`.
 
 **Weitere Regeln:**
 
 - **Mehrere Werte:** Ein Endpunkt kann mehrere Adressen haben, ein Objekt mehrere eigene `PLACEMENT`. Jeder Ort setzt
   die Regel dann durch.
-- **Geerbter Ort:** Ein Workload oder Endpunkt ohne eigenes `PLACEMENT` erhält das des Workloads und sonst das der
-  Dienste, zu denen er gehört. Sind ihnen verschiedene Orte gemeldet, hat dieses eine Objekt keinen wirksamen Ort; die
-  Zuordnungen der Dienste bleiben wirksam.
+- **Geerbter Ort:** Ist einem Workload oder Endpunkt kein eigenes `PLACEMENT` gemeldet, erhält er das des Workloads und,
+  wenn auch dort keines gemeldet ist, das der Dienste, zu denen er gehört. Es zählt jede gemeldete Zugehörigkeit. Sind
+  auf derselben Stufe verschiedene Orte gemeldet oder ist eine der benutzten Zuordnungen nicht wirksam, hat dieses eine
+  Objekt keinen wirksamen Ort; die Zuordnungen der Dienste bleiben wirksam.
 - **Gemeinsame Adresse:** Teilen sich mehrere Workloads eine Adresse, etwa hinter NAT, ist ihr Endpunkt Mitglied jedes
   dieser Workloads. Wann eine Freigabe ihn nutzt, sagt LH-FA-02.b, Schritt 3.
 - **Netz:** Ein Endpunkt mit `extent = NETWORK` darf Adressen anderer Endpunkte enthalten und macht sie nicht
@@ -1362,7 +1376,7 @@ Objekt, das eine Quelle angelegt hat, nennt sie `EXTERNAL` und gilt für jedes O
   Verwaltungsbereich; ein neues Ergebnis außerhalb wird nicht übernommen.
 
 **Grenze:** Nutzen zwei Mandanten dasselbe Netz, erkennt NET nicht, dass eine Adresse vom einen zum anderen übergeht.
-Sie endet erst, wenn die Quelle des ersten sie nicht mehr nennt oder ihre Frist abläuft. Den Bestand des anderen
+Sie wirkt dort, bis die Quelle des ersten sie nicht mehr nennt oder ihre Frist abläuft. Den Bestand des anderen
 Mandanten zeigt NET nicht.
 
 ### SPEC-050 — Quelle und Lieferung von Zuordnungen
@@ -1405,8 +1419,9 @@ DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode
   - Ein unbekannter Name ist `ASSIGNMENT_OUT_OF_SCOPE`. Der Name einer gestrichenen Vorgabe wird nicht neu vergeben. Ein
     `externalKey` behält die Vorgabe, mit der das Objekt entstand; eine andere ist `ASSIGNMENT_INVALID`.
   - Das Objekt wird `RETIRED`, wenn eine Lieferung mit `mode = FULL` es nicht mehr nennt, wenn eine mit `CHANGES` für
-    seine Zugehörigkeit keine Werte mehr nennt oder wenn seine Vorgabe entfällt. Nennt die Quelle denselben
-    `externalKey` später erneut, entsteht ein neues Objekt.
+    seine Zugehörigkeit keine Werte mehr nennt oder wenn seine Vorgabe entfällt. In den ersten beiden Fällen enden alle
+    Zuordnungen, in denen es `subject` oder `container` ist. Erst wenn die Quelle es so beendet hat, entsteht unter
+    demselben `externalKey` ein neues Objekt; bis dahin meint er das bisherige, auch wenn es `RETIRED` ist.
 - **Erweiterung:** Quelle, `scope` und `maxAge` sind eine Regel nach LH-FA-03.a. Jede neue Quelle, jeder Wechsel von
   `principal` und jede Fassung, die mehr zulässt als die geltende, auch ein längeres `maxAge`, ist eine Erweiterung.
 - `maxAge` hat keinen Default; ohne die Angabe ist die Quelle nicht zugelassen.
@@ -1437,7 +1452,7 @@ Extent {
   networks: List<(endpoint: UUID, addressSpace: Text, range: AddressRange)>
 }
 MemberLimits { addresses: Map<Text, List<AddressRange>>?, parts: Set<(bindingId: Text, part: Text)>, maxMembers: Int }
-Communication = SERVICE { serviceVersion: Long, remaining: List<Traffic> } | EXPLICIT { traffic: List<Traffic> }
+Communication = SERVICE { serviceVersion: Long } | EXPLICIT { traffic: List<Traffic> }
 Traffic {
   addressFamilies: Set<IPV4 | IPV6>, protocol: Text, sourcePorts: Ports, destinationPorts: Ports?,
   icmp: List<(type: Int, code: Int?)>?
@@ -1456,16 +1471,15 @@ PortRange { first: Int, last: Int }
   hinzugekommene; seine Kennung ist die genehmigte Grenze.
 - `limits` ist bei `FOLLOW` Pflicht und sonst leer; `followedMembers` füllt NET, nie der Antrag. Ob ein Mitglied darin
   liegt, hängt davon ab, ob `addresses` angegeben ist:
-  - **Mit `addresses`:** Jeder seiner Endpunkte hat mindestens eine wirksame Adresse, und jede nicht beendete Adresse
-    liegt in `addresses`, auch eine abgelaufene, mehrdeutige oder gesperrte. Alle seine Durchsetzungsorte und Selektoren
-    liegen in `parts`.
+  - **Mit `addresses`:** Es ist selbst ein Endpunkt oder hat mindestens einen. Jeder gemeldete Endpunkt hat mindestens
+    eine wirksame Adresse, und jede nicht beendete Adresse liegt in `addresses`, auch eine abgelaufene, mehrdeutige oder
+    gesperrte. Alle seine Durchsetzungsorte und Selektoren liegen in `parts`.
   - **Ohne `addresses`:** Es hat mindestens einen wirksamen Selektor, und alle seine Selektoren und Durchsetzungsorte
     liegen in `parts`. Ein Mitglied ohne Selektor liegt nie darin. Für Mitglieder nach `limits` zählen dann nur
     Selektoren, nie Adressen, und von einem Netz zählt nur, was in `approvedExtent.networks` liegt. NET zeigt vor der
     Genehmigung, dass die Adressen unbegrenzt sind.
-- `SERVICE` ist nur zulässig, wenn `to` ein Dienst ist, und meint dessen `traffic` in der genannten Version. `remaining`
-  füllt NET bei der Genehmigung mit diesem `traffic`. Bei jeder Änderung des Dienstes verengt es `remaining` in
-  derselben Transaktion auf das, was der Dienst noch anbietet, und weitet es nie.
+- `SERVICE` ist nur zulässig, wenn `to` ein Dienst ist, und meint dessen `traffic` in der genannten Version. Was davon
+  gilt, sagt LH-FA-02.b, Schritt 4.
 - `addressFamilies` ist nicht leer. Eine Berechtigung für IPv4 gilt nie für IPv6 und umgekehrt.
 - `protocol` ist der Name in Kleinbuchstaben wie in `SPEC-001`: `tcp`, `udp`, `sctp`, `icmp`, `icmpv6`, `any` oder `ip-`
   mit der Protokollnummer, etwa `ip-47`. Für ein Protokoll mit Namen ist die Nummer unzulässig.
