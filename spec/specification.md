@@ -1420,13 +1420,15 @@ Fehler-Code (§4). **Schritte:**
      keinem Adapter erlaubt.
    - Andere Angaben zu TLS und andere Abweichungen gelten wie die Zeitgrenzen erst, wenn der Betreiber alle Instanzen
      beendet und mit den neuen Werten startet.
-   - **Nachweis der Absicherung:** Der Consumer bindet nur einen Adapter ein, der für diese `connectorVersion` und die
-     verwendete Konfiguration `PTC-CT-29` bestanden hat, wenn er TLS verwendet, und `PTC-CT-30`, wenn er SSH verwendet.
-     Für die Umgebungsabfrage des Adapters verlangt er dieselben Fälle, bezogen auf ihre Lesung. Weder NET noch die BLF
-     weist einen Adapter ohne diese Nachweise ab (`SPEC-113`).
-   - Für die Umgebungsabfrage übergibt der Consumer NET die `TransportSecurityFactory` der BLF und eine Quelle der
-     Angaben je Bindung (`SPEC-112`). Fehlt eines davon, während eine Umgebungsabfrage eingebunden ist, meldet NET es
-     bei der Initialisierung als fehlenden Port, und die Installation wird nicht betriebsbereit.
+   - **Nachweis der Absicherung:** Der Adapter muss für diese `connectorVersion` und die verwendete Konfiguration
+     `PTC-CT-29` für TLS und `PTC-CT-30` für SSH bestanden haben. Baut er keine Verbindung der einen Art auf, gilt der
+     Fall dafür mit Grund als nicht anwendbar; dass sein Client etwas nicht prüfen kann, ist kein solcher Grund
+     (`open-iam:SPEC-678` Nr. 1). Ob der Grund zutrifft, prüft der Consumer. Fehlt ein Nachweis, weist die BLF die
+     Freigabe ab (`CAPABILITY_MISSING`), und für eine schon freigegebene Bindung ruft sie den Connector nicht auf, auch
+     nicht zum Lesen oder für einen Entzug; was daraus folgt, sagt `SPEC-047`.
+   - Für die Umgebungsabfrage des Adapters verlangt der Consumer dieselben Fälle, bezogen auf ihre Lesung. Weder NET
+     noch die BLF weist sie ohne diese Nachweise ab. Womit sie ihre Verbindung absichert, fragt NET bei der BLF ab
+     (`SPEC-002`).
 2. **Profilprüfung.** NET prüft das Netzwerkprofil, bevor es den Connector an die BLF-Komposition weitergibt. Jede
    dieser Bedingungen muss gelten:
    - `netContractVersion` hat dieselbe Major-Version wie der NET-Portvertrag der Installation und keine höhere
@@ -1509,13 +1511,14 @@ Fehler-Code (§4). **Schritte:**
      Nachweis fehlt (`open-iam:SPEC-675` Nr. 3), etwa weil der Adapter für eine Anlage `PTC-CT-14`, `PTC-CT-22` oder
      `PTC-CT-24`, für eine Änderung `PTC-CT-23` oder für irgendeine Operation `PTC-CT-28` nicht bestanden hat. Fehlt
      `PTC-CT-28` für `read`, nennt die Liste jede freigegebene Operation. Eine Erweiterung läuft damit erst nach einer
-     neuen Fassung, ein Entzug erst, wenn der Nachweis vorliegt. Ist der Entzug einer Klasse nicht gesichert
-     (`SPEC-047`), sei es mangels Nachweis oder wegen ihrer Deklaration, nennt NET die fehlende Bedingung und sagt der
-     freigebenden Person, dass nach der Freigabe alle Erweiterungen der Bindung ruhen (`NET_REMOVAL_NOT_EVIDENCED`) und
-     welcher bestehende Zugriff sich nicht beenden lässt. Liegt es an der Deklaration, hilft kein Nachweis; nötig ist
-     eine andere Bindung mit anders zugeschnittenen Klassen, bei bestehenden Ressourcen als Ablösung (LH-FA-13.b), weil
-     eine neue Fassung die Klassen nicht ändern kann. Stimmt die Liste bei der Freigabe nicht mehr, weist die BLF sie
-     mit `CAPABILITY_MISSING` ab, und die Bindung ist neu vorzulegen.
+     neuen Fassung, ein Entzug erst, wenn der Nachweis vorliegt. Ohne `PTC-CT-29` oder `PTC-CT-30` gelingt keine
+     Freigabe (Schritt 1). Ist der Entzug einer Klasse nicht gesichert (`SPEC-047`), sei es mangels Nachweis oder wegen
+     ihrer Deklaration, nennt NET die fehlende Bedingung und sagt der freigebenden Person, dass nach der Freigabe alle
+     Erweiterungen der Bindung ruhen (`NET_REMOVAL_NOT_EVIDENCED`) und welcher bestehende Zugriff sich nicht beenden
+     lässt. Liegt es an der Deklaration, hilft kein Nachweis; nötig ist eine andere Bindung mit anders zugeschnittenen
+     Klassen, bei bestehenden Ressourcen als Ablösung (LH-FA-13.b), weil eine neue Fassung die Klassen nicht ändern
+     kann. Stimmt die Liste bei der Freigabe nicht mehr, weist die BLF sie mit `CAPABILITY_MISSING` ab, und die Bindung
+     ist neu vorzulegen.
    - Die Freigabe löscht die letzte Bestätigung der Umgebung in der BLF. NET liest die Zielumgebung danach erneut und
      bestätigt sie nach Schritt 7; bis dahin ruhen die erweiternden Aufträge.
    - Hat sich `connectorId`, `connectorVersion` oder der `configurationDigest` geändert, stößt NET danach einen
@@ -1550,13 +1553,14 @@ Fehler-Code (§4). **Schritte:**
    - Sie stimmt mit der freigegebenen Zielumgebung überein.
    - Es steht keine Bestätigung nach Schritt 8 aus (`confirmationRequired` in `SPEC-004`).
 
-   Vor jeder Lesung liest NET die Bindung mit `accessId` und `peerTrust` (`open-iam:SPEC-675` Nr. 5 f)). Kennt die
-   Instanz die Zuordnung des Betreibers noch nicht, etwa nach einem Start oder Restore, sagt `peerTrust` nichts aus;
-   dann gilt `SPEC-002`, „Zuordnung fehlt“. Hat sich ein Wert sonst gegenüber dem zuletzt festgehaltenen geändert
-   (`peerTrust` in `SPEC-004`), darf sich das Ziel seither mit einem anderen Schlüssel oder Zertifikat ausweisen. NET
-   auditiert das, meldet es der Betriebsstelle und hält den neuen Wert in derselben Transaktion fest. Eine Bestätigung
-   nach Schritt 8 verlangt es dafür nicht: Den Wechsel hat der Betreiber hinterlegt, und ob dahinter dieselbe Umgebung
-   liegt, prüft die folgende Lesung.
+   Vor jeder Lesung liest NET die Bindung mit `accessId` und `peerTrust` (`open-iam:SPEC-675` Nr. 5 f)). Ist `accessId`
+   leer, gilt in dieser Instanz derzeit keine Zuordnung des Betreibers, etwa nach einem Start oder Restore, nach dem
+   Entfernen der Zuordnung oder bei gesperrtem Mandanten; den Grund nennt die Sicht nicht. `peerTrust` belegt dann
+   keinen Wechsel, und es gilt `SPEC-002`, „Zuordnung fehlt“. Hat sich ein Wert sonst gegenüber dem zuletzt
+   festgehaltenen geändert (`peerTrust` in `SPEC-004`), darf sich das Ziel seither mit einem anderen Schlüssel oder
+   Zertifikat ausweisen. NET auditiert das, meldet es der Betriebsstelle und hält den neuen Wert in derselben
+   Transaktion fest. Eine Bestätigung nach Schritt 8 verlangt es dafür nicht: Den Wechsel hat der Betreiber hinterlegt,
+   und ob dahinter dieselbe Umgebung liegt, prüft die folgende Lesung.
 
    Ist die Umgebung nicht belegt, gilt die **Umgebungssperre** der Bindung:
    - NET nimmt die Isolationsaussage der Bindung zurück (LH-FA-07): Sie ist höchstens `UNPROVEN` (LH-FA-09.c). Angezeigt
@@ -1845,36 +1849,41 @@ Teil der Antwort eintrifft. Läuft sie ab, liefert der Adapter `UNREADABLE`. Ein
 insgesamt höchstens `NET_ENVIRONMENT_READ_TIMEOUT` (`SPEC-078`). Liefert der Adapter bis dahin nichts, wertet NET sie
 selbst als `UNREADABLE` und verwirft eine spätere Antwort.
 
-**Absicherung:** Unmittelbar vor jeder Lesung fragt NET die Quelle nach `SPEC-112` und bildet `transport` und `ssh`
-daraus mit der `TransportSecurityFactory` (`open-iam:SPEC-267` Nr. 1 a), `open-iam:SPEC-1005` Nr. 2). Für jede
-Verbindung der Umgebungsabfrage gelten dieselben Regeln wie für den Connector (`open-iam:SPEC-678` Nr. 1, „TLS je Ziel“
-und „SSH je Ziel“); die Anmeldung geschieht mit `probeSecrets`. Der Adapter liefert `UNREADABLE` mit
-`TRANSPORT_NOT_SECURED` in denselben Fällen wie der Connector: Die Prüfung weist die Gegenstelle ab, es gibt kein
-gemeinsames Verfahren oder keinen zulässigen Weg der Anmeldung. Ein nicht erreichbares Ziel gehört nicht dazu.
+**Absicherung:** Unmittelbar vor jeder Lesung liest NET die Bindung und ruft danach `peerSecurity` auf
+(`open-iam:SPEC-675` Nr. 5 g)). Das Ergebnis enthält `transport` und `ssh` mit denselben Schlüsseln, Vertrauensankern
+und Abweichungen, die für den Connector der Bindung gelten, auch vor der ersten Freigabe. NET bewahrt es nicht über die
+Lesung hinaus auf.
 
-Davor vergleicht NET; es gilt der erste zutreffende Punkt:
+- Für jede Verbindung der Umgebungsabfrage gelten dieselben Regeln wie für den Connector (`open-iam:SPEC-678` Nr. 1,
+  „TLS je Ziel“ und „SSH je Ziel“); die Anmeldung geschieht mit `probeSecrets`. Sie verbindet sich nur mit
+  Gegenstellen, die die Zuordnung des Betreibers nennt.
+- Der Adapter ruft `clientContext` für jede neue Verbindung erneut auf und verwendet einen `SSLContext` nicht für eine
+  weitere, weil ein schon gelieferter weiter gilt, auch wenn der Betreiber die Gegenstelle entfernt hat. Nimmt sein
+  Client keinen `SSLContext` an, setzt er Profil und `settings` selbst durch und verbindet sich nur, wenn
+  `clientContext` für diese Gegenstelle unmittelbar davor gelungen ist.
+- Der Adapter liefert `UNREADABLE` mit `TRANSPORT_NOT_SECURED` in denselben Fällen wie der Connector: Die Prüfung weist
+  die Gegenstelle ab, es gibt kein gemeinsames Verfahren oder keinen zulässigen Weg der Anmeldung. Ein nicht
+  erreichbares Ziel gehört nicht dazu.
+- Scheitert eine Frage an `transport` oder `ssh` mit einer anderen Ausnahme, weil die BLF ihren Stand nicht lesen kann,
+  baut der Adapter die Verbindung nicht auf und liefert `UNREADABLE` mit `TARGET_ENVIRONMENT_UNREADABLE`.
 
-- **Zuordnung fehlt:** `accessId` ist leer, oder `findings` nennt `PORT_NOT_CONFIGURED`. Diese Instanz kann das Ziel
-  nicht lesen. Es findet keine Lesung statt: `lastReading`, `peerTrust` und `securityFailure` bleiben, wie sie sind,
-  damit sie den Stand einer anderen Instanz nicht überschreibt. Sie versucht es mindestens alle
-  `NET_HOLD_RECONCILE_INTERVAL` erneut. Eine Eignungsprüfung scheitert mit `BINDING_VIOLATION` oder
-  `PORT_NOT_CONFIGURED`. Ohne Zuordnung oder Connector schreibt auch die BLF nicht; liegt beides vor, ruhen
-  Erweiterungen nach einem Start noch bis zur nächsten Lesung.
-- **Angaben fehlen:** Die Quelle liefert nichts oder scheitert, NET kann einen Eintrag in `sshEndpoints` nicht nach
-  `open-iam:SPEC-1005` Nr. 3 lesen, oder die Factory weist eine Angabe ab. Die Lesung ist `UNREADABLE` mit
-  `TRANSPORT_CONFIGURATION_INVALID`.
-- **Angaben weichen ab:** NET bildet aus den Angaben der Quelle beide Prüfwerte nach der Vorschrift in
-  `open-iam:SPEC-675` Nr. 5 f). Gleichen sie `peerTrust` nicht oder ist die Bindung nicht lesbar, baut NET keine
-  Verbindung auf, und die Lesung ist `UNREADABLE` mit `PEER_TRUST_MISMATCH` (`SPEC-111`). So liest die Umgebungsabfrage
-  nicht mit anderen Schlüsseln oder Ankern, als der Connector schreibt. Beim Wechsel eines SSH-Schlüssels stellt der
-  Betreiber deshalb auch die Quelle innerhalb von `NET_ENVIRONMENT_MAX_AGE` um, sonst ruhen die Erweiterungen.
+**Zuordnung fehlt:** `accessId` ist leer, `findings` nennt `PORT_NOT_CONFIGURED`, oder `peerSecurity` liefert nichts.
+Diese Instanz kann das Ziel nicht lesen. Dasselbe gilt, wenn das Lesen der Bindung oder `peerSecurity` scheitert.
 
-Endet eine Lesung mit `TRANSPORT_NOT_SECURED`, `TRANSPORT_CONFIGURATION_INVALID` oder `PEER_TRUST_MISMATCH`, auch bei
-einer Eignungsprüfung vor der ersten Freigabe, hält NET das in `securityFailure` fest (`SPEC-004`). Solange der Wert
-steht, ist das ein Anlass zur Eskalation (LH-FA-10.b). Er endet erst mit einer später begonnenen Lesung, die das Ziel
-über eine gesicherte Verbindung gelesen und `READ` geliefert hat, nicht schon, weil eine Lesung aus einem anderen Grund
-scheitert. Der Vergleich umfasst die Prüfwerte, nicht die übrigen Einstellungen; dass diese denen des Connectors
-gleichen, verantwortet der Consumer.
+- Es findet keine Lesung statt: `lastReading`, `peerTrust` und `securityFailure` bleiben, wie sie sind, damit die
+  Instanz den Stand einer anderen nicht überschreibt. Sie versucht es mindestens alle `NET_HOLD_RECONCILE_INTERVAL`
+  erneut.
+- Eine Eignungsprüfung scheitert mit `PORT_NOT_CONFIGURED`, wenn `findings` es nennt, sonst mit `BINDING_VIOLATION`;
+  scheitert schon das Lesen bei der BLF, mit `TARGET_ENVIRONMENT_UNREADABLE`.
+- Ohne Zuordnung oder Connector schreibt auch die BLF nicht; liegt beides vor, ruhen Erweiterungen nach einem Start noch
+  bis zur nächsten Lesung.
+- Endet eine begonnene Lesung mit `TRANSPORT_NOT_SECURED`, ruft NET `peerSecurity` erneut auf. Liefert es nichts, wurde
+  die Zuordnung währenddessen entfernt; NET verwirft das Ergebnis, und es gilt dieser Absatz.
+
+Endet eine Lesung sonst mit `TRANSPORT_NOT_SECURED`, auch bei einer Eignungsprüfung vor der ersten Freigabe, hält NET
+das in `securityFailure` fest (`SPEC-004`). Solange der Wert steht, ist das ein Anlass zur Eskalation (LH-FA-10.b). Er
+endet erst mit einer später begonnenen Lesung, die das Ziel über eine gesicherte Verbindung gelesen und `READ` geliefert
+hat, nicht schon, weil eine Lesung aus einem anderen Grund scheitert.
 
 Kann der Adapter nicht belegen, dass das Konto aus `probeSecrets` alles lesen darf, woraus er die Werte bildet, liefert
 er `UNREADABLE` mit `TARGET_ENVIRONMENT_UNREADABLE`, nie einen Wert, dem etwas fehlen kann (LH-FA-13.a, Schritt 1,
@@ -1940,7 +1949,7 @@ BindingRevision {
 }
 PendingApproval { approvedBy: PrincipalRef, newDeviation: Boolean }
 EnvironmentReading { startedAt: Instant, result: MATCH | DEVIATION | UNREADABLE, code: ErrorCode? }
-SecurityFailure { code: ErrorCode, since: Instant, lastStartedAt: Instant }
+SecurityFailure { since: Instant, lastStartedAt: Instant }
 WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: BindingScope, configDigest: Text?,
                       coordinationRef: Text?, source: Text }
 Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, targetEnvironment: Map<Text, Text>,
@@ -1980,8 +1989,8 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
 - `peerTrust` ist der zuletzt gelesene Wert aus `open-iam:SPEC-675` Nr. 5 f). Fehlt er, hält NET den ersten gelesenen
   ohne Meldung fest, nie einen aus dem Fall „Zuordnung fehlt“ (`SPEC-002`).
 - `securityFailure` steht, solange die Verbindung der Umgebungsabfrage nicht gesichert zustande kam (`SPEC-002`).
-  `since` ist der Beginn der ersten, `lastStartedAt` der Beginn der letzten so gescheiterten Lesung; `code` ist der Code
-  der letzten. Es gilt für die Bindung als Ganzes, auch ohne `current`. Mit der Stilllegung der Bindung entfällt es.
+  `since` ist der Beginn der ersten, `lastStartedAt` der Beginn der letzten so gescheiterten Lesung. Es gilt für die
+  Bindung als Ganzes, auch ohne `current`. Mit der Stilllegung der Bindung entfällt es.
 - `unsecuredClasses` nennt die Klassen der geltenden Fassung ohne gesicherten Entzug (`SPEC-047`). NET
   bestimmt sie bei jeder Übernahme einer Freigabe in derselben Transaktion, nach jedem Start und bei jedem Abgleich nach
   `SPEC-037` aus der gelesenen Bindung.
@@ -2127,8 +2136,12 @@ Die übrigen Abschnitte verweisen auf diese Regeln.
 | `absenceGrants = true` | sie sich leeren lässt: `presenceGrants` ist `false`, kein Feld in `keyFields` trägt `grants`, jedes andere Feld mit `grants` hat `removalGrants = NEVER` und `UPDATE` ist dafür ausführbar; trägt sie `membersGrant`, ist `memberRemovalGrants = NEVER` und `REMOVE_MEMBER` ausführbar |
 
 - Werte in `keyFields` ändert NET an einer Ressource nie; ein anderer Wert ist eine andere Ressource.
-- Fehlt der Nachweis der Zeitgrenze (`PTC-CT-28`) für `read`, ist keine Operation ausführbar und der Entzug keiner
-  Klasse gesichert.
+- Fehlt der Nachweis der Zeitgrenze (`PTC-CT-28`) für `read` oder ein Nachweis der Absicherung (`PTC-CT-29`,
+  `PTC-CT-30`), ist keine Operation ausführbar und der Entzug keiner Klasse gesichert.
+- Ohne Nachweis der Absicherung liest die BLF auch nicht: Es beginnt kein Bestandslauf, und Aufträge warten in
+  `RETRYABLE` mit `CAPABILITY_MISSING`, nie in `QUARANTINED` (`open-iam:SPEC-677` Nr. 2 a)). Sie laufen ohne `RESUME`
+  und ohne neue Fassung weiter, sobald die Installation mit dem Nachweis neu gestartet ist. Bis dahin sperrt der
+  Betreiber einen Zugriff, der enden muss, im Ziel.
 - NET führt die Klassen ohne gesicherten Entzug in `unsecuredClasses` (`SPEC-004`). Ist die Liste nicht leer, ruhen auch
   schon aufgezeichnete Erweiterungen der Bindung (`NET_REMOVAL_NOT_EVIDENCED`, `SPEC-037`), und NET eskaliert, wenn in
   einer dieser Klassen Zugriff besteht. Feiner als je Bindung lässt sich nicht zurückhalten.
@@ -2860,23 +2873,6 @@ ProtectiveMeasure {
 - `resource` und `desired` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die Aufbewahrung
   nach LH-FA-10.d.
 
-### SPEC-112 — Quelle der Absicherung für die Umgebungsabfrage
-
-Setzt der Consumer um.
-
-```text
-ProbeTransportSource { load(tenantId: TenantId, bindingId: Text): ProbeTransport? }
-ProbeTransport { tls: TransportSettings, sshPolicy: SshPolicy?, sshEndpoints: List<SshEndpoint> }
-```
-
-- `tls` ist die Einstellung, die für den Connector der Bindung gilt: je Parameter der Eintrag der Bindung, sonst der
-  globale, sonst die Voreinstellung; ebenso die Vertrauensanker (`open-iam:SPEC-678` Nr. 1, „TLS je Ziel“). Der Consumer
-  löst diese Rangfolge auf, weil NET die globalen Werte nicht kennt.
-- `sshPolicy` ist die Abweichung der Bindung für SSH. `sshEndpoints` nennt die Gegenstellen mit den Schlüsseln und
-  Stellen, die der Betreiber in der Zuordnung hinterlegt hat, und ist ohne SSH leer (`open-iam:SPEC-1005` Nr. 2 und 3).
-- Die Quelle liefert bei jedem Aufruf den dann geltenden Stand, auch für eine Bindung, die erst nach dem Start
-  entstanden ist, und für einen gewechselten Schlüssel ohne Neustart. NET speichert die Antwort nicht.
-
 ## 3. Defaults und Konstanten
 <!-- 
 Regeln dieser Sektion: Die ADR, die einen Wert festlegt, deklariert das
@@ -2962,7 +2958,6 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-099` | `EXPOSURE_CHANGED` | Nachweis oder Risikoentscheidung nennt nicht den aktuellen Stand der Exposition (`SPEC-091`) | Abweisen, Stand neu vorlegen |
 | `SPEC-100` | `ORDER_DECISION_NOT_OFFERED` | `RESUME` oder `DISCARD` ist für den Auftrag nicht zulässig (LH-FA-10.c) | Entscheidung abweisen, nicht an die BLF geben |
 | `SPEC-101` | `EVIDENCE_INVALID` | Zu einem Ereignis der Audit-Kette fehlt der Nachweis, oder er passt nicht zur `recordId` (LH-FA-10.d) | Anzeigen und eskalieren |
-| `SPEC-111` | `PEER_TRUST_MISMATCH` | Die Umgebungsabfrage und der Connector würden dem Ziel nach verschiedenen Angaben vertrauen (`SPEC-002`) | Keine Verbindung aufbauen, Lesung als `UNREADABLE` werten, eskalieren |
 
 ## 5. Metriken und Tracing-Felder
 
@@ -2984,8 +2979,8 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
-| `SPEC-012` | `blf-provisioning-api` | open-iam `c18092bcb` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `c18092bcb` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-012` | `blf-provisioning-api` | open-iam `98d99ef85` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
+| `SPEC-039` | `blf-api` | open-iam `98d99ef85` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
 diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -3001,8 +2996,6 @@ eigene Auftragslogik (LH-FA-12).
 | ID | Fehlende Fähigkeit | Betroffen | Bis dahin |
 | --- | --- | --- | --- |
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
-| `SPEC-110` | Hinterlegte SSH-Schlüssel und geltende Einstellung zu TLS und SSH einer Bindung für eine eigene lesende Verbindung der Fachdomäne | `SPEC-002` | Der Consumer liefert sie NET über eine eigene Quelle (`SPEC-112`); NET vergleicht sie mit `peerTrust` |
-| `SPEC-113` | Abweisung eines Connectors oder seiner Operationen ohne `PTC-CT-29` bei TLS oder `PTC-CT-30` bei SSH | LH-FA-13.a, Schritt 1 | Der Consumer prüft beide Nachweise vor der Einbindung |
 | `SPEC-115` | Beleg des Leserechts bei jedem Lesen, auch innerhalb von `apply`: Ein Objekt, ein deklarierter Inhalt oder ein betroffener Teil, den das Konto nicht lesen darf, gilt nie als fehlend | LH-FA-05.a, LH-FA-09.c, LH-FA-13.a, Schritt 1 | Der Consumer prüft den Adapter mit einem eingeschränkten Konto; NET gibt einen Adapter ohne `readAccessChecked` nicht an die BLF weiter |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
@@ -3028,6 +3021,8 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-088` | Meldung, dass eine geführte Ressource Inhalte trägt, die ihre Klasse nicht deklariert | `open-iam:SPEC-678` Nr. 1, `open-iam:SPEC-679` Nr. 1 |
 | `SPEC-090` | Eigene Datensätze in der Rückfrage zu einer Abweichung in der übergebenen Transaktion lesen und schreiben | `open-iam:SPEC-446` Nr. 7 d), `open-iam:SPEC-679` Nr. 1 |
 | `SPEC-108` | `RESUME` bei jedem Code und für einen überholten Auftrag | `open-iam:SPEC-677` Nr. 5 |
+| `SPEC-110` | Geltende Absicherung für TLS und SSH einer Bindung für eine eigene lesende Verbindung der Fachdomäne | `open-iam:SPEC-675` Nr. 5 g) |
+| `SPEC-113` | Abweisung eines Connectors ohne `PTC-CT-29` oder `PTC-CT-30` | `open-iam:SPEC-678` Nr. 1 |
 
 ## 7. Festlegungen der Harness-Werkzeuge
 
@@ -3081,3 +3076,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-24 | Schreiben und Entziehen nur mit Nachweis der Zeitgrenze                         |
 | 2026-12-24 | Absicherung der Verbindung je Bindung, Verwerfen ohne Verlust eines Entzugs     |
 | 2026-12-24 | Nicht deklarierte Inhalte, Befund in der Rückfrage, `RESUME` ohne Abweisung     |
+| 2026-12-24 | Absicherung der Umgebungsabfrage aus der BLF, Folge fehlender Nachweise dazu    |
