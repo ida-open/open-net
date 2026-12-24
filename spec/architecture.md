@@ -34,9 +34,9 @@ berührt; sie ist **keine** Anforderung. Gezählt wird fortlaufend je Datei —
 -->
 
 Ein Pfeil heißt „hängt ab von“. Der Übersicht halber fehlen die Kanten zum Netzwerkmodell, das alle fachlichen
-Komponenten nutzen, die zu den Anwendungsports, die `ARC-003` bis `ARC-009` und `ARC-022` nutzen oder umsetzen, die zu
-den Auditnachweisen, die `ARC-003` bis `ARC-009` und `ARC-022` schreiben, und die der Einbindung, die alle Bausteine des
-Kerns kennt.
+Komponenten nutzen, die zu den Anwendungsports, die `ARC-003` bis `ARC-009`, `ARC-022` und `ARC-023` nutzen oder
+umsetzen, die zu den Auditnachweisen, die `ARC-003` bis `ARC-009` und `ARC-022` schreiben, und die der Einbindung, die
+alle Bausteine des Kerns kennt.
 
 ```mermaid
 flowchart TB
@@ -111,12 +111,12 @@ flowchart TB
 | `ARC-008` | Provisionierungsanbindung | Einzige Stelle, die mit der BLF-Provisionierung spricht: erfasst Bedarfe, legt Bindungen vor und gibt sie frei, liest Ressourcen und Aufträge, stößt Bestandsläufe an, erteilt Löschvorgaben, hält Erweiterungen zurück und bestätigt die Umgebung, gibt die Restore-Sperre frei, reicht Entscheidungen über Aufträge weiter und beantwortet die Rückfragen der BLF, ohne einen eigenen Stand dazu zu führen (LH-FA-09, LH-FA-11, LH-FA-12) |
 | `ARC-009` | Betriebssicht | Bildet den Gesamtstatus einer Berechtigung (LH-FA-05) und die Isolationsaussage einer Bindung (LH-FA-09.c), zeigt Aufträge, Abweichungen, verbleibende Exposition und Alter der Beobachtungen, führt offene Expositionen mit Nachweisen des Betreibers und Risikoentscheidungen, nimmt Betriebsentscheidungen entgegen, misst die Betriebsgrenzen und eskaliert: bildet Meldungen aus dem Stand der übrigen Komponenten und stellt sie über `ARC-010` zu (LH-FA-10, LH-QA-06, LH-QA-08) |
 | `ARC-010` | Anwendungsports | Öffentliche Schnittstellen, über die die Anwendung Open NET aufruft, und solche, die sie selbst umsetzt: Eskalationsweg (`ARC-020`) und Speicher des Verengungsprotokolls (`ARC-021`) |
-| `ARC-011` | Einbindung | Stellt der Anwendung die Bausteine von Open NET für ihre Komposition bereit, nimmt dabei die Adapter mit ihren Zeitgrenzen entgegen, prüft ihre Netzwerkprofile, gibt nur passende Connectoren mit unveränderten Zeitgrenzen für die BLF heraus, reicht die Zeitgrenzen an `ARC-007` für die Umgebungsabfrage weiter und stellt die Quelle der Bindungskonfiguration bereit (LH-FA-13.a, Schritte 1 und 2); nimmt an der BLF-Initialisierung teil und nennt dort die Ports, ohne die Open NET nicht betriebsbereit ist (LH-FA-12) |
+| `ARC-011` | Einbindung | Stellt der Anwendung die Bausteine von Open NET für ihre Komposition bereit, nimmt dabei die Adapter mit ihren Zeitgrenzen und die Betriebsstellen für `ARC-009` entgegen, prüft ihre Netzwerkprofile, gibt nur passende Connectoren mit unveränderten Zeitgrenzen für die BLF heraus, reicht die Zeitgrenzen an `ARC-007` für die Umgebungsabfrage weiter und stellt die Quelle der Bindungskonfiguration bereit (LH-FA-13.a, Schritte 1 und 2); nimmt an der BLF-Initialisierung teil und nennt dort die Ports, ohne die Open NET nicht betriebsbereit ist (LH-FA-12) |
 | `ARC-012` | Zeitgesteuerte Arbeit | Stößt an, was ohne Aufruf der Anwendung fällig wird: Ablauf und Rezertifizierung von Freigaben, Ablauf offener Anträge, ausstehende Ableitungen, Gültigkeit von Zuordnungen, Umgebungslesungen, Bestandsläufe, Aufbau des Bedarfsbestands, ausstehende Löschvorgaben, Prüfung offener Entzüge, Abgleich der Ursachen für das Zurückhalten und danach das Nachholen nicht umgesetzter Freigaben und Anordnungen, nicht abgeschlossene Freigaben von Bindungen, nicht vollzogene Bindungssperren, Übertragung des Verengungsprotokolls, belegte Enden von Freigaben nach einem Restore, Feststellung offener Expositionen, Bildung, Zustellung und Wiederholung von Meldungen, Ablauf von Risikoentscheidungen und Entfernen abgelaufener Nachweise; arbeitet erst nach dem Startsignal der BLF-Initialisierung und handelt je Mandant unter einer eigenen, vom BLF-Kern autorisierten technischen Identität (LH-QA-02) |
 | `ARC-013` | Testkit | Contract-Tests, mit denen ein Adapterprojekt seine Umsetzung unabhängig prüft (LH-FA-13, LH-QA-07) |
 | `ARC-014` | Simuliertes Netzwerkziel | Steuerbares Ziel mit Adapter für die Nachweise des Frameworks ohne Produktadapter (LH-QA-07) |
 | `ARC-022` | Verengungsprotokoll | Hält jede Verengung fest und überträgt sie in den Speicher außerhalb des Restore-Bereichs, vergleicht beide nach jeder Initialisierung, führt je Mandant, ob er geprüft ist, und nimmt die Bestätigung entgegen (LH-FA-11) |
-| `ARC-023` | Auditnachweise | Schreibt zu jedem auditierten Vorgang einen Nachweis und das Ereignis in die Audit-Kette des BLF-Kerns, bildet die Kennung aus dem Inhalt, liest beide für berechtigte Personen, prüft sie gegeneinander und entfernt abgelaufene (LH-FA-10, LH-QA-09) |
+| `ARC-023` | Auditnachweise | Schreibt zu jedem auditierten Vorgang einen Nachweis und das Ereignis in die Audit-Kette des BLF-Kerns, bildet die Kennung aus dem Inhalt, vermerkt einmalige Ereignisse, die `ARC-009` zu melden hat (`SPEC-105`), liest beide für berechtigte Personen, prüft sie gegeneinander und entfernt abgelaufene (LH-FA-10, LH-QA-09) |
 
 ## 2. Schichten und Constraints
 
@@ -174,7 +174,7 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-007` | `ARC-008` | Bestandslauf starten; Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
 | `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten, jeweils nur für diesen Grund (`SPEC-037`) |
 | `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |
-| `ARC-007` | `ARC-009` | Vor einer Stilllegung mit Rest die offenen Expositionen der Bindung feststellen; bei einer Ablösung sie in derselben Transaktion der neuen Bindung zuordnen (LH-FA-10.a) |
+| `ARC-007` | `ARC-009` | Vor einer Stilllegung und vor einer Fassung mit weniger Klassen oder Teilen die offenen Expositionen der Bindung feststellen; bei einer Ablösung sie in derselben Transaktion der neuen Bindung zuordnen (LH-FA-10.a) |
 
 **Rückfragen der BLF.** `ARC-008` nimmt sie entgegen und fragt bei jeder die Komponente, die den Stand führt:
 
@@ -642,7 +642,7 @@ Initialisierung.
 | Fehlen eines Objekts ist nicht sicher feststellbar | `ARC-016` lässt den Entzug offen, `ARC-009` zeigt ihn und nimmt die Bestätigung zweier Personen entgegen, `ARC-008` gibt sie weiter (LH-FA-05.a) | Ressource, beide Personen |
 | Entzug scheitert dauerhaft | `ARC-009` hält die Exposition offen, eskaliert und verlangt eine Entscheidung, `ARC-008` gibt sie an die BLF weiter | Exposition, Ursache, Zustellversuche |
 | Betriebsgrenze überschritten | `ARC-009` macht die Überschreitung sichtbar und eskaliert | Grenze, Messwert |
-| Zustellung der Eskalation scheitert | `ARC-009` zeigt die Meldung als nicht zugestellt, `ARC-012` stößt sie erneut an, bis der Weg sie annimmt; die Exposition bleibt offen (LH-FA-10.b) | Meldung, Zustellversuche, Code des Wegs |
+| Zustellung der Eskalation scheitert | `ARC-009` zeigt die Meldung als nicht zugestellt, `ARC-012` stößt sie erneut an, bis der Weg sie annimmt; ein Aufruf ohne Antwort gilt nach Ablauf der Frist als gescheitert und hält andere Empfänger nicht auf; die Exposition bleibt offen (LH-FA-10.b) | Meldung, Zustellversuche, Code des Wegs |
 | Unberechtigte oder nicht zulässige Entscheidung über einen Auftrag | `ARC-009` weist sie ab, der Auftrag bleibt unverändert; die BLF prüft die Berechtigung über `ARC-008` erneut (LH-FA-10.c) | Code, Auftrag, Person |
 | BLF führt eine Ressource nicht mehr, deren Entzug nicht belegt ist | `ARC-009` hält die Exposition offen, bis zwei Personen die Prüfung des Ziels belegen (LH-FA-10.a) | Ressource, beide Personen |
 | Auditnachweis fehlt oder passt nicht zu seinem Ereignis | `ARC-023` stellt es beim Prüfen fest, `ARC-009` zeigt es und eskaliert (LH-FA-10.d) | Code, Kennung des Ereignisses |
@@ -672,8 +672,8 @@ Ausgang; `modul-03-spec.md` §Ziel-Form: Architektur-Sicht).
 
 | Grenze | Außen | Innen | Was kreuzt |
 | --- | --- | --- | --- |
-| `ARC-010` | Anwendung und die Personen, für die sie handelt | `ARC-003` bis `ARC-009`, `ARC-022` | Anträge, Entscheidungen und Abfragen mit Mandant und Sicherheitskontext; Kundenregeln als Daten, nie als Code |
-| `ARC-011` | Anwendung und Betreiber, die die Komposition bilden | `ARC-007` | Auswahl der Adapter und ihre Zeitgrenzen |
+| `ARC-010` | Anwendung und die Personen, für die sie handelt | `ARC-003` bis `ARC-009`, `ARC-022`, `ARC-023` | Anträge, Entscheidungen und Abfragen mit Mandant und Sicherheitskontext; Kundenregeln als Daten, nie als Code |
+| `ARC-011` | Anwendung und Betreiber, die die Komposition bilden | `ARC-007` | Auswahl der Adapter und ihre Zeitgrenzen, Betriebsstelle je Mandant und der Installation (LH-FA-10.b) |
 | `ARC-016` | Betreiber | BLF-Provisionierung | Nachweise zu den Garantien des Connectors, Abgrenzung der Verwaltungsbereiche, Zuordnung der Zugangsdaten je Bindung; alles prüft die BLF |
 | `ARC-017` | Adapterprojekt | `ARC-007`, `ARC-011` | Netzwerkprofil als Selbstauskunft, gelesene Zielumgebung |
 | `ARC-018` | Zielsystem | `ARC-017` | Zielzustand, Fremdbestand und Umgebungswerte nach innen; Vorgaben nach außen |
