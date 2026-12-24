@@ -635,6 +635,7 @@ Initialisierung.
 | Zeitgrenzen eines Adapters sind ungültig oder zusammen nicht kleiner als die Lease | `ARC-016` beendet die Initialisierung; die ganze Installation wird nicht betriebsbereit (LH-FA-13.a, Schritt 1) | Code der BLF, Name des Werts |
 | Angaben zur Absicherung einer Verbindung sind unzulässig | `ARC-016` beendet die Initialisierung; die ganze Installation wird nicht betriebsbereit (LH-FA-13.a, Schritt 1) | Code der BLF, Bindung |
 | Verbindung zum Ziel ist nicht gesichert | `ARC-016` lässt Aufträge warten, auch einen Entzug; `ARC-009` zeigt die Exposition und eskaliert sofort (LH-FA-05.a) | Code, Bindung, Ressource |
+| Connector kann sein Leserecht im Ziel nicht belegen | `ARC-016` wertet die Regel als nicht lesbar und ändert sie nicht, auch nicht für einen Entzug; `ARC-009` zeigt die Exposition und eskaliert (LH-FA-13.a, Schritt 1) | Code und Grund der BLF, Bindung, Ressource |
 | Nachweis der Absicherung eines Adapters fehlt | `ARC-016` verweigert die Freigabe; bei einer freigegebenen Bindung ruft sie den Connector nicht auf, auch nicht für einen Entzug, und `ARC-009` zeigt die Exposition und eskaliert (`SPEC-047`) | Code der BLF, Bindung |
 | Verlangter Port fehlt in der Komposition | `ARC-011` meldet ihn bei der Initialisierung; die Installation wird nicht betriebsbereit | Name des Ports |
 | Nachweis der Schreibverantwortung fehlt oder gilt nicht | `ARC-007` verweigert die Freigabe. Entfällt er später, hält `ARC-016` Erweiterungen zurück, und `ARC-006` zeichnet nur noch Entzüge und Verengungen auf (`SPEC-047`) | Code, Bindung |
