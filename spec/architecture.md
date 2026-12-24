@@ -1,6 +1,6 @@
 # Architektur — Open NET
 
-**Status:** Aktiv. **Letzte Änderung:** 2026-12-23.
+**Status:** Aktiv. **Letzte Änderung:** 2026-12-24.
 <!-- 
 **Rolle:** Sicht-Stratum — *keine* eigenen Anforderungen, derivativ. Regeln:
 Baseline-Regelwerk `modul-03-spec.md` §Ziel-Form: Architektur-Sicht.
@@ -101,7 +101,7 @@ flowchart TB
 | --- | --- | --- |
 | `ARC-001` | Adaptervertrag | Was ein Adapter zusätzlich zum BLF-Connector liefert oder nutzt: Netzwerkprofil (`SPEC-001`), Umgebungsabfrage (`SPEC-002`), Fähigkeiten (`SPEC-003`), Quelle der Bindungskonfiguration (`SPEC-018`) |
 | `ARC-002` | Netzwerkmodell | Typen und Prüfungen für Endpunkte, Workloads, Dienste, Zonen, Kommunikationsparameter und Berechtigungen (LH-FA-01, LH-FA-02); ohne Ein- und Ausgabe |
-| `ARC-003` | Objekte und Zuordnungen | Führt Netzwerkobjekte und die versionierten Zuordnungen von Adressen und Selektoren mit Herkunft und Gültigkeit (LH-FA-01) |
+| `ARC-003` | Objekte und Zuordnungen | Führt Netzwerkobjekte, ihre versionierten Zuordnungen mit Herkunft und Gültigkeit, die Sperren daran und die zugelassenen Quellen (LH-FA-01) |
 | `ARC-004` | Regeln und Abbildungen | Führt die deklarativen Kundenregeln, Prioritäten und Zielabbildungen, prüft sie und stellt Konflikte fest; aktiviert eine Änderung erst, wenn ihre Wirkung auf bestehende Freigaben ermittelt und eine Erweiterung genehmigt ist (LH-FA-03, LH-QA-01) |
 | `ARC-005` | Governance | Antrag, Genehmigung, Befristung, Widerruf, Rezertifizierung und Notfallentzug von Berechtigungen, mit Funktionstrennung (LH-FA-04) |
 | `ARC-006` | Sollzustand | Leitet aus gültigen Freigaben die Bedarfe je Zielressource ab, prüft sie gegen Bindung und Netzwerkprofil und erkennt unsichere Zwischenzustände; bildet Schutzmaßnahmen, ermittelt vorab die Wirkung geänderter Regeln und stellt den vollständigen Bedarfsbestand für die BLF zusammen (LH-FA-03, LH-FA-05, LH-FA-06) |
@@ -163,7 +163,8 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | --- | --- | --- |
 | `ARC-003`, `ARC-004`, `ARC-005` | `ARC-006` | Freigabe, Regel oder Zuordnung ist geändert; `ARC-006` leitet neu ab |
 | `ARC-007` | `ARC-006` | Abgleich einer Bindung ist abgeschlossen, auch nach einem Start; `ARC-006` leitet gültige Freigaben und Anordnungen neu ab, zu denen ein Bedarf nicht aufgezeichnet ist (`SPEC-047`) |
-| `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
+| `ARC-003`, `ARC-004` | `ARC-006` | Vorschau vor der Aktivierung einer Regel oder Quelle: Welche Freigaben betrifft die Änderung, und erweitert sie Zugriff? |
+| `ARC-005` | `ARC-006` | Prüfung vor Vorlage und Genehmigung: Welchen Umfang hat die Berechtigung jetzt, und liegt sie in den Grenzen (LH-FA-02.a)? |
 | `ARC-006` | `ARC-008` | Bedarf entsteht oder entfällt, Schutzmaßnahme und ihr Wechsel auf die ganze Ressource, Löschvorgabe, vollständiger Bedarfsbestand |
 | `ARC-007` | `ARC-008` | Vorlage, Freigabe, Sperre und Stilllegung einer Bindung, Bestätigung der gelesenen Umgebung, jede Änderung des eigenen Stands, aus der eine Ursache zum Zurückhalten folgt oder endet (`SPEC-037`) |
 | `ARC-022` | `ARC-008` | Ergebnis des Vergleichs nach jedem Start und jeder spätere Wechsel des Prüfzustands: Erweiterungen aller Bindungen des Mandanten fortsetzen oder weiter zurückhalten, jeweils nur für diesen Grund (`SPEC-037`) |
@@ -192,10 +193,12 @@ aus `ARC-010` mit dem Speicher (`ARC-021`).
 
 **Transaktion.** Fachliche Änderung, abgeleitete Bedarfe und Auftragsabsicht entstehen in einer gemeinsamen Transaktion
 (LH-FA-06), dazu der Eintrag einer Verengung. Alle eigenen Datensätze führt Open NET über den Arbeitsbereich, den der
-BLF-Kern externen Modulen gibt (`SPEC-039`). Die Löschvorgabe an die BLF folgt unmittelbar danach in einer eigenen
-Transaktion (LH-FA-05.a). Auch Ursachen zum Zurückhalten folgen dem festgeschriebenen Stand von Open NET in einer
-eigenen Transaktion; ein wiederkehrender Abgleich holt Versäumtes nach (`SPEC-037`). Aufrufe an ein Zielsystem, auch die
-lesende Umgebungsabfrage, und an `ARC-021` liegen außerhalb jeder Transaktion.
+BLF-Kern externen Modulen gibt (`SPEC-039`). Scheitert die Ableitung zu einer verengten Zuordnung, schreibt `ARC-003`
+die Verengung allein fest, und `ARC-012` stößt die Ableitung erneut an (LH-FA-01.b). Die Löschvorgabe an die BLF folgt
+unmittelbar danach in einer eigenen Transaktion (LH-FA-05.a). Auch Ursachen zum Zurückhalten folgen dem
+festgeschriebenen Stand von Open NET in einer eigenen Transaktion; ein wiederkehrender Abgleich holt Versäumtes nach
+(`SPEC-037`). Aufrufe an ein Zielsystem, auch die lesende Umgebungsabfrage, und an `ARC-021` liegen außerhalb jeder
+Transaktion.
 
 ## 3. Externe Abhängigkeiten
 
@@ -211,7 +214,7 @@ System (Baseline-Regelwerk `grundlagen-source-precedence.md` §ID-Schema als Kla
 | `ARC-016` | BLF-Provisionierung | Bindungsbestand, Aufträge, Sperren, Zurückhalten von Erweiterungen, Verifikation, Bestandsaufnahme, Restore-Sperre (`SPEC-012`) | Pflicht für jede Zielausführung (LH-RB-02); kein Ersatz in Open NET |
 | `ARC-017` | Zielsystemadapter | Connector für die BLF, dazu Netzwerkprofil und Umgebungsabfrage nach `ARC-001` | Je `targetKind` genau einer; einzeln austauschbar (LH-FA-13.b) |
 | `ARC-018` | Zielsystem | Setzt die Netzwerkregeln durch; erreichbar allein über `ARC-017` | Je Bindung frei, soweit die Eignung nachgewiesen ist |
-| `ARC-019` | Quelle von Zuordnungen | Liefert Adressen und Selektoren zu Endpunkten mit Herkunft und Gültigkeit | Frei; die Anwendung bindet sie über `ARC-010` an |
+| `ARC-019` | Quelle von Zuordnungen | Liefert Adressen, Selektoren, Zugehörigkeiten und Durchsetzungsorte mit Herkunft und Gültigkeit und legt Objekte nach freigegebener Vorgabe an (`SPEC-050`) | Frei; die Anwendung bindet sie über `ARC-010` an |
 | `ARC-020` | Eskalationsweg | Stellt Meldungen an die verantwortliche Betriebsstelle zu | Frei; vom Betreiber konfiguriert |
 | `ARC-021` | Speicher des Verengungsprotokolls | Bewahrt die Einträge außerhalb des Restore-Bereichs auf (LH-FA-11) | Speicherprodukt frei; ohne lesbares Protokoll bleiben Erweiterungen zurückgehalten |
 
@@ -492,7 +495,7 @@ Netzwerkmetadaten (LH-FA-10, LH-QA-02, LH-QA-09). Die Codes stehen in Abschnitt 
 | Zuordnung mehrdeutig oder abgelaufen | `ARC-003` lässt sie keine Freigabe begründen, `ARC-006` leitet den Entzug ab, `ARC-009` zeigt die Exposition bis zum verifizierten Entzug (LH-FA-01.b) | Objekt, Herkunft, Gültigkeit |
 | Lieferung einer Quelle ist nicht zugelassen, veraltet oder lückenhaft | `ARC-003` weist sie ab oder führt nur ihre Enden aus und verlangt eine vollständige Lieferung, `ARC-009` eskaliert (LH-FA-01.a) | Code, Quelle, Nummer der Lieferung |
 | Quelle liefert nicht mehr | `ARC-012` stößt die Prüfung an, `ARC-009` warnt vor dem Ablauf, danach gilt die Zeile zur abgelaufenen Zuordnung | Quelle, letzte Bestätigung, Zahl der Freigaben |
-| Berechtigung ist ungültig oder überschreitet die Grenzen | `ARC-002` prüft sie, `ARC-005` speichert sie nicht; verengt `ARC-004` die Grenzen, lässt `ARC-006` die Bedarfe entfallen (LH-FA-02.a) | Code, Feld |
+| Berechtigung ist ungültig oder überschreitet die Grenzen | `ARC-005` prüft die Form mit `ARC-002`, `ARC-006` Objekte, Umfang und Grenzen; `ARC-005` speichert sie dann nicht; verengt `ARC-004` die Grenzen, lässt `ARC-006` die Bedarfe entfallen (LH-FA-02.a) | Code, Feld |
 | Widersprüchliche Regeln | `ARC-004` meldet den Konflikt, `ARC-006` zeichnet keine widersprüchliche Änderung auf; eine autorisierte Schutzmaßnahme zeichnet es auf | Regelversionen, betroffene Berechtigungen |
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
@@ -532,7 +535,7 @@ Ausgang; `modul-03-spec.md` §Ziel-Form: Architektur-Sicht).
 | `ARC-016` | Betreiber | BLF-Provisionierung | Nachweise zu den Garantien des Connectors, Abgrenzung der Verwaltungsbereiche, Zuordnung der Zugangsdaten je Bindung; alles prüft die BLF |
 | `ARC-017` | Adapterprojekt | `ARC-007`, `ARC-011` | Netzwerkprofil als Selbstauskunft, gelesene Zielumgebung |
 | `ARC-018` | Zielsystem | `ARC-017` | Zielzustand, Fremdbestand und Umgebungswerte nach innen; Vorgaben nach außen |
-| `ARC-019` | Quelle von Zuordnungen | `ARC-003` | Adressen und Selektoren mit Herkunft und Gültigkeit |
+| `ARC-019` | Quelle von Zuordnungen | `ARC-003` | Adressen, Selektoren, Zugehörigkeiten, Durchsetzungsorte und neue Objekte mit Herkunft und Gültigkeit, nur im bestätigten Verwaltungsbereich der Quelle |
 | `ARC-020` | Betriebsstelle | `ARC-009` | Eskalationen mit minimierten Netzwerkmetadaten nach außen |
 | `ARC-021` | Speicher außerhalb des Restore-Bereichs | `ARC-022` | Einträge nach `SPEC-033` mit Mandant, Objektkennung, Art und Zeitpunkt; sie entscheiden, ob Erweiterungen eines Mandanten ruhen |
 
