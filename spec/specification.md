@@ -597,13 +597,18 @@ oder das Löschen verifiziert ist (`open-iam:SPEC-677` Nr. 4). So lange zeigt NE
   derselben Ressource wartet dann mindestens, bis die Lease des laufenden Auftrags endet (`open-iam:SPEC-677` Nr. 1 e),
   `open-iam:SPEC-678` Nr. 1). War der Aufruf schon gesendet, gilt danach die Schreibsperre (`open-iam:SPEC-677` Nr. 3).
   NET zeigt den Zugriff als offene Exposition, bis „Wirksamer Umfang“ erfüllt ist.
-- **Verspätetes Senden:** Sendet ein hängender Adapter erst nach diesen Fristen, hält keine Sperre das auf, und ein
-  schon verifiziert entzogener Zugriff kann wieder öffnen. NET sieht das erst, wenn die BLF die Ressource erneut liest,
-  zeigt es dann als offene Exposition und eskaliert. Deshalb verlangt LH-FA-13.a, Schritt 1 den Nachweis `PTC-CT-28`.
-  Sieht NET an einer Ressource mit offenem Entzug einen Auftrag über seine Lesungen hinweg länger als `connect` und
-  `request` zusammen in `IN_PROGRESS`, eskaliert es mit dem Hinweis, dass der Adapter hängen kann. Das ist kein Beweis,
-  weil ein Auftrag mehrere Zielaufrufe enthalten darf. Welche Instanz betroffen ist, nennt der Vertrag nicht; der
-  Betreiber beendet im Zweifel alle.
+- **Verspätetes Senden:** Ein Adapter darf nach Ablauf beider Zeitgrenzen nichts mehr senden; er prüft das unmittelbar
+  vor jedem schreibenden Aufruf (`open-iam:SPEC-678` Nr. 1). Ohne den Nachweis dafür (`PTC-CT-28`) führt die BLF die
+  Operation nicht aus (LH-FA-13.a, Schritt 1). Sendet ein Adapter trotzdem erst nach den Fristen, hält keine Sperre das
+  auf, und ein schon verifiziert entzogener Zugriff kann wieder öffnen. Möglich bleibt das auch mit Nachweis, wenn der
+  Prozess zwischen Prüfung und Senden oder die ganze Maschine steht. Der Auftrag des Entzugs bleibt dann `VERIFIED`;
+  erst ein Bestandslauf zeigt die Abweichung. NET zeigt sie als offene Exposition und eskaliert. Sieht NET an einer
+  Ressource mit offenem Entzug einen Auftrag über seine Lesungen hinweg länger als `connect` und `request` zusammen in
+  `IN_PROGRESS`, eskaliert es mit dem Hinweis, dass der Adapter hängen kann. Das ist kein Beweis, weil ein Auftrag
+  mehrere Zielaufrufe enthalten darf. Übernimmt eine andere Instanz den Auftrag nach dem Ende der Lease, nennt das Log
+  der BLF die hängende (`lease_owner`), und `blf.provisioning.lease.lost` steigt (`open-iam:SPEC-119` Nr. 3,
+  `open-iam:SPEC-1008`). NET verweist in der Eskalation darauf. Der Betreiber beendet diese Instanz, ohne einen solchen
+  Eintrag im Zweifel alle.
 - **Grenze:** Einen Fehlversuch, den die BLF zwischen zwei Lesungen selbst wiederholt hat, meldet NET nicht.
 
 **Ungeklärtes Fehlen:** Mit `absenceUnconfirmed` meldet die BLF, dass sie das Fehlen eines Objekts nicht sicher
@@ -1329,8 +1334,10 @@ Fehler-Code (§4). **Schritte:**
    Klassenpfad-Scan oder Service-Loader. Je `targetKind` ist genau ein Adapter eingebunden; er bedient alle Bindungen
    dieses Zieltyps.
    - **Einhaltung der Zeitgrenzen:** Der Consumer bindet nur einen Adapter ein, der `PTC-CT-28` für diese
-     `connectorVersion` bestanden hat (LH-FA-05.a, „Verspätetes Senden“). Weder NET noch die BLF weist einen Adapter
-     ohne diesen Nachweis ab.
+     `connectorVersion` und die verwendete Konfiguration bestanden hat (LH-FA-05.a, „Verspätetes Senden“). Fehlt der
+     Nachweis für eine Operation, gilt sie als nicht nachgewiesen, fehlt er für `read`, gilt das für jede
+     (`open-iam:SPEC-678` Nr. 1). Die BLF sendet sie dann nicht, auch keinen Entzug; was daraus folgt, sagt `SPEC-047`.
+     Fehlt er nur für `list`, weist das niemand ab.
    - **Zeitgrenzen:** Der Consumer gibt je Adapter an, wie lange der Verbindungsaufbau und wie lange ein Zielaufruf
      höchstens dauert, bei Bedarf abweichend je Bindung (`timeouts` und `bindingTimeouts` in `open-iam:SPEC-678` Nr. 1).
      NET gibt die Werte unverändert an die BLF weiter und verwendet sie auch für die Umgebungsabfrage (`SPEC-002`).
@@ -1411,7 +1418,8 @@ Fehler-Code (§4). **Schritte:**
    - Vor dem Ende des Vergleichs nach LH-FA-11.a, Schritt 3 gibt NET keine Bindung frei.
    - NET zeigt der freigebenden Person auch `unprovenOperations`: je Klasse die freigegebenen Operationen, deren
      Nachweis fehlt (`open-iam:SPEC-675` Nr. 3), etwa weil der Adapter für eine Anlage `PTC-CT-14`, `PTC-CT-22` oder
-     `PTC-CT-24` oder für eine Änderung `PTC-CT-23` nicht bestanden hat. Eine Erweiterung läuft damit erst nach einer
+     `PTC-CT-24`, für eine Änderung `PTC-CT-23` oder für irgendeine Operation `PTC-CT-28` nicht bestanden hat. Fehlt
+     `PTC-CT-28` für `read`, nennt die Liste jede freigegebene Operation. Eine Erweiterung läuft damit erst nach einer
      neuen Fassung, ein Entzug erst, wenn der Nachweis vorliegt. Ist der Entzug einer Klasse nicht gesichert
      (`SPEC-047`), sei es mangels Nachweis oder wegen ihrer Deklaration, nennt NET die fehlende Bedingung und sagt der
      freigebenden Person, dass nach der Freigabe alle Erweiterungen der Bindung ruhen (`NET_REMOVAL_NOT_EVIDENCED`) und
@@ -1971,6 +1979,8 @@ Die übrigen Abschnitte verweisen auf diese Regeln.
 | `absenceGrants = true` | sie sich leeren lässt: `presenceGrants` ist `false`, kein Feld in `keyFields` trägt `grants`, jedes andere Feld mit `grants` hat `removalGrants = NEVER` und `UPDATE` ist dafür ausführbar; trägt sie `membersGrant`, ist `memberRemovalGrants = NEVER` und `REMOVE_MEMBER` ausführbar |
 
 - Werte in `keyFields` ändert NET an einer Ressource nie; ein anderer Wert ist eine andere Ressource.
+- Fehlt der Nachweis der Zeitgrenze (`PTC-CT-28`) für `read`, ist keine Operation ausführbar und der Entzug keiner
+  Klasse gesichert.
 - NET führt die Klassen ohne gesicherten Entzug in `unsecuredClasses` (`SPEC-004`). Ist die Liste nicht leer, ruhen auch
   schon aufgezeichnete Erweiterungen der Bindung (`NET_REMOVAL_NOT_EVIDENCED`, `SPEC-037`), und NET eskaliert, wenn in
   einer dieser Klassen Zugriff besteht. Feiner als je Bindung lässt sich nicht zurückhalten.
@@ -2793,10 +2803,12 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 | `SPEC-012` | `blf-provisioning-api` | open-iam `b883ad207` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
 | `SPEC-039` | `blf-api` | open-iam `b883ad207` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
-Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen
-den diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
-neuerer Stand wird vor Übernahme gegen alle `open-iam:`-Zitate dieser Datei gehalten. Bis zur Veröffentlichung kann NET
-keinen Auftrag über einen Adapter ausführen (LH-RB-02).
+Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
+diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Allein für
+die Folgen der Zeitgrenze und die verlorene Lease (`open-iam:SPEC-678` Nr. 1, `open-iam:SPEC-119` Nr. 3,
+`open-iam:SPEC-1008`) gilt open-iam `2764a9fac`; was dieser Stand sonst ändert, ist nicht übernommen. Ein neuerer Stand
+wird vor Übernahme gegen alle `open-iam:`-Zitate dieser Datei gehalten. Bis zur Veröffentlichung kann NET keinen Auftrag
+über einen Adapter ausführen (LH-RB-02).
 
 **Eigene Datensätze.** NET führt sie über `ModuleWorkspace` in eigenen Tabellen und schreibt sie in derselben
 Transaktion wie die Bedarfe (`open-iam:SPEC-446` Nr. 7). Einen anderen Weg zur Datenhaltung nutzt es nicht.
@@ -2881,3 +2893,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-24 | Zeitgrenzen je Adapter und Bindung, Abgleich mit dem Stand des BLF-Vertrags     |
 | 2026-12-24 | Bestandsläufe, Umgang mit Abweichungen und Isolationsaussage                  |
 | 2026-12-24 | Offene Exposition, Eskalation, Betriebssicht und Auditnachweise                 |
+| 2026-12-24 | Schreiben und Entziehen nur mit Nachweis der Zeitgrenze                         |
