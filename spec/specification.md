@@ -1107,9 +1107,12 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
   unmittelbar vor der Weitergabe erneut. Dann gibt die BLF nichts auf (`open-iam:SPEC-677` Nr. 5). Lebt keines von
   beiden, ordnet eine berechtigte Person zuerst den Entzug der ganzen Ressource an (LH-FA-04.a); bei `absenceGrants =
   true` lebt danach der Bedarf ohne erlaubende Inhalte. Legt NET ihn nicht an, weil die Ressource im Ziel noch nicht
-  vorhanden ist (LH-FA-04.a, „Noch nicht vorhandene Ressource“), gibt es dort nichts zu entziehen; dann bietet es
-  `DISCARD` auch ohne Bedarf an. An der Ressource darf kein jüngerer Auftrag mehr offen sein; über einen jüngeren in
-  `QUARANTINED` ist zuerst zu entscheiden. Nach einem Neustart bietet NET zuerst wieder `RESUME` an.
+  vorhanden ist (LH-FA-04.a, „Noch nicht vorhandene Ressource“), bietet es `DISCARD` ohne Bedarf nur an, wenn das Fehlen
+  belegt ist: Ein Lesen nach dem letzten Schreibaufruf hat die Ressource nicht gezeigt, `absenceUnconfirmed` ist falsch,
+  und die BLF nennt an ihr keine Schreibsperre. Ein Aufruf mit unbekanntem Ausgang könnte sonst später noch wirken. Bis
+  dahin bleibt der Auftrag stehen, und NET eskaliert ihn weiter. An der Ressource darf kein jüngerer Auftrag mehr offen
+  sein; über einen jüngeren in `QUARANTINED` ist zuerst zu entscheiden. Nach einem Neustart bietet NET zuerst wieder
+  `RESUME` an.
 - **Folge eines solchen `DISCARD`:** Die bisherigen Ursachen gelten weiter. Lebte kein solcher Bedarf oder entfällt der
   letzte zwischen der Prüfung und der Antwort der BLF, kann ein geschuldeter Entzug doch aufgegeben sein. NET prüft das
   nach der Antwort an seinem Bestand (`SPEC-107`). `NOT_MANAGED` (`SPEC-091`) gilt dann, wenn eine nach der Entscheidung
@@ -1792,22 +1795,27 @@ gemeinsames Verfahren oder keinen zulässigen Weg der Anmeldung. Ein nicht errei
 
 Davor vergleicht NET; es gilt der erste zutreffende Punkt:
 
-- **Zuordnung fehlt:** `accessId` ist leer, oder `findings` nennt `PORT_NOT_CONFIGURED`. NET vergleicht nichts, hält
-  `peerTrust` nicht fest, baut keine Verbindung auf und wertet die Lesung als `UNREADABLE` mit `BINDING_VIOLATION` oder
-  `PORT_NOT_CONFIGURED`. Es wiederholt sie mindestens alle `NET_HOLD_RECONCILE_INTERVAL`. Erweiterungen verzögert das
-  nicht zusätzlich: Ohne Zuordnung oder Connector schreibt auch die BLF nicht.
-- **Angaben fehlen:** Die Quelle liefert nichts oder scheitert, oder die Factory weist ihre Angaben ab. Die Lesung ist
-  `UNREADABLE` mit `TRANSPORT_CONFIGURATION_INVALID`.
+- **Zuordnung fehlt:** `accessId` ist leer, oder `findings` nennt `PORT_NOT_CONFIGURED`. Diese Instanz kann das Ziel
+  nicht lesen. Es findet keine Lesung statt: `lastReading`, `peerTrust` und `securityFailure` bleiben, wie sie sind,
+  damit sie den Stand einer anderen Instanz nicht überschreibt. Sie versucht es mindestens alle
+  `NET_HOLD_RECONCILE_INTERVAL` erneut. Eine Eignungsprüfung scheitert mit `BINDING_VIOLATION` oder
+  `PORT_NOT_CONFIGURED`. Ohne Zuordnung oder Connector schreibt auch die BLF nicht; liegt beides vor, ruhen
+  Erweiterungen nach einem Start noch bis zur nächsten Lesung.
+- **Angaben fehlen:** Die Quelle liefert nichts oder scheitert, NET kann einen Eintrag in `sshEndpoints` nicht nach
+  `open-iam:SPEC-1005` Nr. 3 lesen, oder die Factory weist eine Angabe ab. Die Lesung ist `UNREADABLE` mit
+  `TRANSPORT_CONFIGURATION_INVALID`.
 - **Angaben weichen ab:** NET bildet aus den Angaben der Quelle beide Prüfwerte nach der Vorschrift in
   `open-iam:SPEC-675` Nr. 5 f). Gleichen sie `peerTrust` nicht oder ist die Bindung nicht lesbar, baut NET keine
   Verbindung auf, und die Lesung ist `UNREADABLE` mit `PEER_TRUST_MISMATCH` (`SPEC-111`). So liest die Umgebungsabfrage
   nicht mit anderen Schlüsseln oder Ankern, als der Connector schreibt. Beim Wechsel eines SSH-Schlüssels stellt der
   Betreiber deshalb auch die Quelle innerhalb von `NET_ENVIRONMENT_MAX_AGE` um, sonst ruhen die Erweiterungen.
 
-Den Code hält NET in `lastReading` fest (`SPEC-004`). Solange dort `TRANSPORT_NOT_SECURED`,
-`TRANSPORT_CONFIGURATION_INVALID` oder `PEER_TRUST_MISMATCH` steht, ist das ein Anlass zur Eskalation (LH-FA-10.b). Der
-Vergleich umfasst die Prüfwerte, nicht die übrigen Einstellungen; dass diese denen des Connectors gleichen, verantwortet
-der Consumer.
+Endet eine Lesung mit `TRANSPORT_NOT_SECURED`, `TRANSPORT_CONFIGURATION_INVALID` oder `PEER_TRUST_MISMATCH`, auch bei
+einer Eignungsprüfung vor der ersten Freigabe, hält NET das in `securityFailure` fest (`SPEC-004`). Solange der Wert
+steht, ist das ein Anlass zur Eskalation (LH-FA-10.b). Er endet erst mit einer später begonnenen Lesung, die das Ziel
+über eine gesicherte Verbindung gelesen und `READ` geliefert hat, nicht schon, weil eine Lesung aus einem anderen Grund
+scheitert. Der Vergleich umfasst die Prüfwerte, nicht die übrigen Einstellungen; dass diese denen des Connectors
+gleichen, verantwortet der Consumer.
 
 `READ.values` enthält genau die Schlüssel aus `environmentKeys`; fehlt einer oder kommt einer hinzu, gilt das Ergebnis
 als `UNREADABLE`.
@@ -1857,7 +1865,8 @@ Führt NET je BLF-Bindung; die Bindung selbst ist das BLF-`TargetBinding`.
 NetBindingRecord {
   bindingId: Text, targetKind: Text, current: BindingRevision?, proposed: BindingRevision?,
   lastReading: EnvironmentReading?, confirmationRequired: Boolean, reassessedBy: Set<PrincipalRef>,
-  unsecuredClasses: Set<Text>, peerTrust: PeerTrust?, version: Long
+  unsecuredClasses: Set<Text>, peerTrust: PeerTrust?,
+  securityFailure: SecurityFailure?, version: Long
 }
 BindingRevision {
   connectorId: Text, connectorVersion: Text, scope: BindingScope, configDigest: Text?,
@@ -1867,6 +1876,7 @@ BindingRevision {
 }
 PendingApproval { approvedBy: PrincipalRef, newDeviation: Boolean }
 EnvironmentReading { startedAt: Instant, result: MATCH | DEVIATION | UNREADABLE, code: ErrorCode? }
+SecurityFailure { code: ErrorCode, since: Instant, lastStartedAt: Instant }
 WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: BindingScope, configDigest: Text?,
                       coordinationRef: Text?, source: Text }
 Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, targetEnvironment: Map<Text, Text>,
@@ -1905,6 +1915,9 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
   `DEVIATION` setzt `confirmationRequired` in derselben Transaktion, gleich welche Lesung zuletzt begann.
 - `peerTrust` ist der zuletzt gelesene Wert aus `open-iam:SPEC-675` Nr. 5 f). Fehlt er, hält NET den ersten gelesenen
   ohne Meldung fest, nie einen aus dem Fall „Zuordnung fehlt“ (`SPEC-002`).
+- `securityFailure` steht, solange die Verbindung der Umgebungsabfrage nicht gesichert zustande kam (`SPEC-002`).
+  `since` ist der Beginn der ersten, `lastStartedAt` der Beginn der letzten so gescheiterten Lesung; `code` ist der Code
+  der letzten. Es gilt für die Bindung als Ganzes, auch ohne `current`. Mit der Stilllegung der Bindung entfällt es.
 - `unsecuredClasses` nennt die Klassen der geltenden Fassung ohne gesicherten Entzug (`SPEC-047`). NET
   bestimmt sie bei jeder Übernahme einer Freigabe in derselben Transaktion, nach jedem Start und bei jedem Abgleich nach
   `SPEC-037` aus der gelesenen Bindung.

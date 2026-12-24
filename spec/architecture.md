@@ -110,7 +110,7 @@ flowchart TB
 | `ARC-007` | Zielbindung und Eignung | Führt Bindungsnachweis (`SPEC-004`) und Bindungskonfiguration, prüft Eignung und Schreibverantwortung, führt, in welchen Klassen der Entzug gesichert ist, liest und bewertet die Zielumgebung, veranlasst Bestandsläufe und führt ihre Aktualität und die Beurteilung fremder Objekte (LH-FA-07, LH-FA-08, LH-FA-09, LH-FA-13) |
 | `ARC-008` | Provisionierungsanbindung | Einzige Stelle, die mit der BLF-Provisionierung spricht: erfasst Bedarfe, legt Bindungen vor und gibt sie frei, liest Ressourcen und Aufträge, stößt Bestandsläufe an, erteilt Löschvorgaben, hält Erweiterungen zurück und bestätigt die Umgebung, gibt die Restore-Sperre frei, reicht Entscheidungen über Aufträge weiter und beantwortet die Rückfragen der BLF, ohne einen eigenen Stand dazu zu führen (LH-FA-09, LH-FA-11, LH-FA-12) |
 | `ARC-009` | Betriebssicht | Bildet den Gesamtstatus einer Berechtigung (LH-FA-05) und die Isolationsaussage einer Bindung (LH-FA-09.c), zeigt Aufträge, Abweichungen, verbleibende Exposition und Alter der Beobachtungen, führt offene Expositionen mit Nachweisen des Betreibers und Risikoentscheidungen, nimmt Betriebsentscheidungen entgegen, misst die Betriebsgrenzen und eskaliert: bildet Meldungen aus dem Stand der übrigen Komponenten und stellt sie über `ARC-010` zu (LH-FA-10, LH-QA-06, LH-QA-08) |
-| `ARC-010` | Anwendungsports | Öffentliche Schnittstellen, über die die Anwendung Open NET aufruft, und solche, die sie selbst umsetzt: Eskalationsweg (`ARC-020`) und Speicher des Verengungsprotokolls (`ARC-021`) |
+| `ARC-010` | Anwendungsports | Öffentliche Schnittstellen, über die die Anwendung Open NET aufruft, und solche, die sie selbst umsetzt: Eskalationsweg (`ARC-020`), Speicher des Verengungsprotokolls (`ARC-021`) und Quelle der Absicherung für die Umgebungsabfrage (`SPEC-112`) |
 | `ARC-011` | Einbindung | Stellt der Anwendung die Bausteine von Open NET für ihre Komposition bereit, nimmt dabei die Adapter mit ihren Zeitgrenzen, die Quelle der Absicherung für die Umgebungsabfrage (`SPEC-112`) und die Betriebsstellen für `ARC-009` entgegen, prüft ihre Netzwerkprofile, gibt nur passende Connectoren mit unveränderten Zeitgrenzen für die BLF heraus, reicht Zeitgrenzen und diese Quelle an `ARC-007` für die Umgebungsabfrage weiter und stellt die Quelle der Bindungskonfiguration bereit (LH-FA-13.a, Schritte 1 und 2); nimmt an der BLF-Initialisierung teil und nennt dort die Ports, ohne die Open NET nicht betriebsbereit ist (LH-FA-12) |
 | `ARC-012` | Zeitgesteuerte Arbeit | Stößt an, was ohne Aufruf der Anwendung fällig wird: Ablauf und Rezertifizierung von Freigaben, Ablauf offener Anträge, ausstehende Ableitungen, Gültigkeit von Zuordnungen, Umgebungslesungen, Bestandsläufe, Aufbau des Bedarfsbestands, ausstehende Löschvorgaben, Prüfung offener Entzüge, Abgleich der Ursachen für das Zurückhalten und danach das Nachholen nicht umgesetzter Freigaben und Anordnungen, nicht abgeschlossene Freigaben von Bindungen, nicht vollzogene Bindungssperren, Übertragung des Verengungsprotokolls, belegte Enden von Freigaben nach einem Restore, Feststellung offener Expositionen, Bildung, Zustellung und Wiederholung von Meldungen, Ablauf von Risikoentscheidungen und Entfernen abgelaufener Nachweise; arbeitet erst nach dem Startsignal der BLF-Initialisierung und handelt je Mandant unter einer eigenen, vom BLF-Kern autorisierten technischen Identität (LH-QA-02) |
 | `ARC-013` | Testkit | Contract-Tests, mit denen ein Adapterprojekt seine Umsetzung unabhängig prüft (LH-FA-13, LH-QA-07) |
@@ -401,7 +401,10 @@ sequenceDiagram
     Link->>Blf: Bindung lesen
     Blf-->>Link: Bindung
     Link-->>Bind: Prüfwerte
-    Bind->>Bind: mit den eigenen Angaben vergleichen (SPEC-002)
+    Bind->>Bind: Quelle der Absicherung fragen und vergleichen (SPEC-002)
+    break Zuordnung oder Angaben fehlen oder weichen ab
+        Bind->>Bind: Ziel nicht lesen, Grund festhalten (SPEC-004)
+    end
     Bind->>Probe: Zielumgebung lesen
     Probe-->>Bind: Werte
     Bind->>Bind: Eignung und Schreibverantwortung prüfen
@@ -418,7 +421,10 @@ sequenceDiagram
     Link->>Blf: Bindung lesen
     Blf-->>Link: Bindung
     Link-->>Bind: Prüfwerte
-    Bind->>Bind: mit den eigenen Angaben vergleichen (SPEC-002)
+    Bind->>Bind: Quelle der Absicherung fragen und vergleichen (SPEC-002)
+    break Zuordnung oder Angaben fehlen oder weichen ab
+        Bind->>Bind: Ziel nicht lesen, Grund festhalten (SPEC-004)
+    end
     Bind->>Probe: Zielumgebung erneut lesen
     Probe-->>Bind: Werte
     Bind->>Link: Umgebung bestätigt
@@ -457,7 +463,10 @@ sequenceDiagram
     Link->>Blf: Bindung lesen
     Blf-->>Link: Bindung
     Link-->>Bind: Prüfwerte
-    Bind->>Bind: mit den eigenen Angaben vergleichen (SPEC-002)
+    Bind->>Bind: Quelle der Absicherung fragen und vergleichen (SPEC-002)
+    break Zuordnung oder Angaben fehlen oder weichen ab
+        Bind->>Bind: Ziel nicht lesen, Grund festhalten (SPEC-004)
+    end
     Bind->>Probe: Zielumgebung lesen
     Probe-->>Bind: Werte oder nicht lesbar
     Bind->>Bind: mit freigegebener Umgebung vergleichen
