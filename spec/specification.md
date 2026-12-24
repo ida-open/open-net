@@ -80,9 +80,9 @@ Zuordnung“), oder auf einem dieser Wege:
 - Eine berechtigte Person verlangt das Ende (`endRequestedBy`), und eine zweite bestätigt es (`endConfirmedBy`). NET
   zeigt beiden, welche Zuordnungen dadurch wirksam werden und welche Freigaben Zugriff hinzugewinnen, auch noch nicht
   gültige. Bei einer Zuordnung, die eine zugelassene Quelle führt, lässt sich das Ende nur verlangen, wenn sie gerade
-  abgelaufen ist. Liefert die Quelle danach, bleibt das Verlangen bestehen: Eine zweite Person bestätigt es, oder eine
-  Person nimmt es zurück (`endWithdrawnBy`), und eine zweite bestätigt das (`endWithdrawalConfirmedBy`). Erst damit
-  löscht NET das Verlangen.
+  abgelaufen oder `unconfirmed` ist oder die Quelle den Wert nicht mehr nennen darf. Liefert die Quelle danach, bleibt
+  das Verlangen bestehen: Eine zweite Person bestätigt es, oder eine Person nimmt es zurück (`endWithdrawnBy`), und eine
+  zweite bestätigt das (`endWithdrawalConfirmedBy`). Erst damit löscht NET das Verlangen.
 
 Alles andere macht sie nur unwirksam: eine Sperre, das Verlangen einer einzelnen Person, der Ablauf, die
 Außerbetriebnahme eines Objekts, der Entzug des Vertrauens und ein Wechsel der Führung. Das wirkt sofort und öffnet
@@ -595,8 +595,8 @@ den Daten steht.
      auch sie betrifft.
    - Kein eigener Entscheid ist nötig, wenn die Datenhaltung ein anderes Objekt nicht enthält, wenn NET die Freigabe
      nach Schritt 4 beendet hat oder wenn eine Quelle die Zuordnung oder das Objekt verengt hatte (`origin = SOURCE`)
-     und nach dieser Initialisierung eine Lieferung mit `mode = FULL` angenommen ist, die nach LH-FA-01.a, Schritt 2
-     gilt.
+     und dieselbe Quelle nach dieser Initialisierung mit `mode = FULL` geliefert hat und diese Lieferung nach
+     LH-FA-01.a, Schritt 2 gilt.
    - NET legt je Zielbindung die Objekte vor, die der Bestand der BLF nicht kennt (LH-FA-08.a). Über jedes mit `OWN`
      entscheidet die Person nach LH-FA-05.a.
    - Der Betreiber weist je Zielbindung nach, dass er im Ziel geprüft hat, was seit der Sicherung angelegt wurde. Ohne
@@ -1461,9 +1461,10 @@ DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode
   `NET_SOURCE_CLOCK_TOLERANCE` (`SPEC-054`) in der Zukunft, gilt `ASSIGNMENT_INVALID` für die ganze Lieferung. Liegt er
   weniger weit in der Zukunft, zählt der Zeitpunkt des Eingangs.
 - **Bestätigen:** `mode = FULL` nennt alle Zuordnungen, die die Quelle führt. `mode = CHANGES` nennt nur Objekte und
-  Arten, deren Werte sich geändert haben, diese aber mit allen Werten. Beide bestätigen jede Zuordnung der Quelle, deren
-  Wert danach weiter genannt ist; ist `fullRequiredFrom` gesetzt, gilt LH-FA-01.a, Schritt 2. Eine Lieferung mit
-  `CHANGES` ohne Einträge bestätigt so den Stand.
+  Arten, deren Werte sich geändert haben, diese aber mit allen Werten. Beide bestätigen jede Zuordnung der Quelle, die
+  nach der Lieferung weder beendet noch `unconfirmed` ist; ein abgewiesener Wert verlängert also keine Frist. Ist
+  `fullRequiredFrom` gesetzt, gilt LH-FA-01.a, Schritt 2. Eine Lieferung mit `CHANGES` ohne Einträge bestätigt so den
+  Stand.
 
 ### SPEC-051 — Kommunikationsberechtigung
 
