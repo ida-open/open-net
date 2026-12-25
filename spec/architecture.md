@@ -187,13 +187,14 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | Darf die Restore-Sperre freigegeben werden? | `ARC-022`, nur für einen geprüften Mandanten (LH-FA-11.a), dazu die Autorisierung des BLF-Kerns (`ARC-015`) |
 
 **Stand der BLF.** Was `ARC-008` in der BLF liest, gibt es an die Komponente weiter, die den Stand führt: nicht
-nachgewiesene Operationen und Befunde einer Bindung an `ARC-007`, ebenso das Ergebnis eines Bestandslaufs mit den
-nicht geführten Objekten (`SPEC-080`, `SPEC-087`); den Ausgang eines Entzugs, vorgelegte Abweichungen und den Stand
-jeder Ressource nach einem Lauf an `ARC-006`. Dabei übersetzt es die Typen der BLF in eigene, damit `ARC-006` ohne sie
-auskommt. `ARC-009` bildet die Isolationsaussage aus dem, was `ARC-006` und `ARC-007` führen. `ARC-006` fragt vor
-jedem Bedarf, der etwas anlegt oder hinzufügt, und vor jeder Entscheidung über eine Abweichung bei `ARC-007`, was
-ausführbar ist und ob die Schreibverantwortung gilt (`SPEC-047`), und veranlasst dort nach einer Entscheidung einen
-Bestandslauf. Es ändert eine Schutzmaßnahme, deren Entzug am fehlenden Nachweis scheitert (LH-FA-04.a).
+nachgewiesene Operationen und Befunde einer Bindung an `ARC-007`, ebenso das Ergebnis eines Bestandslaufs mit den nicht
+geführten Objekten (`SPEC-080`, `SPEC-087`); den Ausgang eines Entzugs, vorgelegte Abweichungen, den Stand jeder
+Ressource mit nicht verifiziertem Bedarf oder Schreibsperre und den jeder Ressource nach einem Lauf an `ARC-006`. Dabei
+übersetzt es die Typen der BLF in eigene, damit `ARC-006` ohne sie auskommt. `ARC-009` bildet die Isolationsaussage aus
+dem, was `ARC-006` und `ARC-007` führen. `ARC-006` fragt vor jedem Bedarf, der etwas anlegt oder hinzufügt, und vor
+jeder Entscheidung über eine Abweichung bei `ARC-007`, was ausführbar ist und ob die Schreibverantwortung gilt
+(`SPEC-047`), und veranlasst dort nach einer Entscheidung einen Bestandslauf. Es ändert eine Schutzmaßnahme, deren
+Entzug am fehlenden Nachweis scheitert (LH-FA-04.a).
 
 **Verengungsprotokoll.** `ARC-003`, `ARC-004`, `ARC-005` und `ARC-007` melden jede Verengung ihres Bestands in deren
 Transaktion an `ARC-022`, eine Sperre oder Stilllegung einer Bindung schon davor (LH-FA-11.a). Die Anordnung einer
