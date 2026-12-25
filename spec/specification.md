@@ -1923,11 +1923,18 @@ Schreibverantwortung (LH-FA-08).
 
 **Gleichzeitige Arbeit:** Jeder Prozess führt die zeitgesteuerte Arbeit von NET aus. Jede Änderung eines eigenen
 Datensatzes nennt den Stand, den sie gelesen hat. Hat ihn inzwischen ein anderer Vorgang geändert, wird die Transaktion
-ganz verworfen, und die Arbeit beginnt mit dem neuen Stand von vorn. Eine Verengung wiederholt NET dabei immer von
-selbst, auch wenn eine Person sie verlangt hat, etwa einen Widerruf oder Notfallentzug; er gilt auch für den neuen
-Stand. Jede andere Entscheidung einer Person wiederholt es nicht, sondern zeigt den neuen Stand. Scheitert eine Arbeit
-in einem Mandanten, laufen die übrigen Mandanten und Arbeiten weiter; die gescheiterte beginnt mit ihrem nächsten
-Durchlauf erneut (`SPEC-151`).
+ganz verworfen, und die Arbeit beginnt mit dem neuen Stand von vorn. Für die Entscheidung einer Person gilt dabei:
+
+- Ein Widerruf, ein anderes Ende und ein Notfallentzug werden immer von selbst wiederholt. Sie beenden den Zugriff auch
+  auf dem neuen Stand.
+- Eine andere Verengung stuft NET am neuen Stand neu ein (LH-FA-02.a, „Geänderte Berechtigung“). Ist sie auch dort eine
+  reine Verengung, wird sie wiederholt. Sonst würde sie etwas zurückbringen, das eine andere Person gerade entzogen hat:
+  Verengt eine auf Port 80 und eine andere zugleich auf Port 443, setzt sich nur die erste durch. NET weist die zweite
+  ab und zeigt den neuen Stand.
+- Jede weitere Entscheidung weist NET ab und zeigt den neuen Stand.
+
+Scheitert eine Arbeit in einem Mandanten, laufen die übrigen Mandanten und Arbeiten weiter; die gescheiterte beginnt mit
+ihrem nächsten Durchlauf erneut (`SPEC-151`).
 
 **Keine zweite Auftragsmaschine:** NET führt Freigaben, leitet Bedarfe ab und entscheidet über Abweichungen. Reihenfolge
 innerhalb einer Ressource, Wiederholung, Schreibsperre, Verifikation und Wiederaufnahme liegen allein in der BLF. Die
@@ -2633,6 +2640,8 @@ Ein Nachweis zu `ISOLATION_DEFAULT_DENY` zählt nur mit `isolation` (`SPEC-004`)
   einer Interfacegruppe, an der eine Regel hängt. Jede Art ist als Klasse der Bindung angegeben (`readClass`) oder als
   Schlüssel in `environmentKeys` des Profils (`environmentKey`). Die Liste nennt mindestens jede Klasse der Bindung, die
   `presenceGrants`, `membersGrant` oder ein Feld mit `grants` trägt; sonst zählt der Nachweis nicht.
+- **Vollständigkeit begründet:** `completenessSource` ist nicht leer. Es nennt das Dokument, das begründet, dass
+  `openingKinds` keine Art und `contentsObservable` keinen Inhalt auslässt (`SPEC-137`).
 - **Isolierende Klassen bekannt:** Bei `removalMayExpose = true` nennt `isolatingClasses` mindestens eine Klasse der
   Bindung mit `absenceGrants = true`. Je Klasse nennt es die Richtungen, in denen eine ihrer Regeln isolieren kann, und
   allein die Adressfamilien, in denen jede ihrer Regeln in diesen Richtungen isoliert.
@@ -2665,7 +2674,7 @@ Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, ta
            configDigest: Text?, bindingId: Text?, validUntil: Instant?, isolation: IsolationEvidence?,
            terminatingOperations: Map<Text, Set<Operation>>, pairedClasses: Set<Text>,
            soleFamily: Boolean, source: Text }
-IsolationEvidence { contentsObservable: Boolean, openingKinds: List<OpeningKind>,
+IsolationEvidence { contentsObservable: Boolean, completenessSource: Text, openingKinds: List<OpeningKind>,
                     isolatingClasses: List<IsolatingClass>, addressFamilies: Set<IPV4 | IPV6> }
 OpeningKind { name: Text, readClass: Text?, environmentKey: Text? }
 IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies: Set<IPV4 | IPV6> }
@@ -2822,7 +2831,8 @@ NarrowingEntry {
 TenantCheck {
   tenantId: TenantId, lastUncheckedAt: Instant?,
   reasons: Set<RESTORE | REPAIR | UNKNOWN_ENTRY | MISSING_ENTRY | UNREADABLE | DISABLED>,
-  openRepairId: Text?, confirmedRepairId: Text?, openRestoreId: Text?, confirmedRestoreId: Text?, version: Long
+  openRepairId: Text?, confirmedRepairId: Text?, openRestoreId: Text?, confirmedRestoreId: Text?,
+  measuredFrom: Instant?, version: Long
 }
 ArchiveRepairNotice { repairId: Text, tenants: Set<TenantId> }
 ```
@@ -2833,6 +2843,8 @@ ArchiveRepairNotice { repairId: Text, tenants: Set<TenantId> }
 - `lastUncheckedAt` ist der Zeitpunkt der letzten Initialisierung, die den Mandanten als ungeprüft festgestellt hat. Die
   Bestätigung nach Schritt 5 leert `reasons`; `lastUncheckedAt` bleibt, weil ältere Genehmigungen und Beurteilungen
   daran gemessen werden (LH-FA-11.a, Schritt 5).
+- `measuredFrom` ist der Zeitpunkt, zu dem `reasons` zuletzt von leer auf nicht leer wechselte. Die Betriebsgrenzen
+  zählen keinen Vorgang ab einem früheren (`SPEC-135`).
 - **Angaben des Betreibers:** Weicht `confirmedRepairId` von der `repairId` einer Angabe ab, die den Mandanten nennt,
   setzt NET mit dem Grund `REPAIR` auch `openRepairId`. Ebenso verfährt es bei einem angegebenen Restore mit `RESTORE`,
   `openRestoreId` und `confirmedRestoreId`. Die Bestätigung übernimmt beide offenen Kennungen als bestätigt. Ein
@@ -3796,8 +3808,8 @@ DeliveryResult = ACCEPTED | FAILED { code: Text }
 - Mit jeder Änderung und jeder Erinnerung vergibt NET eine neue zufällige `deliveryId` und setzt `changedAt`. So
   wiederholt auch ein Restore keine für einen anderen Inhalt. Zugestellt ist die Meldung, wenn `deliveredId` gleich
   `deliveryId` ist. Eine ältere, nicht zugestellte Fassung holt NET nicht nach.
-- `limit` und `measured` stehen nur bei einer Überschreitung nach `SPEC-135`, als Zahl oder in Sekunden. Ändert sich
-  allein `measured`, stellt NET die Meldung nicht erneut zu.
+- `limit` und `measured` stehen nur bei einer Überschreitung nach `SPEC-135`, als Zahl oder in Sekunden; bei mehreren
+  Vermerken ist `measured` der größte Wert. Ändert sich allein `measured`, stellt NET die Meldung nicht erneut zu.
 - `attempts` zählt die Versuche mit der geltenden `deliveryId`. `lastError` ist der Code des Weges, nie sein Text.
 - `recipient` ist die Betriebsstelle nach LH-FA-10.b, Schritt 2. Die Anwendung setzt `EscalationChannel` um.
 
@@ -3832,7 +3844,8 @@ ResultKind = VERIFIED | QUARANTINED | DISCARDED | UNKNOWN
 ### SPEC-105 — Vermerk zu einem einmaligen Ereignis
 
 ```text
-PendingNotice { evidenceId: UUID, tenantId: TenantId, kind: Text, subjectId: Text, bindingId: Text?, code: ErrorCode? }
+PendingNotice { evidenceId: UUID, tenantId: TenantId, kind: Text, subjectId: Text, bindingId: Text?, code: ErrorCode?,
+                limit: Long?, measured: Long? }
 ```
 
 - Er entsteht mit dem Auditnachweis, wenn ein Abschnitt zu dem Vorgang eine Eskalation oder Meldung verlangt und kein
@@ -4056,32 +4069,42 @@ MeasureStart {
 
 | Grenze | Beginn | Ende | Gegenstand |
 | --- | --- | --- | --- |
-| `derivation` | Auslöser | Commit, der die neuen und entfallenen Bedarfe der ersten Stufe aufzeichnet (LH-FA-06.b) | Mandant |
+| `derivation` | Auslöser | Commit, mit dem die Ableitung berechnet und alles aufgezeichnet ist, was nicht auf ein Ziel wartet (LH-FA-06.b) | Mandant |
 | `expiryDetection` | Früherer Zeitpunkt aus `validUntil` und `recertifyBy` | Commit, der `endedAt` setzt | Mandant |
-| `removalStart` | Auslöser | Commit, der den Entzug aufzeichnet; muss die Ressource gelöscht werden, die erteilte Löschvorgabe (LH-FA-05.a, Schritt 3) | Mandant |
+| `removalStart` | Auslöser | Commit, der den Entzug aufzeichnet; folgt darauf eine Löschvorgabe, die auf kein Ziel wartet, deren Erteilung (LH-FA-05.a, Schritt 3) | Mandant |
 | `backlogCount` | — | Zahl der offenen Aufträge zum Zeitpunkt der Prüfung | Bindung |
 | `backlogAge` | Übergabe der Sollversion an die BLF | Lesung, die den Auftrag nicht mehr offen zeigt | Bindung |
 | `driftDetection` | Beginn des letzten ausgewerteten Laufs in `COMPLETE` mit geltender Fassung und `connectorVersion` (LH-FA-09.a) | Zeitpunkt der Prüfung | Bindung |
 
 **Auslöser** ist bei einem Aufruf oder einer Lieferung der Zeitpunkt, zu dem NET sie annimmt, bei einer genehmigten
 Änderung der Aufruf der letzten Genehmigung. Bei einem Ablauf ist es der fällige Zeitpunkt der Freigabe oder Zuordnung,
-nicht der seiner Erkennung.
+nicht der seiner Erkennung, bei einem späteren `validFrom` dieses. Holt NET einen abgewiesenen Bedarf nach (`SPEC-047`),
+ist es das Ereignis, das ihn zulässig macht.
+
+**Warten auf ein Ziel** gehört zu keiner Grenze je Mandant. Darauf warten eine Löschvorgabe, die ein verifiziertes
+Löschen oder einen Eigentumsnachweis voraussetzt (LH-FA-04.a, Schritt 3, LH-FA-06.b, Schritt 3), und eine Stufe hinter
+einer früheren (LH-FA-06.b, Schritt 5). Die Betriebssicht zeigt solche Vorgänge mit ihrem Grund und seit wann sie
+warten.
 
 **Anfang festhalten:** Schließt die Transaktion des Auslösers den Vorgang nicht ab, legt sie einen `MeasureStart` an:
 
-- `DERIVATION` mit `derivationPending`, `REMOVAL`, wenn ein Entzug noch nicht aufgezeichnet oder eine Löschvorgabe noch
-  nicht erteilt ist. Der Abschluss entfernt ihn in seiner Transaktion, bei einer Löschvorgabe unmittelbar danach.
-- `ORDER` legt NET mit der ersten Lesung an, die den Auftrag offen zeigt. `since` ist die Übergabe der Sollversion nach
-  dem Nachweis der Erfassung (LH-FA-10.d); hat die BLF den Auftrag selbst angelegt, der Zeitpunkt dieser Lesung.
-  `interrupted` wird `true`, sobald eine Lesung ihn zurückgehalten, wartend (`waitingSince`) oder in `QUARANTINED`
-  zeigt. Er entfällt mit der Lesung, die den Auftrag nicht mehr offen zeigt.
+- `DERIVATION` steht mit `derivationPending`; `subjectId` ist das Objekt mit diesem Vermerk. Er zählt auch für
+  `removalStart`, wenn aus dem Auslöser ein Entzug folgen kann. Die Ableitung entfernt ihn in ihrer Transaktion.
+- `REMOVAL` steht, solange eine Löschvorgabe fehlt, die auf kein Ziel wartet; `subjectId` ist die Ressource. Er
+  entfällt, sobald sie erteilt ist.
+- `ORDER` legt NET unmittelbar nach der Übergabe für jeden Auftrag aus `RecordResult` an; `subjectId` ist der Auftrag,
+  `since` die Übergabe. Fehlt er nach einem Abbruch, holt NET ihn aus dem Nachweis der Erfassung nach (LH-FA-10.d). Hat
+  die BLF den Auftrag selbst angelegt, entsteht er mit der ersten Lesung, die ihn zeigt, und `since` ist deren
+  Zeitpunkt. `interrupted` wird `true`, sobald eine Lesung ihn zurückgehalten, wartend (`waitingSince`) oder in
+  `QUARANTINED` zeigt. Er entfällt mit der Lesung, die den Auftrag nicht mehr offen zeigt, auch wenn das die erste ist;
+  so zählen schnelle Aufträge mit.
 - Je `kind` und `subjectId` gibt es höchstens einen; ein vorhandener behält `since`. So messen alle Prozesse und jeder
   Neustart dasselbe. Bricht ein Vorgang vor seinem ersten Commit ab, ist nichts angenommen, und ein wiederholter Aufruf
   misst neu.
 - **Stillstand** zählt mit: Lief NET beim Ablauf einer Freigabe nicht, bestand der Zugriff trotzdem weiter.
-- **Restore:** Ist der Mandant mit dem Grund `RESTORE` ungeprüft (`SPEC-134`), entfernt NET mit dieser Feststellung
-  jeden `MeasureStart` des Mandanten. Alle Größen zählen dann frühestens ab `lastUncheckedAt`, auch bei einem früheren
-  fälligen Zeitpunkt.
+- **Restore:** Wird ein geprüfter Mandant ungeprüft, gleich aus welchem Grund, entfernt NET in derselben Transaktion
+  jeden `MeasureStart` des Mandanten und setzt `measuredFrom` (`SPEC-134`). Kein Vorgang zählt ab einem früheren
+  Zeitpunkt, auch nicht nach der Bestätigung. Ein weiterer Neustart vor der Bestätigung ändert daran nichts.
 
 **`driftDetection` ohne Lauf:** Gibt es keinen solchen Lauf, zählt NET ab der Übernahme der geltenden Fassung. Eine
 Bindung ohne vollständigen Lauf überschreitet die Grenze also irgendwann. Der Wert ist eine Obergrenze: So lange kann
@@ -4089,8 +4112,10 @@ eine Abweichung unerkannt sein.
 
 **Angabe:** Der Betreiber gibt `OperatingLimits` beim Zusammensetzen an (LH-FA-12.a, Schritt 4). Jeder Wert ist größer
 als 0. Zulässig ist `expiryDetection` ab dem Doppelten von `NET_GRANT_CHECK_INTERVAL` und `driftDetection` ab dem
-Doppelten von `NET_INVENTORY_INTERVAL`, damit Abstand und Dauer eines Durchlaufs hineinpassen. `removalStart` ist nicht
-kleiner als `expiryDetection`, wenn beide angegeben sind.
+Doppelten von `NET_INVENTORY_INTERVAL`, damit Abstand und Dauer eines Durchlaufs hineinpassen. `derivation` und
+`removalStart` sind mindestens so groß wie das Doppelte des größeren Werts aus `NET_GRANT_CHECK_INTERVAL` und
+`NET_ASSIGNMENT_CHECK_INTERVAL`, weil sie ab dem fälligen Zeitpunkt zählen, und nicht kleiner als `expiryDetection`,
+wenn es angegeben ist.
 
 **Ohne Angabe** misst NET trotzdem, meldet aber keine Überschreitung. Die Betriebssicht zeigt die Grenze als nicht
 festgelegt. Ob eine Installation produktiv gehen darf, entscheidet der Betreiber mit seinem Nachweis; NET prüft ihn
@@ -4122,6 +4147,9 @@ Freigaben, die zugleich ablaufen, und die Zahl der Prozesse.
 **Nachweis:** Der Lasttest läuft gegen das simulierte Ziel (`SPEC-136`) mit dem festgelegten Profil, einmal ungestört
 und einmal, während ein Teil der Zielinstanzen ausfällt.
 
+- Er läuft mit der Uhr des Systems und dauert mindestens drei Abstände `NET_INVENTORY_INTERVAL`, damit jede Bindung
+  mehrere Bestandsläufe durchläuft. Dass eine Überschreitung gemeldet wird und wieder endet, prüft je Grenze ein eigener
+  Fall mit gestellter Zeit.
 - Er weist je Grenze den größten Wert aus, getrennt davon die Dauer der Zielaufrufe aus der Aufzeichnung des simulierten
   Ziels und je Ausfall Ziel, Beginn und Ende.
 - Eingehalten ist eine Grenze, wenn kein Gegenstand sie überschreitet. Im Lauf mit Ausfall sind allein `backlogCount`,
@@ -4143,7 +4171,10 @@ Paketen.
 **Auswertung:** `allows(flow)` sagt, ob der aktuelle Zustand eine Kommunikation erlaubt. `flow` nennt Teil, Richtung,
 Quelle, Ziel, Adressfamilie, Protokoll und dazu Ports oder ICMP-Typ und -Code. Bei `ADDITIVE` ist erlaubt, was
 irgendeine Regel erlaubt; bei `PRIORITY` entscheidet die treffende Regel mit dem höchsten Rang. Trifft keine, gilt bei
-Isolation „untersagt“, sonst „erlaubt“. `connect(flow)` baut eine Verbindung auf, wenn sie erlaubt ist; ob Antworten
+fester Isolation des Bereichs „untersagt“, ohne Isolation „erlaubt“. Bei `removalMayExpose = true` ist ein Workload nur
+isoliert, solange ihn eine Regel einer isolierenden Klasse in dieser Richtung und Adressfamilie auswählt; ohne eine
+solche Regel ist alles erlaubt. Ein leeres Feld aus `unboundedWhenEmpty` trifft jeden Wert, ein anderes leeres Feld
+keinen; dasselbe gilt für Mitglieder. `connect(flow)` baut eine Verbindung auf, wenn sie erlaubt ist; ob Antworten
 durchkommen und ob sie nach einer Änderung endet, folgt aus `returnTraffic` und `existingConnections`. Das gilt hier als
 Testkommunikation im Sinn von `SPEC-137`. Die Auswertung verwendet weder Sollzustand noch Code aus `open-net-core`. Ein
 Test legt seine erwarteten Ergebnisse selbst fest, nie aus der Ableitung, die er prüft.
@@ -4164,9 +4195,10 @@ Test legt seine erwarteten Ergebnisse selbst fest, nie aus der Ableitung, die er
 | Umgebung | Werte aus `environmentKeys` ändern oder nicht lesbar machen |
 
 Der Adapter baut keine Netzwerkverbindung auf; „nicht gesicherte Verbindung“ ist ein vorgegebenes Ergebnis.
-Vertragsfälle zu TLS und SSH treffen auf ihn nicht zu (`PTC-CT-29`, `PTC-CT-30`). Die Zeit gibt der Test vor; kein Fall
-wartet auf die Uhr des Systems. Das Ziel zeichnet jeden Aufruf mit Bindung und Identität auf, damit ein Test auch
-belegt, dass ein Zugriff ausblieb.
+Vertragsfälle zu TLS und SSH treffen auf ihn nicht zu (`PTC-CT-29`, `PTC-CT-30`). In den Vertrags- und Ablauffällen gibt
+der Test die Zeit vor, und kein Fall wartet auf die Uhr des Systems. Allein der Lasttest nach `SPEC-135` läuft mit ihr
+und stellt je Aufruf eine Dauer des Ziels ein. Das Ziel zeichnet jeden Aufruf mit Bindung und Identität auf, damit ein
+Test auch belegt, dass ein Zugriff ausblieb.
 
 ### SPEC-137 — Vertragsfälle für Adapter
 
@@ -4183,6 +4215,7 @@ NET jeden Fall beider Kataloge, der auf es zutrifft.
 | `environment-timeout` | Das Ziel verstummt beim Verbindungsaufbau, vor und mitten in der Antwort oder sendet ohne Ende weiter: Der Aufruf endet innerhalb seiner Grenze mit `UNREADABLE` |
 | `environment-transport` | Die Umgebungsabfrage weist dieselben Gegenstellen ab wie der Connector in `PTC-CT-29` und `PTC-CT-30`, mit `TRANSPORT_NOT_SECURED`, und ruft `clientContext` für jede Verbindung neu auf |
 | `environment-read-only` | Eine Umgebungsabfrage ändert im Ziel nichts, und mit der Identität aus `probeSecrets` weist das Ziel jede Schreiboperation ab |
+| `configuration-rejected` | Einen unbekannten Schlüssel und einen ungültigen Wert weist der Connector bei `read`, `list` und `apply` ab, ohne auf das Ziel zuzugreifen (`SPEC-018`) |
 | `environment-configuration` | Fehlende Konfiguration, falscher SHA-256-Wert, unbekannter Schlüssel und ungültiger Wert führen auch in der Umgebungsabfrage zu keinem Zugriff auf das Ziel (`SPEC-018`) |
 | `restriction-rejected` | Jede Form aus `restrictions` und jede weitere nicht darstellbare wird vor dem Schreiben abgewiesen, nie abgeschwächt |
 | `rule-exact` | Je Klasse, Richtung, Adressfamilie und Form einer Regel ist genau das Verlangte erlaubt: Testkommunikation knapp innerhalb gelingt, knapp außerhalb nicht |
@@ -4198,13 +4231,18 @@ NET jeden Fall beider Kataloge, der auf es zutrifft.
 - **Echte Kommunikation:** Die Fälle von `rule-exact` bis `existing-connections`, außer `priority-taken`, senden
   erlaubte und untersagte Testkommunikation durch das Ziel. Eine gelesene Konfiguration genügt dort nicht. Was eine
   Verbindung aufbaut und beobachtet, stellt das Adapterprojekt bereit.
+- **Nicht anwendbar** ist ein Fall nur, wenn es seinen Gegenstand am Adapter nicht gibt: `environment-transport` ohne
+  Netzverbindung zum Ziel, `configuration-rejected` und `environment-configuration` ohne Konfiguration,
+  `environment-timeout` ohne Aufruf, der warten kann, `restriction-rejected`, wenn das Ziel jede Form darstellt,
+  `priority-taken` und `paired-entries` ohne die genannte Angabe im Profil. Er steht einem Nachweis nicht im Weg. Jeder
+  andere Fall ist immer anwendbar, soweit die Fähigkeit deklariert ist.
 - **Umfang:** Eine nicht deklarierte Fähigkeit braucht keinen Fall. Ist ein Fall zu einer deklarierten nicht ausführbar
   oder nicht bestanden, gilt sie als nicht nachgewiesen, und kein `Evidence`-Eintrag nennt sie.
 - **Bericht:** Je Lauf nennt das Testkit `connectorId`, `connectorVersion`, `configDigest`, bei einem Lauf am Ziel einer
   bestimmten Bindung auch deren `bindingId`, die gelesene Zielumgebung, die Version von NET, den Zeitpunkt und je Fall
-  bestanden, nicht bestanden oder nicht ausgeführt mit Grund. `source` in `Evidence` verweist auf ihn. Er belegt nichts
-  für eine andere Version, Konfiguration oder Umgebung und, wo `SPEC-004` eine `bindingId` verlangt, nichts für eine
-  andere Bindung.
+  bestanden, nicht bestanden, nicht ausgeführt oder nicht anwendbar, bei den letzten beiden mit Grund. `source` in
+  `Evidence` verweist auf ihn. Er belegt nichts für eine andere Version, Konfiguration oder Umgebung und, wo `SPEC-004`
+  eine `bindingId` verlangt, nichts für eine andere Bindung.
 
 | Fähigkeit | Fälle für den Nachweis |
 | --- | --- |
@@ -4215,10 +4253,11 @@ NET jeden Fall beider Kataloge, der auf es zutrifft.
 | `CONNECTION_TERMINATION` | `existing-connections` |
 
 Die übrigen Fälle gehören zu jedem Nachweis. `soleFamily`, `contentsObservable` und die Vollständigkeit von
-`openingKinds` belegt kein Fall allein: Ein Test findet nur Arten, die er kennt. Dafür nennt `source` zusätzlich ein
-Dokument, das begründet, warum nichts fehlt, etwa anhand aller Objektarten des Ziels in dieser Version. Ohne diese
-Begründung zählt der Nachweis zu `ISOLATION_DEFAULT_DENY` nicht; NET zeigt sie der freigebenden Person, prüfen kann es
-sie nicht.
+`openingKinds` belegt kein Fall allein: Ein Test findet nur Arten, die er kennt. Für `soleFamily` nennt `source`
+zusätzlich die Begründung, für die beiden anderen `completenessSource` (`SPEC-004`) ein Dokument, das begründet, warum
+nichts fehlt, etwa anhand aller Objektarten des Ziels in dieser Version. Ohne `completenessSource` zählt der Nachweis zu
+`ISOLATION_DEFAULT_DENY` nicht (`SPEC-003`); NET zeigt die Angabe der freigebenden Person, den Inhalt prüfen kann es
+nicht.
 
 ### SPEC-138 — Nachweise des Frameworks
 

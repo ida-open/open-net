@@ -178,6 +178,10 @@ Komponente selbst festlegt; `ARC-011` verbindet beide Seiten innerhalb des Kerns
 | `ARC-022` | `ARC-003`, `ARC-004`, `ARC-005`, `ARC-007` | Enthält der Bestand das Objekt eines unbekannten Eintrags? |
 | `ARC-007` | `ARC-009` | Vor einer Stilllegung, einer Ablösung und einer Fassung mit weniger Teilen die offenen Expositionen der Bindung feststellen; bei einer Ablösung sie in derselben Transaktion der neuen Bindung zuordnen (LH-FA-10.a) |
 
+**Betriebsgrenzen.** Den Beginn eines Vorgangs hält die Komponente fest, die ihn in ihrer Transaktion anstößt, den eines
+Auftrags `ARC-008` nach der Übergabe. `ARC-009` liest diese Datensätze und vergleicht sie mit den Grenzen; keine
+Komponente ruft sie dafür auf (`SPEC-135`).
+
 **Rückfragen der BLF.** `ARC-008` nimmt sie entgegen und fragt bei jeder die Komponente, die den Stand führt:
 
 | Frage | Antwort aus |
