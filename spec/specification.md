@@ -1925,13 +1925,15 @@ Schreibverantwortung (LH-FA-08).
 Datensatzes nennt den Stand, den sie gelesen hat. Hat ihn inzwischen ein anderer Vorgang geändert, wird die Transaktion
 ganz verworfen, und die Arbeit beginnt mit dem neuen Stand von vorn. Für die Entscheidung einer Person gilt dabei:
 
-- Ein Widerruf, ein anderes Ende und ein Notfallentzug werden immer von selbst wiederholt. Sie beenden den Zugriff auch
-  auf dem neuen Stand.
-- Eine andere Verengung stuft NET am neuen Stand neu ein (LH-FA-02.a, „Geänderte Berechtigung“). Ist sie auch dort eine
-  reine Verengung, wird sie wiederholt. Sonst würde sie etwas zurückbringen, das eine andere Person gerade entzogen hat:
-  Verengt eine auf Port 80 und eine andere zugleich auf Port 443, setzt sich nur die erste durch. NET weist die zweite
-  ab und zeigt den neuen Stand.
-- Jede weitere Entscheidung weist NET ab und zeigt den neuen Stand.
+- Ein Widerruf, ein anderes Ende einer Freigabe und ein Notfallentzug werden immer von selbst wiederholt. Sie beenden
+  den Zugriff auch auf dem neuen Stand.
+- Eine andere Verengung stuft NET am neuen Stand neu ein, bei einer Berechtigung nach LH-FA-02.a, „Geänderte
+  Berechtigung“, bei einer Regel, Quelle oder Grenze nach LH-FA-03.a. Ist sie auch dort eine reine Verengung, wird sie
+  wiederholt. Sonst würde sie etwas zurückbringen, das eine andere Person gerade entzogen hat: Verengt eine auf Port 80
+  und eine andere zugleich auf Port 443, setzt sich nur die erste durch. NET weist die zweite ab und zeigt den neuen
+  Stand.
+- Jede weitere Entscheidung weist NET ab und zeigt den neuen Stand. Dazu gehört die Bestätigung, dass eine Zuordnung
+  endet, weil das Zugriff öffnen kann (LH-FA-01.a, „Ende einer Zuordnung“).
 
 Scheitert eine Arbeit in einem Mandanten, laufen die übrigen Mandanten und Arbeiten weiter; die gescheiterte beginnt mit
 ihrem nächsten Durchlauf erneut (`SPEC-151`).
@@ -2027,8 +2029,8 @@ Fehler-Code (§4). **Schritte:**
      - **Eigene Prüfung:** Die Umgebungsabfrage gehört nicht zum Vertrag der BLF; die Fälle `environment-*` aus
        `SPEC-137` decken sie ab. Das Netzwerkprofil sagt mit `readAccessChecked`, dass der Adapter dort so verfährt
        (`SPEC-001`); sonst gibt NET ihn nicht an die BLF weiter (Schritt 2). Das Profil ist Selbstauskunft. Der Consumer
-       bindet den Adapter deshalb nur ein, wenn er sie für diese `connectorVersion` und die verwendete Konfiguration
-       bestanden hat.
+       bindet den Adapter deshalb nur ein, wenn er jeden anwendbaren davon für diese `connectorVersion` und die
+       verwendete Konfiguration bestanden hat.
      - **Grenze:** Wird ein Leserecht während eines einzigen Lesens entzogen und wieder erteilt, kann der Adapter das
        übersehen.
    - **Dauerhaftes Speichern:** Der Connector nennt zu jedem Lesen, ob der gezeigte Stand einen Neustart des Ziels
@@ -2843,8 +2845,9 @@ ArchiveRepairNotice { repairId: Text, tenants: Set<TenantId> }
 - `lastUncheckedAt` ist der Zeitpunkt der letzten Initialisierung, die den Mandanten als ungeprüft festgestellt hat. Die
   Bestätigung nach Schritt 5 leert `reasons`; `lastUncheckedAt` bleibt, weil ältere Genehmigungen und Beurteilungen
   daran gemessen werden (LH-FA-11.a, Schritt 5).
-- `measuredFrom` ist der Zeitpunkt, zu dem `reasons` zuletzt von leer auf nicht leer wechselte. Die Betriebsgrenzen
-  zählen keinen Vorgang ab einem früheren (`SPEC-135`).
+- `measuredFrom` ist der Zeitpunkt, zu dem NET zuletzt einen Restore feststellte: Eine neue `openRestoreId` kam hinzu,
+  oder `UNKNOWN_ENTRY` trat neu in `reasons`, auch bei einem schon ungeprüften Mandanten. Die Betriebsgrenzen zählen
+  keinen Vorgang ab einem früheren (`SPEC-135`).
 - **Angaben des Betreibers:** Weicht `confirmedRepairId` von der `repairId` einer Angabe ab, die den Mandanten nennt,
   setzt NET mit dem Grund `REPAIR` auch `openRepairId`. Ebenso verfährt es bei einem angegebenen Restore mit `RESTORE`,
   `openRestoreId` und `confirmedRestoreId`. Die Bestätigung übernimmt beide offenen Kennungen als bestätigt. Ein
@@ -4077,14 +4080,14 @@ MeasureStart {
 | `driftDetection` | Beginn des letzten ausgewerteten Laufs in `COMPLETE` mit geltender Fassung und `connectorVersion` (LH-FA-09.a) | Zeitpunkt der Prüfung | Bindung |
 
 **Auslöser** ist bei einem Aufruf oder einer Lieferung der Zeitpunkt, zu dem NET sie annimmt, bei einer genehmigten
-Änderung der Aufruf der letzten Genehmigung. Bei einem Ablauf ist es der fällige Zeitpunkt der Freigabe oder Zuordnung,
-nicht der seiner Erkennung, bei einem späteren `validFrom` dieses. Holt NET einen abgewiesenen Bedarf nach (`SPEC-047`),
-ist es das Ereignis, das ihn zulässig macht.
+Änderung der Aufruf der letzten Genehmigung. Bei einem Ablauf und bei einem erreichten `validFrom` ist es der Commit
+oder die Prüfung, mit der NET das erkennt; wie spät es den Ablauf einer Freigabe erkennt, misst `expiryDetection`. Holt
+NET einen abgewiesenen Bedarf nach (`SPEC-047`), ist es das Ereignis, das ihn zulässig macht.
 
 **Warten auf ein Ziel** gehört zu keiner Grenze je Mandant. Darauf warten eine Löschvorgabe, die ein verifiziertes
-Löschen oder einen Eigentumsnachweis voraussetzt (LH-FA-04.a, Schritt 3, LH-FA-06.b, Schritt 3), und eine Stufe hinter
-einer früheren (LH-FA-06.b, Schritt 5). Die Betriebssicht zeigt solche Vorgänge mit ihrem Grund und seit wann sie
-warten.
+Löschen oder einen Eigentumsnachweis voraussetzt (LH-FA-04.a, Schritt 3, LH-FA-06.b, Schritt 3), und eine Stufe, die
+eine frühere abwartet (LH-FA-06.b, Schritte 3 und 5). Endet das Warten, ist die Lesung der Auslöser, die es zeigt. Die
+Betriebssicht zeigt solche Vorgänge mit ihrem Grund.
 
 **Anfang festhalten:** Schließt die Transaktion des Auslösers den Vorgang nicht ab, legt sie einen `MeasureStart` an:
 
@@ -4101,10 +4104,10 @@ warten.
 - Je `kind` und `subjectId` gibt es höchstens einen; ein vorhandener behält `since`. So messen alle Prozesse und jeder
   Neustart dasselbe. Bricht ein Vorgang vor seinem ersten Commit ab, ist nichts angenommen, und ein wiederholter Aufruf
   misst neu.
-- **Stillstand** zählt mit: Lief NET beim Ablauf einer Freigabe nicht, bestand der Zugriff trotzdem weiter.
-- **Restore:** Wird ein geprüfter Mandant ungeprüft, gleich aus welchem Grund, entfernt NET in derselben Transaktion
-  jeden `MeasureStart` des Mandanten und setzt `measuredFrom` (`SPEC-134`). Kein Vorgang zählt ab einem früheren
-  Zeitpunkt, auch nicht nach der Bestätigung. Ein weiterer Neustart vor der Bestätigung ändert daran nichts.
+- **Stillstand** zählt bei `expiryDetection` mit: Lief NET beim Ablauf einer Freigabe nicht, bestand der Zugriff
+  trotzdem weiter.
+- **Restore:** Als Beginn gilt der spätere Zeitpunkt aus dem gespeicherten und `measuredFrom` (`SPEC-134`), auch nach
+  der Bestätigung. Kein `MeasureStart` wird deshalb entfernt; ein ausstehender Vorgang bleibt ausstehend.
 
 **`driftDetection` ohne Lauf:** Gibt es keinen solchen Lauf, zählt NET ab der Übernahme der geltenden Fassung. Eine
 Bindung ohne vollständigen Lauf überschreitet die Grenze also irgendwann. Der Wert ist eine Obergrenze: So lange kann
@@ -4112,10 +4115,9 @@ eine Abweichung unerkannt sein.
 
 **Angabe:** Der Betreiber gibt `OperatingLimits` beim Zusammensetzen an (LH-FA-12.a, Schritt 4). Jeder Wert ist größer
 als 0. Zulässig ist `expiryDetection` ab dem Doppelten von `NET_GRANT_CHECK_INTERVAL` und `driftDetection` ab dem
-Doppelten von `NET_INVENTORY_INTERVAL`, damit Abstand und Dauer eines Durchlaufs hineinpassen. `derivation` und
-`removalStart` sind mindestens so groß wie das Doppelte des größeren Werts aus `NET_GRANT_CHECK_INTERVAL` und
-`NET_ASSIGNMENT_CHECK_INTERVAL`, weil sie ab dem fälligen Zeitpunkt zählen, und nicht kleiner als `expiryDetection`,
-wenn es angegeben ist.
+Doppelten von `NET_INVENTORY_INTERVAL`, damit Abstand und Dauer eines Durchlaufs hineinpassen. Wie lange ein Zugriff
+nach dem Ablauf einer Freigabe höchstens weiterbesteht, bis sein Entzug beginnt, ist die Summe aus `expiryDetection` und
+`removalStart`.
 
 **Ohne Angabe** misst NET trotzdem, meldet aber keine Überschreitung. Die Betriebssicht zeigt die Grenze als nicht
 festgelegt. Ob eine Installation produktiv gehen darf, entscheidet der Betreiber mit seinem Nachweis; NET prüft ihn
@@ -4165,19 +4167,21 @@ Führt LH-QA-07 aus. Das Ziel gehört zu `open-net-testing`, hat einen Adapter m
 Umgebungsabfrage und führt seinen Zustand im Speicher. Es ist für Tests bestimmt und belegt keine Durchsetzung von
 Paketen.
 
-**Beschreibung wählbar:** Der Test legt Netzwerkprofil und `ConnectorDescriptor` fest. So lässt sich jede Fähigkeit aus
-`SPEC-003` auch weglassen und jede Angabe zum Öffnen durch Entfernen oder Leeren setzen.
+**Beschreibung wählbar:** Der Test legt Netzwerkprofil, `ConnectorDescriptor` und die isolierenden Klassen mit Richtung
+und Adressfamilie fest (`isolatingClasses` in `SPEC-004`). So lässt sich jede Fähigkeit aus `SPEC-003` auch weglassen
+und jede Angabe zum Öffnen durch Entfernen oder Leeren setzen.
 
 **Auswertung:** `allows(flow)` sagt, ob der aktuelle Zustand eine Kommunikation erlaubt. `flow` nennt Teil, Richtung,
 Quelle, Ziel, Adressfamilie, Protokoll und dazu Ports oder ICMP-Typ und -Code. Bei `ADDITIVE` ist erlaubt, was
 irgendeine Regel erlaubt; bei `PRIORITY` entscheidet die treffende Regel mit dem höchsten Rang. Trifft keine, gilt bei
 fester Isolation des Bereichs „untersagt“, ohne Isolation „erlaubt“. Bei `removalMayExpose = true` ist ein Workload nur
 isoliert, solange ihn eine Regel einer isolierenden Klasse in dieser Richtung und Adressfamilie auswählt; ohne eine
-solche Regel ist alles erlaubt. Ein leeres Feld aus `unboundedWhenEmpty` trifft jeden Wert, ein anderes leeres Feld
-keinen; dasselbe gilt für Mitglieder. `connect(flow)` baut eine Verbindung auf, wenn sie erlaubt ist; ob Antworten
-durchkommen und ob sie nach einer Änderung endet, folgt aus `returnTraffic` und `existingConnections`. Das gilt hier als
-Testkommunikation im Sinn von `SPEC-137`. Die Auswertung verwendet weder Sollzustand noch Code aus `open-net-core`. Ein
-Test legt seine erwarteten Ergebnisse selbst fest, nie aus der Ableitung, die er prüft.
+solche Regel ist erlaubt, was keine treffende Regel untersagt. Ein leeres Feld aus `unboundedWhenEmpty` trifft jeden
+Wert, ein anderes leeres Feld keinen; dasselbe gilt für Mitglieder. `connect(flow)` baut eine Verbindung auf, wenn sie
+erlaubt ist; ob Antworten durchkommen und ob sie nach einer Änderung endet, folgt aus `returnTraffic` und
+`existingConnections`. Das gilt hier als Testkommunikation im Sinn von `SPEC-137`. Die Auswertung verwendet weder
+Sollzustand noch Code aus `open-net-core`. Ein Test legt seine erwarteten Ergebnisse selbst fest, nie aus der Ableitung,
+die er prüft.
 
 **Steuerbar** ist je Bindung und Aufruf:
 
