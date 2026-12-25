@@ -442,14 +442,14 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 - **Einzelne Inhalte:** Der Bedarf nennt in `absentEntries` die Einträge und in `absentMembers` die Mitglieder, die
   fehlen sollen, mit `presence = PRESENT`. Das geht nur, wenn die Klasse die Operation dafür freigibt, das Feld `UNION`,
   nicht `secret` und nicht das Feld nach `partField` ist und das Entfernen keinen Zugriff öffnen kann (`removalGrants`,
-  `memberRemovalGrants`). Je Feld nennt der Bedarf nur einen Eintrag, weil `absentEntries` je Feld einen Wert trägt;
-  verlangen die geltenden Anordnungen zusammen mehr, fehlt eine Voraussetzung. Bei Mitgliedern gilt das nicht. NET prüft
-  das vor der Transaktion aus Schritt 2. Fehlt eine Voraussetzung, entzieht es die ganze Ressource. Endet der Auftrag
-  für einzelne Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation fehlt, ändert NET die Schutzmaßnahme
-  auf `ABSENT`, sobald es das liest; danach gilt Schritt 3. Die anordnende Person erfährt schon bei der Anordnung, dass
-  das auch andere Freigaben der Ressource treffen kann. Bei `absenceGrants = true` wechselt NET nicht, weil das Leeren
-  der Ressource dieselbe Operation braucht. Ein Bedarf für einzelne Inhalte hält die Ressource nicht am Leben; entfällt
-  ihr letzter anderer Bedarf, gilt LH-FA-05.a.
+  `memberRemovalGrants`). Je Feld nennt der Bedarf nur einen Eintrag, solange der Vertrag keine Form für mehrere
+  festlegt (`SPEC-133`); verlangen die geltenden Anordnungen zusammen mehr, fehlt eine Voraussetzung. Bei Mitgliedern
+  gilt das nicht. NET prüft das vor der Transaktion aus Schritt 2. Fehlt eine Voraussetzung, entzieht es die ganze
+  Ressource. Endet der Auftrag für einzelne Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation fehlt,
+  ändert NET die Schutzmaßnahme auf `ABSENT`, sobald es das liest; danach gilt Schritt 3. Die anordnende Person erfährt
+  schon bei der Anordnung, dass das auch andere Freigaben der Ressource treffen kann. Bei `absenceGrants = true`
+  wechselt NET nicht, weil das Leeren der Ressource dieselbe Operation braucht. Ein Bedarf für einzelne Inhalte hält die
+  Ressource nicht am Leben; entfällt ihr letzter anderer Bedarf, gilt LH-FA-05.a.
 - **Ganze Ressource bei `absenceGrants = true`:** Einen Bedarf mit `ABSENT` erfasst NET hier nicht. Es ersetzt in der
   Transaktion aus Schritt 2 alle Bedarfe der Ressource, auch eine Schutzmaßnahme für einzelne Inhalte, durch einen
   einzigen ohne erlaubende Inhalte (LH-FA-05.a) und leitet keinen anderen für sie ab, solange die Anordnung gilt.
@@ -673,17 +673,18 @@ keinen Zugang mehr gibt. Ist `inSync` wegen `undeclaredContent` falsch, nennt NE
 - **Lesen:** NET wertet jeden offenen Auftrag in dieser Reihenfolge aus (`open-iam:SPEC-675` Nr. 5 f)):
   1. `QUARANTINED`: Er wartet auf eine Entscheidung; `code` und `reasonCode` nennen die Ursache.
   2. `HELD`: Er ist zurückgehalten; `holds` nennt die Gründe.
-  3. `waitingSince` ist gesetzt: Der Auftrag wartet seit diesem Zeitpunkt auf das Ziel. Mit `reasonCode` `NOT_PERSISTED`
-     hat ein Lesen die Änderung gezeigt, aber nicht belegt, dass sie dauerhaft gespeichert ist. Mit
-     `TRANSPORT_NOT_SECURED` ist das Ziel nicht gesichert. Sonst ist es belegt oder erlaubt das Schreiben gerade nicht,
-     etwa weil es die Dauer einer Sperre nicht begrenzt; `reasonCode` nennt dann den Grund des Adapters.
+  3. `waitingSince` ist gesetzt: Der Auftrag wartet seit diesem Zeitpunkt. Mit `reasonCode` `DOMAIN_CHECK_FAILED` wartet
+     er auf eine Antwort von NET (LH-FA-06.a, Schritt 2), sonst auf das Ziel. Mit `NOT_PERSISTED` hat ein Lesen die
+     Änderung gezeigt, aber nicht belegt, dass sie dauerhaft gespeichert ist. Mit `TRANSPORT_NOT_SECURED` ist das Ziel
+     nicht gesichert. Sonst ist es belegt oder erlaubt das Schreiben gerade nicht, etwa weil es die Dauer einer Sperre
+     nicht begrenzt; `reasonCode` nennt dann den Grund des Adapters.
   4. `reasonCode` ist `CONNECTOR_NOT_ADMITTED` oder `ADMISSION_UNAVAILABLE`: Der Adapter ist gesperrt oder seine
      Zulassung nicht lesbar.
   5. Sonst nennt `code` in `RETRYABLE` die Ursache des letzten Ausgangs.
 
   In `PENDING`, `IN_PROGRESS` und `RECONCILING` stammen die Angaben vom letzten Ausgang und können überholt sein. Ein
-  belegtes oder nicht gesichertes Ziel und eine nicht dauerhaft gespeicherte Änderung erkennt NET allein an
-  `waitingSince`, nicht an den Zählern `attempts` und `readRetries`.
+  belegtes oder nicht gesichertes Ziel, eine nicht dauerhaft gespeicherte Änderung und eine ausgebliebene Antwort
+  erkennt NET allein an `waitingSince`, nicht an den Zählern `attempts` und `readRetries`.
 - **Noch nicht gewirkt:** Zeigt eine Lesung den Auftrag in `RETRYABLE` oder `RECONCILING`, meldet NET das der
   Betriebsstelle mit der Ursache nach „Lesen“, je Sollversion einmal und erneut, wenn sich Zustand, Code oder Grund
   ändert. In `RECONCILING` ist die Wirkung ungeklärt; mit `NOT_PERSISTED` gilt „Nicht dauerhaft gespeichert“. Die BLF
@@ -864,7 +865,7 @@ speichert ihn nicht. **Schritte:**
    - `YES`: Mindestens eine Ressource, die etwas erlaubt, was die Freigabe verlangt, ist verifiziert. Ein Bedarf ohne
      erlaubende Inhalte und eine Schutzmaßnahme zählen nicht.
    - `POSSIBLE`: NET kann eine Wirkung nicht ausschließen (`effectPossible` in `SPEC-107`). Welche Operationen eines
-     Auftrags gewirkt haben, kann es nicht lesen (`SPEC-121`).
+     offenen Auftrags das Ziel angenommen hat, zeigt es nach LH-FA-10.c; das belegt die Wirkung des Teils nicht.
    - `NO`: sonst.
 3. **Zusammenfassen.** Es gilt der erste zutreffende Punkt:
 
@@ -905,9 +906,12 @@ eine Klärung verlangt. NET schreibt nie selbst ins Ziel. Aufträge, Wiederholun
 2. **Vor jedem Schreibaufruf prüfen.** Die BLF prüft Bindung, Aktualität der Sollversion, Freigabe, Ausführbarkeit und
    Zurückhalten jedes Mal neu (`open-iam:SPEC-677` Nr. 2). NET beantwortet die Rückfrage nach LH-FA-04.c. Kann es seinen
    Bestand nicht lesen, bejaht und verneint es nicht, sondern bricht die Rückfrage mit einer Ausnahme ab: Eine
-   Verneinung verwürfe den Auftrag, auch einen Entzug. Der Auftrag geht dann nach `RETRYABLE` oder `QUARANTINED`
-   (`open-iam:SPEC-119` Nr. 3); welches von beiden gilt, sagt der Vertrag nicht (`SPEC-120`). Ein Entzug bleibt für NET
-   offen, bis er verifiziert ist, auch wenn kein Auftrag mehr besteht.
+   Verneinung verwürfe den Auftrag, auch einen Entzug. Die BLF schreibt dann nichts. Der Auftrag wartet in `RETRYABLE`
+   mit `DOMAIN_CHECK_FAILED`, ohne dass dadurch ein Zähler steigt, und läuft weiter, sobald NET wieder antwortet
+   (`open-iam:SPEC-677` Nr. 2 h)). Nach `QUARANTINED` geht er aus diesem Grund nur, wenn die Antwort im letzten
+   zulässigen Versuch fehlte und auch der eine weitere Versuch scheitert, den die BLF danach zulässt. NET fängt in der
+   Rückfrage keinen Fehler der Datenhaltung ab und ruft darin weder ein Ziel noch ein anderes System auf, damit sie
+   nicht hängt. Ein Entzug bleibt für NET offen, bis er verifiziert ist, auch wenn kein Auftrag mehr besteht.
 3. **Verifizieren.** Was als wirksam und was als beendet gilt, sagen LH-FA-05.a, „Wirksamer Umfang“ und LH-FA-05.b.
 4. **Unklarer Ausgang.** Endet ein Aufruf ohne bekanntes Ergebnis, sperrt die BLF die Ressource, bis er geklärt ist
    (`open-iam:SPEC-677` Nr. 3).
@@ -1543,6 +1547,10 @@ Mandanten dieses Kontexts oder das Ergebnis der Entscheidung.
 
 - je offenem Auftrag Ressource, Zustand, Code, Grund, Zahl der Versuche und Gründe des Zurückhaltens (LH-FA-05.a,
   „Lesen“), dazu Zahl und Alter der offenen Aufträge je Bindung;
+- je gesendeter Operation eines offenen Auftrags den letzten Ausgang aus `results` (`open-iam:SPEC-675` Nr. 5 f)):
+  `APPLIED` heißt, dass das Ziel sie angenommen hat, nicht, dass sie verifiziert ist; `FAILED`, dass sie nachweislich
+  nichts geändert hat; `UNKNOWN`, dass der Ausgang offen ist. Fehlt eine Operation, wurde sie nicht gesendet; ist
+  `outcomeUnknown` wahr, sagt NET, dass eine gesendete fehlen kann;
 - Abweichungen, Isolationsaussage und Alter des Bestands (LH-FA-09);
 - offene Expositionen mit Beginn, Ursachen, letztem Fehler, verlangter Entscheidung und Risikoentscheidung;
 - Meldungen mit dem Stand ihrer Zustellung;
@@ -1593,6 +1601,8 @@ Operationen, die diese Spezifikation NET ohne Person zuschreibt, nie `ORDER_DECI
 `RESUME` meldet keinen Erfolg. Der Auftrag beginnt mit Lesen, und die Exposition bleibt offen, bis ihr Ende belegt ist.
 
 **Komplexität:** linear in der Zahl der gezeigten Einträge, **Fehlermodi:** Codes der BLF reicht NET unverändert weiter.
+Kann NET eine Rückfrage zu `ProvisioningAuthority` nicht beantworten, wirft es eine Ausnahme, und die BLF weist die
+Operation mit `POLICY_UNAVAILABLE` ab (`open-iam:SPEC-674` Nr. 3).
 
 ### LH-FA-10.d — Auditnachweise
 
@@ -1666,8 +1676,8 @@ eine Begründung keine Netzwerkdaten enthält, kann NET nicht prüfen; die Einga
 
 ### LH-FA-11.a — Abgleich mit Verengungen nach einem Restore
 
-**Eingabe:** die Datenhaltung eines Mandanten und sein **Verengungsprotokoll**, das außerhalb des Restore-Bereichs liegt
-(`SPEC-033`). **Ausgabe:** ein geprüfter Mandant oder zurückgehaltene Erweiterungen.
+**Eingabe:** die Datenhaltung eines Mandanten und sein **Verengungsprotokoll**, das außerhalb des Restore-Bereichs in
+der Ablage der BLF liegt (`SPEC-033`). **Ausgabe:** ein geprüfter Mandant oder zurückgehaltene Erweiterungen.
 
 Eine **Verengung** ist:
 
@@ -1705,30 +1715,32 @@ den Daten steht.
    erledigt, wenn sie schon `RETIRED` ist oder die BLF sie nicht kennt, wenn die BLF eine Stilllegung mit
    `BINDING_IN_USE` ablehnt oder wenn eine Person über ihn nach Schritt 5 entschieden hat. NET vermerkt das am Eintrag.
    Scheitert das Nachholen sonst, wiederholt NET es und eskaliert (LH-FA-10).
-2. **Übertragen.** Nach dem Commit überträgt NET den Eintrag in das Protokoll, wiederholt das bis zum Erfolg und
-   vermerkt ihn dann als übertragen. Die Verengung wirkt unabhängig davon; einen Rückstand meldet NET.
+2. **Übertragen.** In derselben Transaktion übergibt NET den Eintrag der BLF (`record`, `SPEC-033`). Diese überträgt ihn
+   nach dem Commit in das Protokoll und wiederholt das bis zum Erfolg (`open-iam:SPEC-1013` Nr. 4). Ob er angekommen
+   ist, liest NET über `states`. Die Verengung wirkt unabhängig davon; einen Rückstand meldet NET.
 3. **Vergleichen.** Nach jeder Initialisierung vergleicht NET je Mandant Datenhaltung und Protokoll, ebenso eine
-   laufende Instanz, die eine jüngere Ursache `NET_START_CHECK` vorfindet (`SPEC-037`). Einträge, die älter als die
-   Aufbewahrungsfrist des Protokolls sind, bleiben außer Betracht. NET liest zuerst die als übertragen geführten
-   Einträge der Datenhaltung, dann das Protokoll und zuletzt alle Einträge der Datenhaltung. Eine Übertragung durch eine
-   andere laufende Instanz gilt so nicht als Abweichung. Eine gefundene Abweichung zählt erst, wenn ein danach
-   begonnener zweiter Vergleich sie ebenfalls findet. Der Mandant ist **ungeprüft**, wenn eine Bedingung zutrifft:
+   laufende Instanz, die eine jüngere Ursache `NET_START_CHECK` vorfindet (`SPEC-037`). NET liest zuerst die als
+   übertragen geführten Einträge der Datenhaltung (`ARCHIVED`), dann das ganze Protokoll mit allen Seiten und zuletzt
+   alle Einträge der Datenhaltung. Eine Übertragung durch eine andere laufende Instanz gilt so nicht als Abweichung.
+   Eine gefundene Abweichung zählt erst, wenn ein danach begonnener zweiter Vergleich sie ebenfalls findet. Der Mandant
+   ist **ungeprüft**, wenn eine Bedingung zutrifft:
    - Der Betreiber hat einen Restore angegeben (`RestoreNotice`), der für den Mandanten noch nicht bestätigt ist. Das
      gilt auch für einen Mandanten, der erst nach dem Restore angelegt wurde: Die BLF verwirft bei ihm nichts, sperrt
      ihn aber ebenso (`open-iam:SPEC-428` Nr. 6), und NET behandelt ihn wie jeden anderen. Vermeiden lässt sich das,
      wenn der Betreiber die Angabe entfernt, sobald der Vertrag es zulässt.
    - Das Protokoll enthält einen Eintrag, den die Datenhaltung nicht kennt.
    - Dem Protokoll fehlt ein Eintrag, den die Datenhaltung als übertragen führt.
-   - Das Protokoll ist nicht lesbar.
+   - Das Protokoll ist nicht lesbar (`UNREADABLE`), oder die Ablage ist abgeschaltet (`DISABLED`).
    - Eine frühere Initialisierung hat ihn als ungeprüft festgestellt, und Schritt 5 steht noch aus. War allein das
-     Protokoll nicht lesbar, genügt statt Schritt 5 ein späterer Vergleich ohne Befund, auch im laufenden Betrieb.
+     Protokoll nicht lesbar oder abgeschaltet, genügt statt Schritt 5 ein späterer Vergleich ohne Befund, auch im
+     laufenden Betrieb.
 4. **Zurückhalten.** Ab jeder Initialisierung ruhen die erweiternden Aufträge aller Zielbindungen mit der Ursache
    `NET_START_CHECK` (`SPEC-037`). Ist der Mandant nach dem Vergleich ungeprüft, setzt NET `NET_RESTORE_UNCONFIRMED`,
    bevor es `NET_START_CHECK` beendet. Diese Ursache endet, wenn der Mandant durch Schritt 5 oder einen späteren
    Vergleich nach Schritt 3 geprüft ist. Entzüge laufen weiter. NET zeichnet Entscheidungen weiter auf, Bedarfe nach
    LH-FA-13.a, Schritt 6; ihre Erweiterungen warten. Eine gültige Freigabe, deren vorzeitiges Ende ein Eintrag dieser
-   Installation belegt, beendet NET selbst nach LH-FA-05.a. Ein Eintrag mit fremder `installationId` beendet nichts;
-   über ihn entscheidet eine Person in Schritt 5.
+   Installation belegt, beendet NET selbst nach LH-FA-05.a. Ein Eintrag mit fremder oder ohne `installationId` beendet
+   nichts; über ihn entscheidet eine Person in Schritt 5.
 5. **Prüfen und bestätigen.** NET legt einer berechtigten Person den Bestand des Mandanten vor, dazu jeden Eintrag, den
    die Datenhaltung nicht kennt, die verwaisten Ressourcen und den Hinweis, dass zuletzt nicht übertragene Verengungen
    fehlen können.
@@ -1777,10 +1789,12 @@ den Daten steht.
      diesen Zeitpunkt neu. Bei einem angegebenen Restore erkennt NET ältere auch an `lastRestoreId` (`open-iam:SPEC-446`
      Nr. 7 e)).
    - Mit der Bestätigung des ganzen Bestands übernimmt NET in einer Transaktion die unbekannten Einträge als erledigt in
-     die Datenhaltung, stellt fehlende Einträge des Protokolls zur erneuten Übertragung an, beendet den ungeprüften
-     Zustand und auditiert das. Sie scheitert, solange ein unbekannter Eintrag nicht entschieden ist, auch wenn er erst
-     nach der Vorlage hinzukam, oder solange über die Genehmigungspolitik nicht entschieden ist. Andere Änderungen seit
-     der Vorlage hindern sie nicht, weil jede ihr eigenes Verfahren durchläuft.
+     die Datenhaltung, beendet den ungeprüften Zustand und auditiert das. Jeden übernommenen mit der eigenen
+     `installationId` und jeden, der dem Protokoll fehlt, übergibt es der BLF mit derselben `entryId` und demselben
+     Inhalt erneut; ein Doppel entsteht dadurch nicht (`open-iam:SPEC-1013` Nr. 2 a)). Einen fremden übergibt es nicht,
+     weil die BLF ihn sonst mit der eigenen Kennung führte. Die Bestätigung scheitert, solange ein unbekannter Eintrag
+     nicht entschieden ist, auch wenn er erst nach der Vorlage hinzukam, oder solange über die Genehmigungspolitik nicht
+     entschieden ist. Andere Änderungen seit der Vorlage hindern sie nicht, weil jede ihr eigenes Verfahren durchläuft.
 6. **Restore-Sperre.** `ProvisioningAuthority` erlaubt einer berechtigten Person die Freigabe (`RESTORE_RELEASE`,
    `open-iam:SPEC-680` Nr. 3) erst, wenn der Mandant geprüft ist. NET meldet der BLF keine Einschränkung als belegt
    (`RestrictionLedger`), damit kein erweiternder Auftrag vor dieser Freigabe läuft.
@@ -1793,31 +1807,33 @@ den Daten steht.
 in der BLF alle seine Aufträge, auch Entzüge (`open-iam:SPEC-301` Nr. 6 a)). Ein kurz vorher freigegebener Aufruf kann
 trotzdem noch wirken.
 
-- NET kann seine Daten dann weder lesen noch schreiben. Es beendet keine Freigabe, überträgt keine Einträge und kann
+- NET kann seine Daten dann weder lesen noch schreiben. Es beendet keine Freigabe, liest das Protokoll nicht und kann
   offene Zugriffe weder zeigen noch eskalieren. Läuft eine Freigabe während der Sperre ab, bleibt ihr Zugriff im Ziel
   bestehen, ohne dass NET das meldet. Muss er enden, sperrt der Betreiber ihn im Ziel; die Anleitung für den Betreiber
   sagt das.
 - Das Aufheben der Sperre gibt keine Erweiterung frei, die `NET_START_CHECK` zurückhält. Der Vergleich nach Schritt 3
-  folgt danach, und die Ursache bleibt bis zu seinem Ende bestehen. Abläufe, Übertragungen und Meldungen holt NET nach.
+  folgt danach, und die Ursache bleibt bis zu seinem Ende bestehen. Abläufe und Meldungen holt NET nach.
 
-**Gelöschter Mandant:** Die BLF entfernt die Datensätze eines gelöschten Mandanten aus der Datenhaltung, nicht aber die
-Einträge im Protokoll von NET. NET entfernt sie, sobald der Löschlauf beendet ist, wiederholt das bis zum Erfolg und
-überträgt für ihn nichts mehr. Es entfernt allein Einträge mit der eigenen `installationId`; das Protokoll kann auch
-Einträge einer anderen Installation enthalten, die den Mandanten weiter führt. Wie NET vom Ende des Löschlaufs erfährt,
-sagt der Vertrag nicht (`SPEC-122`). Bis dahin entfernt der Betreiber sie mit derselben Einschränkung, wenn die BLF den
-Mandanten als `DELETED` führt. Dass ein Aufruf für den Mandanten mit `TENANT_UNKNOWN` endet, belegt das Löschen nicht:
-So antwortet die BLF auch für einen nie angelegten Mandanten (`open-iam:SPEC-300` Nr. 3 b)).
+**Gelöschter Mandant:** Die BLF entfernt die Datensätze des Mandanten aus der Datenhaltung und vorher seine Einträge aus
+dem Protokoll, auch solche anderer Installationen (`open-iam:SPEC-1013` Nr. 8). Vorher gilt er nicht als gelöscht. NET
+hat dabei nichts zu tun.
 
-**Komplexität:** linear in der Zahl der Einträge innerhalb der Aufbewahrungsfrist, **Fehlermodi:** Ist das Protokoll
-nicht lesbar, läuft die Initialisierung weiter, und NET meldet den Zustand. Bestätigen lässt sich ein Mandant nur mit
-lesbarem Protokoll. Ist es endgültig verloren, stellt der Betreiber ein leeres bereit; danach gilt Schritt 5.
+**Komplexität:** linear in der Zahl aller Einträge des Mandanten, **Fehlermodi:**
+
+- **Beim Start** ist die Ablage nicht erreichbar, oder eine ihrer Tabellen fehlt oder ist nicht lesbar: Die
+  Initialisierung scheitert, und kein Auftrag läuft, auch kein Entzug (LH-FA-12.a). Der Betreiber stellt die Ablage her.
+- **Danach** ist das Protokoll nicht lesbar: Die Installation arbeitet weiter, Entzüge laufen, der Mandant ist
+  ungeprüft, und NET meldet den Zustand. Bestätigen lässt er sich nur mit lesbarem Protokoll.
+- **Abgeschaltet:** Mit abgeschalteter Ablage bleibt jeder Mandant ungeprüft, und seine Erweiterungen ruhen. NET meldet
+  das. Für den Betrieb verlangt Open NET deshalb eine eingeschaltete Ablage, auch wenn die BLF ohne sie auskommt.
+- **Endgültig verloren:** Der Betreiber richtet die Ablage nach der Anleitung der BLF neu ein; danach gilt Schritt 5.
 
 **Grenzen:** Vor einem Restore beendet der Betreiber alle Instanzen. Danach bindet er keine ältere Version eines
-Adapters ein, als zuvor lief (`open-iam:SPEC-675` Nr. 3 c)). Er muss jeden Restore angeben und das Protokoll getrennt
-von der Datenhaltung sichern. Einen nicht angegebenen Restore erkennt NET nur, wenn seit der Sicherung eine Verengung
-übertragen wurde und das Protokoll nicht mit zurückgesetzt ist. Jede Installation braucht einen eigenen Speicher für ihr
-Protokoll, auch eine Testinstallation aus einer Kopie der Datenhaltung. Die Aufbewahrungsfrist muss länger sein als das
-Alter jeder Sicherung, die noch eingespielt werden kann.
+Adapters ein, als zuvor lief (`open-iam:SPEC-675` Nr. 3 c)). Er muss jeden Restore angeben und die Ablage getrennt von
+der Datenhaltung sichern. Einen nicht angegebenen Restore erkennt NET nur, wenn seit der Sicherung eine Verengung
+übertragen wurde und das Protokoll nicht mit zurückgesetzt ist. Jede Installation braucht eine eigene Ablage, auch eine
+Testinstallation aus einer Kopie der Datenhaltung. Eine Verengung, die beim Verlust der Datenhaltung noch nicht
+übertragen war, fehlt im Protokoll. Einträge bleiben, bis der Mandant gelöscht wird; eine Frist gibt es nicht.
 
 ### LH-FA-12.a — Zusammensetzen einer Installation
 
@@ -1827,15 +1843,18 @@ der Initialisierung, der das fehlende Teil nennt. **Schritte:**
 1. **Verbinden.** Die Anwendung verbindet BLF-Kern, `blf-provisioning`, Datenhaltung, Open NET und die Adapter der Ziele
    (LH-FA-13.a, Schritt 1). NET liefert dafür Bausteine und sucht selbst nichts im Klassenpfad. Was NET braucht und was
    es für die BLF umsetzt, nennt `SPEC-124`. Ein Modul von Open IAM ist nicht darunter.
-2. **Melden.** NET nimmt als `InitializationParticipant` an der Initialisierung teil (`open-iam:SPEC-428` Nr. 1) und
-   nennt in `requiredPorts` jeden verlangten Baustein aus `SPEC-124` und jeden Vertrag, den NET selbst für die BLF
-   umsetzt. Ist einer nicht gebunden, beendet die BLF die Initialisierung mit `PORT_NOT_CONFIGURED` und seinem Namen.
+2. **Melden.** NET nimmt als `InitializationParticipant` an der Initialisierung teil (`open-iam:SPEC-428` Nr. 1), nennt
+   mit `domainId()` seine Fachdomäne `net` und in `requiredPorts` jeden verlangten Baustein aus `SPEC-124` und jeden
+   Vertrag, den NET selbst für die BLF umsetzt. Ist einer nicht gebunden, beendet die BLF die Initialisierung mit
+   `PORT_NOT_CONFIGURED` und seinem Namen. Ein Vertrag, den NET umsetzt, zählt nur, wenn er für `net` gebunden ist, und
+   ist je Fachdomäne höchstens einmal gebunden; sonst nennt der Fehler dazu `net` (`open-iam:SPEC-674` Nr. 3 h)). Die
+   Ablage der BLF und ihre Tabellen prüft diese selbst (`open-iam:SPEC-411` Nr. 7, `open-iam:SPEC-1013` Nr. 7).
 3. **Version prüfen.** In `validateConfiguration` vergleicht NET die Version, die `blf-provisioning-api` und `blf-api`
    im Klassenpfad angeben (`open-iam:SPEC-062`), mit der Spanne, gegen die dieses Release von NET geprüft ist. Liegt
    eine außerhalb oder fehlt die Angabe, scheitert die Initialisierung mit `PORT_NOT_CONFIGURED` und der `artifactId`.
    Die BLF prüft das für fremde Module nicht selbst (`open-iam:SPEC-428` Nr. 10).
-4. **Einstellungen prüfen.** Ebenfalls dort prüft NET `installationId` (`SPEC-033`) und die Betriebsstelle der
-   Installation (LH-FA-10.b). Fehlt eine Angabe oder ist sie ungültig, scheitert die Initialisierung mit
+4. **Einstellungen prüfen.** Ebenfalls dort prüft NET seine Angabe `installationId` (`SPEC-033`) und die Betriebsstelle
+   der Installation (LH-FA-10.b). Fehlt eine Angabe oder ist sie ungültig, scheitert die Initialisierung mit
    `INSTALLATION_CONFIGURATION_INVALID` und ihrem Namen.
 5. **Beginnen.** Erst mit dem Startsignal nach `READY` nimmt NET Arbeit auf und beantwortet Aufrufe der Anwendung;
    vorher weist es sie mit `NOT_INITIALIZED` ab. Rückfragen der BLF nach `SPEC-124`, „Umgesetzt“ beantwortet es
@@ -1848,7 +1867,9 @@ beenden dagegen nicht:
 - **Kein Adapter** für einen Zieltyp oder ein abgewiesenes Netzwerkprofil: Seine Bindungen schreiben nicht, die übrigen
   arbeiten (LH-FA-13.a, Schritt 2).
 - **Keine Quelle** von Zuordnungen: NET kann nichts Neues zuordnen (LH-FA-01.a).
-- **Nicht lesbares Verengungsprotokoll:** Der Mandant gilt als ungeprüft, und Erweiterungen ruhen (LH-FA-11.a).
+- **Nicht lesbare Einträge im Verengungsprotokoll** oder eine abgeschaltete Ablage: Der Mandant gilt als ungeprüft, und
+  Erweiterungen ruhen. Fehlt dagegen eine Tabelle der Ablage oder ist die Ablage nicht erreichbar, scheitert der Start
+  (LH-FA-11.a).
 - **Fehlende Zusage aus Abschnitt 6:** Ihre Folge steht dort unter „Bis dahin“.
 
 **Ohne Open IAM:** Wer handelt, sagt der Sicherheitskontext der BLF, und was die Person darf, entscheidet deren
@@ -1887,8 +1908,8 @@ Initialisierung erneut auf.
 
 **Grenze:** Bindet die Anwendung den `InitializationParticipant` von NET nicht, entfallen die Prüfungen der Schritte 2
 bis 4, und die BLF wird trotzdem `READY`. NET erhält dann kein Startsignal: Es nimmt keine Arbeit auf und weist jeden
-Aufruf ab. Schon erfasste Aufträge führt die BLF weiter aus, soweit sie nicht zurückgehalten sind. In einer gemeinsamen
-Installation bleibt ein nicht gebundener Vertrag von NET möglicherweise unbemerkt (`SPEC-125`).
+Aufruf ab. Schon erfasste Aufträge führt die BLF weiter aus, soweit sie nicht zurückgehalten sind. Fehlt dann auch
+`ReleaseCheck`, schreibt sie nichts, auch keinen Entzug (`open-iam:SPEC-674` Nr. 3 h)).
 
 ### LH-FA-13.a — Einbindung eines Zielsystemadapters
 
@@ -2679,34 +2700,38 @@ BindingConfigSource { load(tenantId: TenantId, digest: Text): BindingConfig? }
 
 ### SPEC-033 — Eintrag des Verengungsprotokolls
 
-Derselbe Eintrag steht in der Datenhaltung und im Protokoll außerhalb des Restore-Bereichs.
+Derselbe Eintrag steht in der Datenhaltung und im Protokoll außerhalb des Restore-Bereichs. Das Protokoll sind die
+Einträge der Fachdomäne `net` in der Ablage der BLF (`open-iam:SPEC-1013`).
 
 ```text
 NarrowingEntry {
-  entryId: UUID, installationId: Text, tenantId: TenantId, objectId: Text,
+  entryId: UUID, installationId: Text?, tenantId: TenantId, objectId: Text,
   kind: GRANT | APPROVAL_POLICY | RULE | PRIORITY | MAPPING | OBJECT | ASSIGNMENT | ASSIGNMENT_BLOCK | PROTECTIVE_MEASURE | BINDING,
   effect: ENDED | NARROWED, origin: PERSON | SOURCE | SYSTEM, sourceId: Text?,
   occurredAt: Instant
 }
-NarrowingArchive {
-  append(entry: NarrowingEntry): Unit
-  entries(tenantId: TenantId): List<NarrowingEntry>
-  remove(tenantId: TenantId, installationId: Text): Unit
-}
 ```
 
-- Die Anwendung setzt `NarrowingArchive` um. `append` kehrt erst zurück, wenn der Eintrag dauerhaft gespeichert ist;
-  derselbe Eintrag ein zweites Mal ist ohne Wirkung. `entries` liefert alle Einträge des Mandanten, auch die anderer
-  Installationen, oder scheitert; eine unvollständige Liste gibt es nicht. `remove` entfernt allein die Einträge der
-  genannten Installation (LH-FA-11.a, „Gelöschter Mandant“).
+- **Übergabe:** NET schreibt seinen Datensatz und übergibt den Eintrag in derselben Transaktion mit
+  `ModuleWorkspace.restrictions.record`. `entryId`, `occurredAt`, `objectId` und `kind` gehen unverändert über,
+  `effect`, `origin` und `sourceId` stehen in `codes` unter `EFFECT`, `ORIGIN` und `SOURCE_ID`; ohne `sourceId` fehlt
+  der Schlüssel. Beim Lesen bildet NET daraus denselben Eintrag. Kennt es einen Wert in `kind` oder `codes` nicht, etwa
+  nach der Rückkehr zu einer älteren Version von NET, gilt das Protokoll des Mandanten als nicht lesbar.
+- **Stand:** Ob ein Eintrag übertragen ist, sagt allein `restrictions.states`; einen eigenen Vermerk darüber führt NET
+  nicht. `restrictions.list` liefert alle Einträge des Mandanten, auch die anderer Installationen, oder `UNREADABLE`,
+  nie eine verkürzte Liste. NET liest ohne `since`.
 - `entryId` vergibt NET einmalig. Allein daran erkennt es, ob ein Eintrag bekannt ist; Versionen von Objekten taugen
   dafür nicht, weil sie nach einem Restore erneut vergeben werden.
-- `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht.
-- `installationId`, `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen `[A-Za-z0-9_-]`,
-  wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle mit einer anderen Kennung schon beim Anlegen
-  mit `SCHEMA_VALIDATION_FAILED` ab, eine Kundenregel, Rangfolge oder Zielabbildung mit `RULE_INVALID`. Fehlt
-  `installationId` oder hat sie eine andere Form, wird Open NET nicht betriebsbereit. Bei einer Grenze ist `objectId`
-  ihre `limitsId` (`SPEC-052`), bei der Genehmigungspolitik die Kennung des Mandanten.
+- `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht. In das
+  Protokoll schreibt sie die BLF aus ihrer Angabe `INSTALLATION_ID` (`open-iam:SPEC-354`); fehlt diese, bleibt das Feld
+  dort leer. Der Betreiber gibt sie der BLF und NET mit demselben Wert an. NET kann das beim Start nicht prüfen. Trägt
+  der jüngste eigene übertragene Eintrag im Protokoll eine andere oder keine, meldet NET
+  `INSTALLATION_CONFIGURATION_INVALID` und eskaliert; ein Eintrag ohne Kennung gilt als fremd.
+- NETs Angabe `installationId`, jede `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen
+  `[A-Za-z0-9_-]`, wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle mit einer anderen Kennung
+  schon beim Anlegen mit `SCHEMA_VALIDATION_FAILED` ab, eine Kundenregel, Rangfolge oder Zielabbildung mit
+  `RULE_INVALID`. Fehlt NETs Angabe `installationId` oder hat sie eine andere Form, wird Open NET nicht betriebsbereit.
+  Bei einer Grenze ist `objectId` ihre `limitsId` (`SPEC-052`), bei der Genehmigungspolitik die Kennung des Mandanten.
 - `objectId` ist die Kennung des verengten Objekts, bei `BINDING` die `bindingId`, auch wenn ein fremdes Objekt in ihr
   als `AFFECTS` beurteilt wurde (LH-FA-09.c, `effect = NARROWED`), bei `PROTECTIVE_MEASURE` die Kennung der Anordnung
   (LH-FA-04.a), die nichts über die Ressource verrät.
@@ -2720,10 +2745,9 @@ NarrowingArchive {
   verengt hat. Hat eine Person sie in Open NET verengt, gilt `PERSON`. `sourceId` steht nur bei `SOURCE` und nennt die
   Quelle, deren Lieferung die Verengung ausgelöst hat, auch wenn die verengte Zuordnung eine andere führt.
 - Der Eintrag enthält weder Netzwerkdaten noch Angaben zu Personen (LH-QA-09).
-- Die Datenhaltung führt zusätzlich, ob der Eintrag übertragen und eine Sperre oder Stilllegung vollzogen ist, bei einer
-  Stilllegung auch, ob sie mit Rest erfolgt (LH-FA-11.a, Schritt 1). Das Protokoll wird nur ergänzt; Einträge entfallen
-  nach Ablauf der Aufbewahrungsfrist, die der Betreiber festlegt, oder mit dem Mandanten (LH-FA-11.a, „Gelöschter
-  Mandant“).
+- Der Datensatz von NET führt zusätzlich, ob eine Sperre oder Stilllegung vollzogen ist, bei einer Stilllegung auch, ob
+  sie mit Rest erfolgt (LH-FA-11.a, Schritt 1). Er bleibt wie der Eintrag im Protokoll, bis der Mandant gelöscht wird.
+  Das Protokoll wird nur ergänzt.
 
 ### SPEC-037 — Ursachen für das Zurückhalten
 
@@ -3293,8 +3317,9 @@ zu. Damit sagt der Adapter, was ein Feld bedeutet; die Zielabbildung kann das ni
   mit anderer Rolle oder ein Feld, dessen `OPTION` den Zugriff beeinflussen kann, ist unzulässig. Was NET davon an
   Klassen und Profil erkennt, weist es bei der Vorlage der Bindung mit `CAPABILITY_NOT_DECLARED` ab; für die übrige
   Aussage steht der Adapter ein.
-- **Bedarfe:** Steht die Gegenseite in einem Feld, trägt jeder Bedarf einen Eintrag, weil ein Bedarf je Feld nur einen
-  Wert nennt. Steht sie in Mitgliedern, nennt ein Bedarf alle Einträge der Freigabe.
+- **Bedarfe:** Steht die Gegenseite in einem Feld, trägt jeder Bedarf einen Eintrag, solange der Vertrag keine Form für
+  mehrere Einträge eines Felds festlegt (`SPEC-133`). Steht sie in Mitgliedern, nennt ein Bedarf alle Einträge der
+  Freigabe.
 
 **Adressfamilie bei Selektoren:** Hat die Klasse keine Rolle `ADDRESS_FAMILY`, nennt `addressFamilies` beide und stehen
 auf beiden Seiten Selektoren, erlaubt die Regel beide Familien. NET bildet sie nur, wenn dieselbe Freigabe beide
@@ -3731,14 +3756,14 @@ MeasurePart { measureId: UUID, desired: DesiredState }
   abgewiesen oder noch nicht aufgezeichnet ist. Jede Ableitung bestimmt beide neu, `since` bleibt. `versions` nennt dann
   die Freigaben, die seinen Inhalt weiter decken.
 - `effectPossible` sagt, dass ein noch nicht verifizierter erlaubender Bedarf schon ganz oder zum Teil wirken kann. NET
-  setzt es, wenn eine Lesung an seiner Ressource einen erweiternden Auftrag mit `attempts` über 0 oder mit
-  `NOT_PERSISTED` zeigt, gleich in welchem Zustand, und wenn es einen erlaubenden Bedarf an dieser Ressource ersetzt,
-  ändert oder verwirft. Das unterbleibt nur, wenn der bisherige weder verifiziert war noch das Feld trug und eine Lesung
-  unmittelbar vor der Transaktion seinen erweiternden Auftrag in `PENDING` oder `HELD` mit `attempts` 0 zeigt. Einen
-  Aufruf, der erst danach beginnt, erfasst das Feld nicht. Löst eine andere Änderung an der Ressource eine neue
-  Sollversion aus, setzt es das Feld auch an jedem dort schon verifizierten erlaubenden Bedarf. Es bleibt bei `RESUME`,
-  `DISCARD` und einer neuen Sollversion bestehen und entfällt erst, wenn eine spätere Lesung die Ressource mit `inSync`
-  zeigt.
+  setzt es, wenn eine Lesung an seiner Ressource einen erweiternden Auftrag zeigt, dessen `results` eine Operation mit
+  `APPLIED` oder `UNKNOWN` nennt oder der `outcomeUnknown` oder `NOT_PERSISTED` trägt, gleich in welchem Zustand, und
+  wenn es einen erlaubenden Bedarf an dieser Ressource ersetzt, ändert oder verwirft. Das unterbleibt nur, wenn der
+  bisherige weder verifiziert war noch das Feld trug und eine Lesung unmittelbar vor der Transaktion seinen erweiternden
+  Auftrag in `PENDING` oder `HELD` mit `attempts` 0 und ohne `results` zeigt. Einen Aufruf, der erst danach beginnt,
+  erfasst das Feld nicht. Löst eine andere Änderung an der Ressource eine neue Sollversion aus, setzt es das Feld auch
+  an jedem dort schon verifizierten erlaubenden Bedarf. Es bleibt bei `RESUME`, `DISCARD` und einer neuen Sollversion
+  bestehen und entfällt erst, wenn eine spätere Lesung die Ressource mit `inSync` zeigt.
 - `lockSeenAt` ist der Beginn der ersten Lesung, die an seiner Ressource eine Schreibsperre gezeigt hat, und entfällt
   mit der ersten, die keine mehr zeigt. Alle Bedarfe einer Ressource tragen denselben Wert; ein neuer übernimmt ihn,
   auch von einem Bedarf, der in derselben Transaktion entfällt. Hat die Ressource keinen Bedarf mehr, eskaliert der
@@ -3849,7 +3874,7 @@ BlockedSide { objectId: UUID?, endpointIds: List<UUID>, values: List<Text> }
 
 | Baustein | Von | Wofür |
 | --- | --- | --- |
-| `ModuleWorkspace` | BLF-Kern, gebunden an die Schemaressource von NET | Eigene Datensätze und Audit |
+| `ModuleWorkspace` | BLF-Kern, gebunden an die Schemaressource von NET und mit `restrictions` an die Fachdomäne `net` | Eigene Datensätze, Audit und Verengungsprotokoll (`SPEC-033`) |
 | `DomainProvisioningPort` | `blf-provisioning` | Bindungen, Ressourcen, Zurückhalten, Löschvorgaben |
 | `DesiredStateRecorder` | `blf-provisioning` | Bedarfe erfassen, eine Instanz je Vorgang (unten) |
 | `DomainInventoryPort` | `blf-provisioning` | Bestandsläufe (LH-FA-09.a) |
@@ -3857,7 +3882,10 @@ BlockedSide { objectId: UUID?, endpointIds: List<UUID>, values: List<Text> }
 | `ProvisioningRestorePort` | `blf-provisioning` | Freigabe der Restore-Sperre (LH-FA-11.a) |
 | `EscalationChannel` | Anwendung | Eskalationsweg (`SPEC-092`) |
 | `AuditQueryPort` | `blf-security` | Ereignisse der Audit-Kette lesen (LH-FA-10.d) |
-| `NarrowingArchive` | Anwendung | Speicher des Verengungsprotokolls (`SPEC-033`) |
+**Verengungsprotokoll.** Fehlt `restrictions` am `ModuleWorkspace`, weist NET es beim Zusammensetzen als Programmfehler
+ab. Die Anwendung bindet dafür am BLF-Kern den Port `DomainRestrictionArchive`; fehlt er, scheitert die Initialisierung
+mit `PORT_NOT_CONFIGURED` (`open-iam:SPEC-1013` Nr. 1). Der Betreiber legt in der Ablage die Tabelle
+`blf_archive_domain_restriction` an, trennt die Ablage von der Datenhaltung und gibt `INSTALLATION_ID` an.
 
 **Erfassung je Vorgang.** Die BLF erkennt an der gebundenen Instanz, was ein Aufruf belegt (`open-iam:SPEC-676` Nr. 1).
 NET verlangt deshalb drei und weist beim Zusammensetzen eine fehlende als Programmfehler ab, vor der Initialisierung:
@@ -3875,7 +3903,8 @@ Ob die Anwendung zwei Instanzen vertauscht hat, kann NET nicht erkennen.
 **Umgesetzt.** NET gibt der Anwendung diese Umsetzungen für die Fachdomäne `net` zusammen heraus; sie bindet sie an
 `blf-provisioning`: `ProvisioningAuthority`, `ReleaseCheck`, `InitializationHoldCheck` (`open-iam:SPEC-674` Nr. 3) und
 `DriftHandler` (`open-iam:SPEC-679` Nr. 1), dazu den `InitializationParticipant` an den BLF-Kern. Die ersten vier nennt
-`requiredPorts` ebenfalls.
+`requiredPorts` ebenfalls; `InitializationHoldCheck` ist mit `restrictions` für die BLF Pflicht (`open-iam:SPEC-1013`
+Nr. 5).
 
 - `RestoreHold`, `RestrictionLedger`, `AttemptValues` und einen eigenen `OrderStore` setzt NET nicht um. Es gelten die
   Regeln der BLF ohne diese Verträge.
@@ -4004,8 +4033,8 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
-| `SPEC-012` | `blf-provisioning-api` | open-iam `2e2a37650` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `2e2a37650` | `open-iam:SPEC-062` (Versionsangabe), `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-012` | `blf-provisioning-api` | open-iam `f91eb3fed` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
+| `SPEC-039` | `blf-api` | open-iam `f91eb3fed` | `open-iam:SPEC-062` (Versionsangabe), `open-iam:SPEC-1013` und `open-iam:SPEC-411` (Ablage außerhalb der Datenhaltung), `open-iam:SPEC-354` (Kennung der Installation), `open-iam:SPEC-301` (gesperrter Mandant), `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
 diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -4020,11 +4049,7 @@ eigene Auftragslogik (LH-FA-12).
 
 | ID | Fehlende Fähigkeit | Betroffen | Bis dahin |
 | --- | --- | --- | --- |
-| `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
-| `SPEC-120` | Eine Ausnahme der Rückfrage zur Freigabe (`ReleaseCheck`) führt nach `RETRYABLE`, ohne eine lesende Wiederholung zu verbrauchen, nie nach `QUARANTINED` | LH-FA-06.a, Schritt 2; LH-FA-04.c | NET verneint nicht; ein Auftrag in `QUARANTINED` eskaliert und verlangt `RESUME` |
-| `SPEC-121` | Ergebnisse je Operation eines Auftrags lesen (`results` in `OrderSummary`; bisher nur in der Antwort auf `RESUME` und `DISCARD`) | LH-FA-05.b, Schritt 2 | NET zeigt die Teilwirkung eines Auftrags als möglich, nicht als belegt |
-| `SPEC-122` | Meldung an eine externe Fachdomäne über Beginn und Ende des Löschlaufs eines Mandanten; `TenantErasureParticipant` gilt nur für Tabellen der Installation (`open-iam:SPEC-440` Nr. 6 m)) | LH-FA-11.a, „Gelöschter Mandant“ | Der Betreiber entfernt die Einträge des Protokolls |
-| `SPEC-125` | Fehlende Bindung von `ReleaseCheck`, `ProvisioningAuthority`, `InitializationHoldCheck` oder `DriftHandler` je Fachdomäne bei der Initialisierung melden; der Vertrag sagt nicht, ob `requiredPorts` je Fachdomäne geprüft wird | LH-FA-12.a, Schritt 2 | In einer Installation mit weiterer Fachdomäne prüft die Anwendung die Bindung selbst |
+| `SPEC-133` | Einheitliche Form für mehrere Einträge desselben Felds, in `absentEntries` und in `fields` eines Bedarfs; `TypedValue` trägt keine Liste (`open-iam:SPEC-675` Nr. 2) | LH-FA-04.a, „Form der Schutzmaßnahme“; `SPEC-128`, „Bedarfe“ | Je Feld nennt ein Bedarf einen Eintrag. Verlangt eine Schutzmaßnahme mehr, entzieht NET die ganze Ressource |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
@@ -4039,6 +4064,7 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-027` | Verwaltungsbereich aus mehreren Teilen | `open-iam:SPEC-675` Nr. 3 |
 | `SPEC-028` | Prüfwert der freigegebenen Bindungskonfiguration | `open-iam:SPEC-675` Nr. 3 b), `open-iam:SPEC-678` Nr. 1 |
 | `SPEC-029` | Vertragsmodul der eigenen Fachdomäne als erlaubte Abhängigkeit eines Connectors | `open-iam:SPEC-674` Nr. 1 a) |
+| `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler nach dem Start andere aufhält | `open-iam:SPEC-1013`, `open-iam:SPEC-446` Nr. 7 f) |
 | `SPEC-031` | Löschauftrag aus einer nachträglich erteilten Löschvorgabe | `open-iam:SPEC-675` Nr. 2 c) |
 | `SPEC-032` | Erweiternde Aufträge ab dem Start zurückhalten, auch ohne `RestoreNotice` | `open-iam:SPEC-674` Nr. 3 e), `open-iam:SPEC-677` Nr. 6 f) |
 | `SPEC-034` | Eigene Objekte im Ziel, die der Bestand der BLF nicht kennt, einzeln nennen und entfernen, außer in geteilten Bereichen | `open-iam:SPEC-679` Nr. 1, `open-iam:SPEC-675` Nr. 4 d) |
@@ -4053,6 +4079,10 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-113` | Abweisung eines Connectors ohne `PTC-CT-29` oder `PTC-CT-30` | `open-iam:SPEC-678` Nr. 1 |
 | `SPEC-115` | Vertragsfall dafür, dass ein verschwiegener betroffener Teil vor einer Anlage als nicht bestimmbar gilt | `open-iam:SPEC-678` Nr. 1, `open-iam:SPEC-682` (`PTC-CT-14`) |
 | `SPEC-116` | Auftrag erst `VERIFIED`, wenn belegt ist, dass die Änderung einen Neustart des Ziels übersteht | `open-iam:SPEC-677` Nr. 4, `open-iam:SPEC-678` Nr. 1 |
+| `SPEC-120` | Ohne Antwort auf eine Rückfrage wartet der Auftrag, statt verworfen zu werden, und kein Zähler steigt | `open-iam:SPEC-677` Nr. 2 h) |
+| `SPEC-121` | Ergebnisse je Operation eines offenen Auftrags lesen (`results`, `outcomeUnknown`) | `open-iam:SPEC-675` Nr. 5 f) |
+| `SPEC-122` | Einträge eines gelöschten Mandanten aus der Ablage entfernen | `open-iam:SPEC-1013` Nr. 8 |
+| `SPEC-125` | Fehlende Bindung eines verlangten Vertrags je Fachdomäne bei der Initialisierung melden | `open-iam:SPEC-428` Nr. 1, `open-iam:SPEC-674` Nr. 3 h) |
 
 ## 7. Festlegungen der Harness-Werkzeuge
 
@@ -4112,3 +4142,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-25 | Umsetzungsstand, unklarer Ausgang und Änderung in Stufen                       |
 | 2026-12-25 | Umsetzung als Regel im Ziel, Zusammensetzen einer Installation                |
 | 2026-12-25 | Zielabbildung, Kundenregeln und Rangfolge, Rollen der Felder im Netzwerkprofil   |
+| 2026-12-25 | Verengungsprotokoll in der Ablage der BLF, Teilwirkung je Operation, Störung der Rückfrage |
