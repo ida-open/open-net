@@ -495,8 +495,8 @@ Antrag. **Schritte:**
      Regel, Quelle oder Grenze die Wirkung einer Berechtigung über die vorgelegte hinaus erweitert, gilt
      `APPROVAL_STALE`: Alle Genehmigungen verfallen, und NET legt neu vor.
    - Sonst wird der Gegenstand in dieser Transaktion wirksam, und der Antrag ist geschlossen. Eine Zielabbildung für
-     eine noch nicht freigegebene Ablösung ist damit genehmigt und wird erst mit deren Übernahme wirksam (`SPEC-126`);
-     hat sich ihre Wirkung bis dahin nach LH-FA-03.a, Schritt 4 geändert, gilt auch dann `APPROVAL_STALE`.
+     eine noch nicht freigegebene Ablösung ist damit genehmigt und wird erst mit deren Übernahme wirksam (`SPEC-126`,
+     „Ablösung“).
 
 **Höchstens die Vorlage:** Wirksam wird nie mehr, als die Vorlage nennt. Bei einer Berechtigung ist das der vorgelegte
 Umfang, soweit er noch besteht. Ein neues Mitglied, ein neuer geteilter Workload oder ein größeres Netz macht die
@@ -1064,9 +1064,9 @@ die geltende Fassung der Bindung. **Ausgabe:** die Bedarfe für die Regeln, die 
        die Einträge sind Mitglieder. Diese Form ist nur zulässig, wenn sie für die Klasse nachgewiesen ist
        (`pairedClasses` in `SPEC-004`), sonst gilt `CAPABILITY_NOT_EVIDENCED`.
    - **Übrige Felder:** Alle anderen Felder folgen allein aus dem, was in den `externalKey` eingeht, nie aus der
-     einzelnen Freigabe.  Verschiedene Freigaben
-     verlangen dort sonst Verschiedenes, und die BLF sperrte die Regel samt ihren Entzügen (`open-iam:SPEC-676` Nr. 2).
-     Die Rangnummer folgt nicht aus der Kennung, steht aber je Ressource fest (`SPEC-129`).
+     einzelnen Freigabe. Verschiedene Freigaben verlangen dort sonst Verschiedenes, und die BLF sperrte die Regel samt
+     ihren Entzügen (`open-iam:SPEC-676` Nr. 2). Die Rangnummer folgt nicht aus der Kennung, steht aber je Ressource
+     fest (`SPEC-129`).
    - **Hilfsobjekte:** Ein Hilfsobjekt, etwa eine Adressliste, trägt allein die Gegenseite genau einer Regel. Protokoll
      und Ports stehen in der Regel selbst. Seine Kennung leitet sich aus der Kennung dieser Regel ab.
    - **Stabil:** Derselbe Teil ergibt mit derselben Fassung der Abbildung dieselbe `ResourceRef`. Was in `keyFields`
@@ -1744,6 +1744,9 @@ den Daten steht.
    - Ein unbekannter Eintrag mit `RULE` verlangt immer einen Entscheid, auch wenn die Datenhaltung das Objekt nicht
      enthält: Es kann ein Verbot gewesen sein (`SPEC-127`). Die Person legt es neu an, oder sie erklärt mit der
      Genehmigung nach LH-FA-04.b, dass nichts fehlt. Was es verbot, sagt der Eintrag nicht.
+   - Nimmt die Person ein Objekt erneut außer Betrieb, zeigt NET vorher die Verbote, die es nennen, und was
+     `heldMembers` (`SPEC-127`) festhalten würde. Sie kann Objekte hinzufügen, die der wiederhergestellte Stand nicht
+     mehr zuordnet. Das ist eine Verengung.
    - Fehlt eine belegte Sperre einer Zuordnung (`ASSIGNMENT_BLOCK`) im wiederhergestellten Stand, setzt die Person sie
      neu, oder sie erklärt sie mit Bestätigung durch eine zweite Person für aufgehoben. Auch hier sagt der Eintrag
      nicht, welches Objekt gemeint war.
@@ -3122,7 +3125,7 @@ CommunicationLimits {
 ```text
 TargetMapping {
   mappingId: Text, tenantId: TenantId, targetKind: Text, targets: Set<(bindingId: Text, part: Text)>,
-  entries: List<MappingEntry>, state: ACTIVE | RETIRED, derivationPending: Boolean, version: Long
+  entries: List<MappingEntry>, state: APPROVED_PENDING | ACTIVE | RETIRED, derivationPending: Boolean, version: Long
 }
 MappingEntry {
   direction: INGRESS | EGRESS, addressFamily: IPV4 | IPV6, class: Text, form: SINGLE_VALUE | PAIRS,
@@ -3151,12 +3154,18 @@ MappingEntry {
   Abbildung dort verwendet, nennt NET das vor der Freigabe mit den betroffenen Freigaben. Eine Fassung oder Ablösung,
   deren `reservedBands` einen verwendeten Rangbereich oder eine vergebene Nummer nicht mehr deckt, gibt es nicht frei
   (`WRITE_RESPONSIBILITY_NOT_EVIDENCED`). Zuerst braucht es eine Abbildung oder Regel mit einem anderen Bereich, und die
-  bisherigen Nummern müssen frei sein.
+  bisherigen Nummern müssen frei sein. Ein Wechsel läuft deshalb über eine Fassung, deren `reservedBands` beide Bereiche
+  nennt.
 - **Ablösung (LH-FA-13.b):** Mit der Übernahme ersetzt NET in `targets` und in den Bedingungen der Kundenregeln die
   bisherige `bindingId` durch die neue. Das ist keine Erweiterung, weil Ziel und Teile gleich bleiben. Passt eine
   Abbildung nicht zu den neuen Klassen, muss vor der Freigabe eine Fassung vorliegen, die dazu passt; sie wird mit der
   Übernahme wirksam. NET prüft sie nach LH-FA-03.b, Schritt 2 gegen `proposed` der neuen Bindung; Vorschau und
-  Genehmigung nach LH-FA-03.a gelten auch für sie. Fehlt sie, gibt NET die Bindung nicht frei.
+  Genehmigung nach LH-FA-03.a gelten auch für sie. Genehmigt steht sie als `APPROVED_PENDING` neben der geltenden
+  Fassung. In der Transaktion, die den Vermerk `approval` setzt (LH-FA-13.a, Schritt 5), prüft NET ihre Deckung nach
+  LH-FA-03.a, Schritt 4. Ist sie nicht gedeckt, verfällt sie mit `APPROVAL_STALE`, NET eröffnet einen neuen Antrag und
+  gibt die Bindung nicht frei, ebenso, wenn sie fehlt. Solange der Vermerk steht, macht NET an diesen Orten keine
+  Freigabe, Zuordnung, Regel oder Grenze wirksam, die ihre Wirkung erweitert; Verengungen laufen weiter. Mit der
+  Übernahme gilt sie ohne weitere Prüfung.
 
 ### SPEC-127 — Kundenregel und Rangfolge
 
@@ -3166,7 +3175,10 @@ CustomerRule {
   state: ACTIVE | RETIRED, derivationPending: Boolean, version: Long
 }
 RuleEffect = FORBID | SET { options: Map<Text, Text>, band: IntRange? }
-HeldMembers { retired: UUID, members: Set<UUID> }
+HeldMembers {
+  retired: UUID, members: Set<UUID>, addresses: List<(addressSpace: Text, range: AddressRange)>,
+  selectors: List<(bindingId: Text, part: Text, labels: Map<Text, Text>)>
+}
 RuleCondition {
   environments: Set<Text>?, from: Set<UUID>?, to: Set<UUID>?, traffic: List<Traffic>?,
   targetKind: Text?, targets: Set<(bindingId: Text, part: Text)>?, direction: (INGRESS | EGRESS)?
@@ -3190,17 +3202,23 @@ RuleOrder { orderId: Text, tenantId: TenantId, ruleIds: List<Text>, derivationPe
   Rangfolge. Eine Fassung, die einen entschiedenen Widerspruch wieder öffnet, gilt nicht (`RULE_CONFLICT`).
 - **Erweiterung:** Entfällt ein Verbot oder wird es enger, ist das eine Erweiterung nach LH-FA-03.a, auch wenn es jetzt
   nichts aufhält. Ein neues oder weiteres Verbot ist eine Verengung und steht mit `kind = RULE` und `effect = NARROWED`
-  im Verengungsprotokoll (`SPEC-033`). Trifft ein Verbot erst durch eine neue oder geänderte Zuordnung einen Teil, ist
-  diese Zuordnung eine Verengung und steht ebenso dort, mit `kind = ASSIGNMENT`. `SET` und Rangfolge erweitern keinen
-  Zugriff, außer die Vorschau zeigt es.
+  im Verengungsprotokoll (`SPEC-033`). Stellt eine neue oder geänderte Zuordnung ein Objekt unter ein Verbot, ist sie
+  eine Verengung und steht ebenso dort, mit `kind = ASSIGNMENT`, auch wenn das Verbot jetzt nichts aufhält. `SET` und
+  Rangfolge erweitern keinen Zugriff, außer die Vorschau zeigt es.
 - `RETIRED` ist endgültig. `ruleId`, `mappingId` und `orderId` haben die Form nach `SPEC-033`, sind zusammen je Mandant
   eindeutig und werden nicht neu vergeben.
 - **Objekte in Bedingungen:** `from` und `to` nennen kein Objekt, das eine Quelle angelegt hat; gemeint ist dann sein
   `container`. Wird ein Objekt `RETIRED`, das ein geltendes Verbot nennt, hält NET in derselben Transaktion in
-  `heldMembers` fest, welche Objekte ihm gemeldet zugeordnet sind. Das Verbot trifft sie weiter, bis eine Fassung das
-  Objekt nicht mehr nennt, also eine genehmigte Erweiterung. NET zeigt solche Verbote. Eine Regel mit `SET` trifft für
-  das Objekt nichts mehr. Endet eine Zugehörigkeit nach LH-FA-01.a, trifft ein Verbot das bisherige Mitglied nicht mehr.
-  Führt eine Person die Zuordnung, zeigt NET ihr das vorher.
+  `heldMembers` fest, was zu ihm gehört: `members` die Objekte, die ihm unmittelbar oder über andere gemeldet zugeordnet
+  sind, `addresses` und `selectors` seine eigenen gemeldeten Werte. Das Verbot trifft all das weiter, bis eine Fassung
+  das Objekt nicht mehr nennt, also eine genehmigte Erweiterung. Ein festgehaltenes Mitglied zählt mit allem, was ihm
+  jetzt oder später gemeldet zugeordnet ist, auch wenn seine Zugehörigkeit zum Objekt endet. NET zeigt solche Verbote.
+  - `heldMembers` füllt allein NET, nie der Antrag; ergänzen lässt es sich nur nach LH-FA-11.a, Schritt 5. Jede Fassung,
+    die das Objekt weiter nennt, übernimmt es unverändert. Dass ein schon genanntes Objekt `RETIRED` ist, macht ein
+    Verbot nicht ungültig; eines neu zu nennen, weist NET mit `RULE_INVALID` ab.
+  - Eine Regel mit `SET` trifft für das Objekt nichts mehr.
+  - Endet eine Zugehörigkeit zu einem Objekt in `ACTIVE` nach LH-FA-01.a, trifft ein Verbot das bisherige Mitglied nicht
+    mehr. Führt eine Person die Zuordnung, zeigt NET ihr das vorher.
 
 ### SPEC-128 — Rollen, Schreibweise und Kennung
 
@@ -3290,13 +3308,14 @@ Gilt für Klassen mit der Rolle `PRIORITY`. Wie das Ziel gleiche Ränge behandel
 - **Reserviert:** Welche Nummern fremde Regeln tragen, kann NET nicht lesen (`open-iam:SPEC-679` Nr. 1). Bei
   `priorityUnique = true` liegt `band` deshalb in einem Bereich, den der Betreiber an diesem Teil allein dieser Bindung
   zusagt (`reservedBands` in `SPEC-004`), sonst gilt `RULE_INVALID`. Bindungen mit gemeinsamer `coordinationRef`
-  erhalten getrennte Bereiche.
+  erhalten getrennte Bereiche, außer eine löst die andere ab.
 - **Kollision:** Weist das Ziel eine Anlage ab, weil die Nummer belegt ist, etwa durch eine eigene Regel, die nach einem
-  Restore niemand mehr führt, steht der Auftrag in `QUARANTINED`. Ist belegt, dass er nicht gewirkt hat, kann eine
-  berechtigte Person eine neue Nummer verlangen. NET zeichnet die Bedarfe der Regel in einer Transaktion mit der neuen
-  auf; die gescheiterte Anlage gilt damit für LH-FA-06.b, Schritt 5 als abgeschlossen. Die bisherige Nummer führt es mit
-  `blocked = true` und ohne `resource` weiter und vergibt sie nicht, bis eine berechtigte Person sie freigibt. Ist der
-  Ausgang der Anlage ungeklärt, gilt zuerst LH-FA-06.a.
+  Restore niemand mehr führt, steht der Auftrag in `RECONCILING` oder `QUARANTINED`. Ist an der Ressource kein Aufruf
+  offen und zeigt eine spätere Lesung die eigene Regel nicht, hat er nicht gewirkt. Dann kann eine berechtigte Person
+  eine neue Nummer verlangen. NET zeichnet die Bedarfe der Regel in einer Transaktion mit der neuen auf; die
+  gescheiterte Anlage gilt damit für LH-FA-06.b, Schritt 5 als abgeschlossen. Die bisherige Nummer führt es mit `blocked
+  = true` und ohne `resource` weiter und vergibt sie nicht, bis eine berechtigte Person sie freigibt. Ist der Ausgang
+  der Anlage ungeklärt, gilt zuerst LH-FA-06.a.
 - Alle Bedarfe einer Regel tragen dieselbe Nummer. Bei einer Ablösung gehen die Datensätze mit umgeschriebener
   `resource` auf die neue Bindung über (LH-FA-13.b).
 - Ist keine frei, gilt `RULE_NOT_MAPPABLE`, und NET eskaliert. Es weicht nicht in einen anderen Bereich aus.
