@@ -335,10 +335,17 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
    einschränkt, ist die Aufhebung eine Erweiterung und braucht die Genehmigung nach LH-FA-04.b. Bei jeder neuen Freigabe
    für die Ressource zeigt NET, dass die Schutzmaßnahme sie aufhält.
 6. Die Anordnung sperrt auch dieselbe Kommunikation über eine andere Regel. NET hält in `blocked` fest, was sie sperrt
-   (`SPEC-109`). Solange sie gilt, zeichnet es in dieser Bindung keinen erlaubenden Bedarf neu auf und erweitert keinen,
-   dessen Inhalt sich damit überschneidet, auch keinen, der nur aus der gesperrten Regel in eine andere wandert. Der
-   Umsetzungsstand nennt dafür `MEASURE`, und die genehmigende Person sieht es vorher. Erlaubt schon bei der Anordnung
-   eine andere Regel denselben Zugriff, zeigt NET sie der anordnenden Person und bietet an, sie mit zu sperren.
+   (`SPEC-109`). Solange sie gilt, zeichnet es in dieser Bindung keinen erlaubenden Inhalt auf, der sich damit
+   überschneidet, in keiner Regel, auch nicht nach einer geänderten Zuordnung oder wenn er nur aus der gesperrten Regel
+   in eine andere wandert. Einträge, die sich nicht überschneiden, bleiben möglich; lässt sich beides nicht trennen,
+   entfällt der ganze Bedarf. Der Umsetzungsstand nennt dafür `MEASURE`, und die genehmigende Person sieht es vorher.
+   - **Noch nicht verifiziert:** Überschneidet sich bei der Anordnung ein aufgezeichneter, noch nicht verifizierter
+     Inhalt einer anderen Regel, lässt NET ihn in derselben Transaktion entfallen und führt ihn als `MEASURE`.
+   - **Schon verifiziert:** Erlaubt eine andere Regel denselben Zugriff bereits, zeigt NET sie der anordnenden Person
+     und bietet an, sie mit zu sperren. Ohne ihre Entscheidung bleibt sie bestehen, und NET sagt, dass der Zugriff
+     darüber offen ist.
+   - **Hilfsobjekte** (LH-FA-07.a) erhalten keine eigene Anordnung. Sie folgen ihrer Regel, auch in der Löschreihenfolge
+     nach LH-FA-06.b, Schritt 3.
 
 **Form der Schutzmaßnahme** (`open-iam:SPEC-675` Nr. 2):
 
@@ -881,8 +888,9 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
    „Entfernen, das Zugriff öffnet“).
    - **Hilfsobjekte:** Braucht eine Regel ein Hilfsobjekt (LH-FA-07.a), zeichnet NET zuerst dessen Bedarf auf und den
      der Regel, wenn es verifiziert ist. Endet die Regel, entfallen beide Bedarfe sofort; die Löschvorgabe für das
-     Hilfsobjekt erteilt NET erst, wenn das Löschen der Regel verifiziert ist. Bleibt die Regel, entfällt ein Eintrag
-     der Gegenseite sofort. An einem geordneten Ort zählen Hilfsobjekt und Regel als ein Bedarf nach Schritt 5.
+     Hilfsobjekt erteilt NET auf jedem Weg zum Löschen erst, wenn keine Regel mehr darauf verweist: Sie ist verifiziert
+     gelöscht, verifiziert geleert ohne den Verweis oder nie an die BLF übergeben worden. Bleibt die Regel, entfällt ein
+     Eintrag der Gegenseite sofort. An einem geordneten Ort zählen Hilfsobjekt und Regel als ein Bedarf nach Schritt 5.
 4. **Alles Übrige.** Bedarfe ohne eine solche Abhängigkeit gehören in die erste Stufe, zusammen mit den Entzügen, etwa
    Egress an der Quelle und Ingress am Ziel. An einem additiven Ort warten sie nicht darauf, dass ein Entzug verifiziert
    ist.
@@ -953,9 +961,10 @@ die geltende Fassung der Bindung. **Ausgabe:** die Bedarfe für die Regeln, die 
    - **Trennbar:** Teilen sich Bedarfe eine Ressource, erlaubt die Regel genau die Summe ihrer Inhalte, auch nachdem
      einer davon entfallen oder geändert ist. Die Fassung der Zielabbildung legt je Klasse eine von zwei Formen fest:
      - **Ein Wert je Regel:** Eine Regel trägt genau ein Protokoll mit genau einer Angabe zu Quell- und Zielport, also
-       einem Port, einem Bereich oder einer weiten Angabe. Zwei Ports ergeben zwei Regeln. Unterscheiden dürfen sich die
-       Bedarfe einer Regel allein in der Gegenseite. Ihr Feld ist `UNION`, oder sie steht in den Mitgliedern; sonst
-       steht jeder Eintrag der Gegenseite in einer eigenen Regel.
+       einem Port, einem Bereich oder einer weiten Angabe, bei ICMP mit genau einem Typ und Code oder der weiten Angabe.
+       Zwei Ports ergeben zwei Regeln. Unterscheiden dürfen sich die Bedarfe einer Regel allein in der Gegenseite. Ihr
+       Feld ist `UNION`, oder sie steht in den Mitgliedern; sonst steht jeder Eintrag der Gegenseite in einer eigenen
+       Regel.
      - **Paare:** Jeder Eintrag der Regel trägt Gegenseite, Protokoll und Ports zusammen, und das Feld ist `UNION`, oder
        die Einträge sind Mitglieder. Diese Form ist nur zulässig, wenn sie für die Klasse nachgewiesen ist
        (`pairedClasses` in `SPEC-004`), sonst gilt `CAPABILITY_NOT_EVIDENCED`.
@@ -965,9 +974,10 @@ die geltende Fassung der Bindung. **Ausgabe:** die Bedarfe für die Regeln, die 
    - **Hilfsobjekte:** Ein Hilfsobjekt, etwa eine Adressliste, trägt allein die Gegenseite genau einer Regel. Protokoll
      und Ports stehen in der Regel selbst. Seine Kennung leitet sich aus der Kennung dieser Regel ab.
    - **Stabil:** Derselbe Teil ergibt mit derselben Fassung der Abbildung dieselbe `ResourceRef`. Was in `keyFields`
-     steht, was bestimmt, für wen die Regel gilt, und bei einem Wert je Regel Protokoll und Ports gehen in den
-     `externalKey` ein; ein anderer Wert ist eine andere Ressource (LH-FA-13.a, Schritt 3). Der Bedarf ohne erlaubende
-     Inhalte (LH-FA-05.a) und eine Schutzmaßnahme behalten die `ResourceRef` der Regel, die sie leeren oder sperren.
+     steht, was bestimmt, für wen die Regel gilt, und bei einem Wert je Regel Protokoll, Ports und ICMP-Angabe gehen in
+     den `externalKey` ein; ein anderer Wert ist eine andere Ressource (LH-FA-13.a, Schritt 3). Der Bedarf ohne
+     erlaubende Inhalte (LH-FA-05.a) und eine Schutzmaßnahme behalten die `ResourceRef` der Regel, die sie leeren oder
+     sperren.
    - **Benannt:** Jeder erlaubende Inhalt steht in einem Feld oder Mitglied, das die Klasse als erlaubend deklariert.
 
    Gibt es für den Teil keine Klasse, etwa weil das Ziel nur eine Richtung verwaltet, oder ist eine Bedingung verletzt,
@@ -1631,7 +1641,8 @@ den Daten steht.
      wiederhergestellten Umfang bei. Beibehalten ist eine Erweiterung und braucht die Genehmigung nach LH-FA-04.b, bei
      einer Zielbindung die Freigabe nach LH-FA-13.a.
    - Fehlt eine belegte Schutzmaßnahme im wiederhergestellten Stand, ordnet die Person sie neu an, auch für eine noch
-     nicht vorhandene Ressource, oder sie hebt sie auf. Welche Ressource gemeint war, sagt der Eintrag nicht. Die
+     nicht vorhandene Ressource, oder sie hebt sie auf. Welche Ressource gemeint war, sagt der Eintrag nicht. NET weist
+     darauf hin, dass sie die gesperrte Kommunikation mit angeben muss, damit die Sperre auch andere Regeln erfasst. Die
      Aufhebung braucht deshalb immer die Genehmigung nach LH-FA-04.
    - Fehlt eine belegte Sperre einer Zuordnung (`ASSIGNMENT_BLOCK`) im wiederhergestellten Stand, setzt die Person sie
      neu, oder sie erklärt sie mit Bestätigung durch eine zweite Person für aufgehoben. Auch hier sagt der Eintrag
@@ -2006,8 +2017,9 @@ Fehler-Code (§4). **Schritte:**
      her (`open-iam:SPEC-676` Nr. 1 a)).
    - **Verengen.** NET bildet eine Verengung so ab, dass die BLF sie als einschränkend ausführt: Es entfernt einzelne
      Einträge eines Felds mit `UNION` oder wechselt auf einen Wert, der in `narrowToWide` vor dem bisherigen steht
-     (`open-iam:SPEC-677` Nr. 1 a)). Ein ausgetauschter Wert, etwa ein engerer Portbereich, ist sonst eine Erweiterung:
-     Hält eine Sperre sie auf, bleibt der weitere Wert wirksam.
+     (`open-iam:SPEC-677` Nr. 1 a)). Ein anderer ausgetauschter Wert ist eine Erweiterung: Hält eine Sperre sie auf,
+     bleibt der weitere Wert wirksam. Für Werte im `externalKey`, etwa einen engeren Portbereich, gilt LH-FA-07.a,
+     „Ändern“.
    - **Ändern.** Für die Reihenfolge und die Prüfung jeder Änderung gilt LH-FA-06.b.
 7. **Neubewertung der Zielumgebung.** NET liest die Zielumgebung jeder `ACTIVE` Bindung nach jedem Prozessstart, bei
    jedem Bestands- und Driftlauf (LH-FA-09) und so oft, dass die letzte Lesung nie älter als
@@ -3445,16 +3457,21 @@ ProtectiveMeasure {
   blocked: List<BlockedTraffic>, orderedBy: PrincipalRef, orderedAt: Instant, reason: Text?, liftedBy: PrincipalRef?,
   liftedAt: Instant?, version: Long
 }
-BlockedTraffic { objectIds: List<UUID>, direction: INGRESS | EGRESS, peers: List<Text>, protocol: Text,
-                 sourcePorts: Ports, destinationPorts: Ports? }
+BlockedTraffic { objects: List<BlockedSide>, direction: INGRESS | EGRESS, peers: List<BlockedSide>, traffic: Traffic }
+BlockedSide { objectId: UUID?, endpointIds: List<UUID>, values: List<Text> }
 ```
 
-- `blocked` nennt die Kommunikation, die der gesperrte Inhalt bei der Anordnung erlaubte: `objectIds` die Objekte, für
-  die die Regel gilt, `peers` die Adressbereiche oder Selektoren der Gegenseite. Zwei Angaben überschneiden sich, wenn
-  sie dieselbe Richtung und mindestens ein gemeinsames Objekt haben und Gegenseite, Protokoll und Ports sich je
-  überschneiden. Kann NET das bei Selektoren nicht ausschließen, gilt es als Überschneidung.
-- Bei einer Ressource, die es noch nicht gibt, ist `blocked` leer, bis eine Freigabe sie verlangt; dann trägt NET deren
-  Inhalt ein. Die anordnende Person erfährt, dass bis dahin nur diese eine Regel gesperrt ist.
+- `blocked` nennt die Kommunikation, die der gesperrte Inhalt bei der Anordnung erlaubte: `objects` die Seite, für die
+  die Regel gilt, `peers` die Gegenseite, `traffic` Protokoll, Ports und ICMP-Angabe (`SPEC-051`). Eine Seite nennt das
+  Objekt, seine Endpunkte nach LH-FA-02.b, Schritt 2 und die Adressbereiche oder Selektoren.
+- **Überschneidung:** Zwei Angaben überschneiden sich, wenn Richtung, beide Seiten und `traffic` es tun. Zwei Seiten tun
+  es, wenn sie dasselbe Objekt nennen, einen gemeinsamen Endpunkt haben oder ihre Werte sich überschneiden. NET löst das
+  Objekt bei jedem Vergleich neu auf und nimmt die bei der Anordnung festgehaltenen Endpunkte dazu. Ein Wechsel der
+  Adresse hebt die Sperre deshalb nicht auf. Kann NET eine Überschneidung nicht ausschließen, etwa bei Selektoren, gilt
+  sie.
+- Bei einer Ressource, die es noch nicht gibt, kann die anordnende Person die gesperrte Kommunikation selbst angeben.
+  Sonst ist `blocked` leer, bis eine Freigabe die Ressource verlangt; dann trägt NET deren Inhalt ein. NET sagt der
+  Person, dass bis dahin nur diese eine Regel gesperrt ist.
 
 - NET legt sie mit der Anordnung an (LH-FA-04.a, Schritt 1), auch für eine Ressource, die es noch nicht gibt.
   `measureId` ist ihre zufällige Kennung, `reason` die Begründung, wenn die Person eine angibt.
@@ -3468,8 +3485,8 @@ BlockedTraffic { objectIds: List<UUID>, direction: INGRESS | EGRESS, peers: List
   der Übernahme der Freigabe trägt NET die bestätigte Form in dieselbe Anordnung ein; `measureId` bleibt, und eine
   zweite entsteht nicht. Weist die BLF die Freigabe ab, weil die neue Klasse den Entzug nicht ausdrücken kann
   (LH-FA-13.b), bleibt nur die Aufhebung.
-- `resource` und `desired` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die Aufbewahrung
-  nach LH-FA-10.d.
+- `resource`, `desired` und `blocked` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die
+  Aufbewahrung nach LH-FA-10.d.
 
 ### SPEC-124 — Bausteine einer Installation
 
