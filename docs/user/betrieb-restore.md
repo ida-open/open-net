@@ -34,9 +34,10 @@ Testinstallation aus einer Kopie der Datenhaltung braucht eine eigene.
 
 **Grenzen:**
 
-- **Schalten Sie die Ablage nicht ab.** Die BLF erlaubt das, mit Open NET ruhen dann aber alle Erweiterungen.
+- **Schalten Sie die Ablage nicht ab.** Die BLF erlaubt das, mit Open NET ruhen dann aber alle Erweiterungen, auch nach
+  dem Einschalten, bis eine Person [jeden Mandanten bestätigt](#nach-einem-restore-wieder-anlaufen).
 - Open NET prüft weder die getrennte Sicherung noch beim Start, ob beide Kennungen gleich sind. Weichen sie ab, meldet
-  es das erst nach der ersten übertragenen Verengung mit `INSTALLATION_CONFIGURATION_INVALID`.
+  es das erst nach der ersten Verengung, die nach einem Start übertragen wird, mit `INSTALLATION_CONFIGURATION_INVALID`.
 
 ## Die Installation startet wegen der Ablage nicht
 
@@ -73,6 +74,11 @@ während eines Ausfalls der Ablage keine Instanz neu.
 3. Ist die Ablage endgültig verloren, richten Sie sie neu ein. Fehlen dort Einträge, die schon übertragen waren, gilt
    der Mandant als ungeprüft: [Bestätigen Sie ihn](#nach-einem-restore-wieder-anlaufen) wie nach einem Restore.
 
+4. **Ein einzelner Eintrag ist fehlerhaft:** Dann bleiben die Erweiterungen dieses Mandanten auf Dauer zurückgehalten.
+   Das Log der BLF oder die Meldung von Open NET nennt den Eintrag mit `entryId`. Sichern Sie ihn, entfernen Sie ihn aus
+   `blf_archive_domain_restriction`, legen Sie ihn der Person vor, die über den Mandanten entscheidet, und lassen Sie
+   den Mandanten bestätigen.
+
 **Erfolg:** Der Rückstand verschwindet. Waren nur die Einträge nicht lesbar, laufen die Erweiterungen nach dem nächsten
 Vergleich ohne Befund wieder.
 
@@ -107,7 +113,8 @@ nicht bestätigen.
 
 - **Sperren:** Alle Aufträge des Mandanten ruhen, auch Entzüge, und Open NET meldet für ihn nichts. Läuft eine Freigabe
   in dieser Zeit ab, bleibt der Zugriff im Ziel bestehen. Muss er enden, sperren Sie ihn dort.
-- **Löschen:** Die BLF entfernt auch die Einträge in der Ablage. Sie müssen dafür nichts tun.
+- **Löschen:** Die BLF entfernt auch die Einträge in der Ablage. Nur wenn die Ablage dabei abgeschaltet war, bleiben sie
+  dort: Entfernen Sie sie dann selbst aus `blf_archive_domain_restriction`.
 
 ## Nachschlagen: Fehlerkennungen der Ablage
 

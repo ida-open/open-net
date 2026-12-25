@@ -18,6 +18,8 @@ Supersedes [ADR-0003](0003-verengungen-ausserhalb-des-restore-bereichs.md)
 **Schärft:** [`LH-FA-11.a`](../../../spec/specification.md#lh-fa-11a--abgleich-mit-verengungen-nach-einem-restore),
 [`LH-FA-12.a`](../../../spec/specification.md#lh-fa-12a--zusammensetzen-einer-installation),
 [`SPEC-033`](../../../spec/specification.md#spec-033--eintrag-des-verengungsprotokolls),
+[`SPEC-124`](../../../spec/specification.md#spec-124--bausteine-einer-installation),
+[`SPEC-030`](../../../spec/specification.md#6-externe-verträge),
 [`ARC-008`](../../../spec/architecture.md#1-komponenten-übersicht),
 [`ARC-021`](../../../spec/architecture.md#3-externe-abhängigkeiten),
 [`ARC-022`](../../../spec/architecture.md#1-komponenten-übersicht)
@@ -72,7 +74,9 @@ Annahmen, mit denen die Entscheidung steht und fällt:
 | Die Ablage ist gelöscht, gekürzt oder älter als die Datenhaltung | Erkannt, weil ihr übertragene Einträge fehlen; der Mandant ist ungeprüft |
 | Die Ablage ist beim Start nicht erreichbar, oder eine Tabelle fehlt | Die Installation startet nicht, und kein Entzug läuft; getragen, weil der Betreiber es sofort sieht, die Meldung die Tabelle nennt und eine nicht erreichbare Ablage den Start ohnehin verhindert |
 | Die Einträge sind nach dem Start nicht lesbar | Der Mandant ist ungeprüft; Entzüge laufen |
-| Die Ablage ist abgeschaltet | Jeder Mandant ist ungeprüft, seine Erweiterungen ruhen; Entzüge laufen |
+| Die Ablage ist oder war abgeschaltet | Jeder Mandant ist ungeprüft, seine Erweiterungen ruhen; Entzüge laufen. Verengungen aus dieser Zeit stehen nur in der Datenhaltung, und ein Restore kann sie unbemerkt entfernen. Deshalb endet der Zustand auch nach dem Einschalten erst mit der Bestätigung durch eine Person |
+| Ein Restore auf einen Stand vor einer Abschaltung ist nicht angegeben, und die Ablage ist wieder eingeschaltet | Unerkannt, wenn Verengungen nur während der Abschaltung entstanden; getragen, weil der Betreiber jeden Restore angeben muss und die Ablage mit Open NET nicht abschalten darf |
+| Ein Eintrag hat eine falsche Form | Der Mandant ist ungeprüft, bis der Betreiber den Eintrag entfernt und eine Person bestätigt; Entzüge laufen |
 | Sie enthält gefälschte Einträge oder die einer anderen Installation | Ein Eintrag kann Zugriff nur verringern oder Erweiterungen aufhalten, nie erweitern. Einträge mit fremder oder ohne Kennung beenden keine Freigabe. Gefälschte mit eigener Kennung können gültige Freigaben beenden; getragen, weil dafür Schreibrecht an der Ablage nötig ist, das der Betreiber allein dieser Installation gibt, und jedes Ende auditiert wird |
 | Unbefugte lesen die Einträge | Sie enthalten nur Kennungen, Art, Herkunft und Zeitpunkt; daraus lassen sich weder Adressen, Ports noch Personen gewinnen. Erkennbar bleibt, wann und wie oft ein Mandant verengt; getragen, weil der Betreiber den Lesezugriff auf diese Installation beschränkt und die Angabe allein keinen Zugriff ermöglicht |
 | Ablage und Datenhaltung sind gemeinsam zurückgesetzt | Restore angegeben: Der ganze Mandant wird geprüft. Nicht angegeben: unerkannt; getragen, weil der Betreiber beide getrennt sichern muss |
@@ -133,7 +137,8 @@ Speicher.
 
 - Positiv: Ein Restore wird auch ohne Angabe erkannt, sobald seit der Sicherung eine Verengung übertragen wurde.
 - Positiv: Abgelaufene Freigaben brauchen keinen Eintrag, weil ihr Ende in den wiederhergestellten Daten steht.
-- Positiv: Ein gelöschter Mandant hinterlässt keine Einträge, ohne dass Open NET oder der Betreiber etwas tun.
+- Positiv: Ein gelöschter Mandant hinterlässt bei eingeschalteter Ablage keine Einträge, ohne dass Open NET oder der
+  Betreiber etwas tun. Wird er bei abgeschalteter Ablage gelöscht, entfernt der Betreiber sie.
 - Positiv: Einträge haben keine Frist; keine Sicherung ist dafür zu alt.
 - Negativ: Eine fehlende oder nicht lesbare Tabelle beim Start hält die ganze Installation auf, auch Entzüge und andere
   Fachdomänen.
@@ -174,7 +179,9 @@ Es gibt noch keinen Code und kein Target dafür. Geprüft wird Verhalten, keine 
 | Test der Initialisierung | Tabelle der Einträge fehlt, Ablage nicht erreichbar: Der Start scheitert mit dem Code der BLF, kein Aufruf erreicht ein Ziel | noch keines, Folgepflicht |
 | Test am simulierten Ziel | Umgebungssperre in einem ungeprüften Mandanten: Endet ein Grund, bleiben Erweiterungen zurückgehalten | noch keines, Folgepflicht |
 | Test mit Fehlereinjektion | Ablage fällt nach dem Start aus: Die Verengung wirkt, der Rückstand wird gemeldet und später übertragen; eine zurückgerollte Transaktion hinterlässt keinen Eintrag | noch keines, Folgepflicht |
-| Test am simulierten Ziel | Mandant gelöscht: Kein Eintrag von ihm bleibt in der Ablage | noch keines, Folgepflicht |
+| Test am simulierten Ziel | Mandant bei eingeschalteter Ablage gelöscht: Kein Eintrag von ihm bleibt in der Ablage | noch keines, Folgepflicht |
+| Test am simulierten Ziel | Ablage abgeschaltet und wieder eingeschaltet: Erweiterungen ruhen bis zur Bestätigung | noch keines, Folgepflicht |
+| Test am simulierten Ziel | Ein Eintrag in falscher Form: Der Mandant ist ungeprüft; nach dem Entfernen lässt er sich bestätigen | noch keines, Folgepflicht |
 | Restore-Test am simulierten Ziel | Regel im Ziel, die erst nach der Sicherung angelegt wurde: Ohne Nachweis der Prüfung im Ziel scheitert die Bestätigung | noch keines, Folgepflicht |
 | Test des Eintrags | Er enthält nur die Felder aus `SPEC-033` und hat die Form nach `open-iam:SPEC-1013` Nr. 3 | noch keines, Folgepflicht |
 

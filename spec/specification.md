@@ -1732,8 +1732,8 @@ den Daten steht.
    - Dem Protokoll fehlt ein Eintrag, den die Datenhaltung als übertragen führt.
    - Das Protokoll ist nicht lesbar (`UNREADABLE`), oder die Ablage ist abgeschaltet (`DISABLED`).
    - Eine frühere Initialisierung hat ihn als ungeprüft festgestellt, und Schritt 5 steht noch aus. War allein das
-     Protokoll nicht lesbar oder abgeschaltet, genügt statt Schritt 5 ein späterer Vergleich ohne Befund, auch im
-     laufenden Betrieb.
+     Protokoll nicht lesbar (`UNREADABLE`), genügt statt Schritt 5 ein späterer Vergleich ohne Befund, auch im laufenden
+     Betrieb. War die Ablage abgeschaltet, genügt er nicht.
 4. **Zurückhalten.** Ab jeder Initialisierung ruhen die erweiternden Aufträge aller Zielbindungen mit der Ursache
    `NET_START_CHECK` (`SPEC-037`). Ist der Mandant nach dem Vergleich ungeprüft, setzt NET `NET_RESTORE_UNCONFIRMED`,
    bevor es `NET_START_CHECK` beendet. Diese Ursache endet, wenn der Mandant durch Schritt 5 oder einen späteren
@@ -1789,12 +1789,13 @@ den Daten steht.
      diesen Zeitpunkt neu. Bei einem angegebenen Restore erkennt NET ältere auch an `lastRestoreId` (`open-iam:SPEC-446`
      Nr. 7 e)).
    - Mit der Bestätigung des ganzen Bestands übernimmt NET in einer Transaktion die unbekannten Einträge als erledigt in
-     die Datenhaltung, beendet den ungeprüften Zustand und auditiert das. Jeden übernommenen mit der eigenen
-     `installationId` und jeden, der dem Protokoll fehlt, übergibt es der BLF mit derselben `entryId` und demselben
-     Inhalt erneut; ein Doppel entsteht dadurch nicht (`open-iam:SPEC-1013` Nr. 2 a)). Einen fremden übergibt es nicht,
-     weil die BLF ihn sonst mit der eigenen Kennung führte. Die Bestätigung scheitert, solange ein unbekannter Eintrag
-     nicht entschieden ist, auch wenn er erst nach der Vorlage hinzukam, oder solange über die Genehmigungspolitik nicht
-     entschieden ist. Andere Änderungen seit der Vorlage hindern sie nicht, weil jede ihr eigenes Verfahren durchläuft.
+     die Datenhaltung, beendet den ungeprüften Zustand und auditiert das. In derselben Transaktion übergibt es der BLF
+     jeden übernommenen mit der eigenen `installationId` und jeden, der dem Protokoll fehlt, mit derselben `entryId` und
+     demselben Inhalt erneut; ein Doppel entsteht dadurch nicht (`open-iam:SPEC-1013` Nr. 2 a)). Einen fremden übergibt
+     es nicht, weil die BLF ihn sonst mit der eigenen Kennung führte. Die Bestätigung scheitert, solange ein unbekannter
+     Eintrag nicht entschieden ist, auch wenn er erst nach der Vorlage hinzukam, oder solange über die
+     Genehmigungspolitik nicht entschieden ist. Andere Änderungen seit der Vorlage hindern sie nicht, weil jede ihr
+     eigenes Verfahren durchläuft.
 6. **Restore-Sperre.** `ProvisioningAuthority` erlaubt einer berechtigten Person die Freigabe (`RESTORE_RELEASE`,
    `open-iam:SPEC-680` Nr. 3) erst, wenn der Mandant geprüft ist. NET meldet der BLF keine Einschränkung als belegt
    (`RestrictionLedger`), damit kein erweiternder Auftrag vor dieser Freigabe läuft.
@@ -1816,16 +1817,24 @@ trotzdem noch wirken.
 
 **Gelöschter Mandant:** Die BLF entfernt die Datensätze des Mandanten aus der Datenhaltung und vorher seine Einträge aus
 dem Protokoll, auch solche anderer Installationen (`open-iam:SPEC-1013` Nr. 8). Vorher gilt er nicht als gelöscht. NET
-hat dabei nichts zu tun.
+hat dabei nichts zu tun. Bei abgeschalteter Ablage entfällt das: Der Mandant wird gelöscht, seine früher übertragenen
+Einträge bleiben in der Ablage, und der Betreiber entfernt sie dort selbst (`open-iam:SPEC-411` Nr. 10).
 
 **Komplexität:** linear in der Zahl aller Einträge des Mandanten, **Fehlermodi:**
 
 - **Beim Start** ist die Ablage nicht erreichbar, oder eine ihrer Tabellen fehlt oder ist nicht lesbar: Die
   Initialisierung scheitert, und kein Auftrag läuft, auch kein Entzug (LH-FA-12.a). Der Betreiber stellt die Ablage her.
 - **Danach** ist das Protokoll nicht lesbar: Die Installation arbeitet weiter, Entzüge laufen, der Mandant ist
-  ungeprüft, und NET meldet den Zustand. Bestätigen lässt er sich nur mit lesbarem Protokoll.
+  ungeprüft, und NET meldet den Zustand. Bestätigen lässt er sich nur mit lesbarem Protokoll. Schon ein Eintrag in
+  falscher Form macht es unlesbar. Die BLF nennt ihn mit `entryId` in ihrem Log (`open-iam:SPEC-1013` Nr. 2 c)), NET
+  einen mit unbekanntem Wert in seiner Meldung. Der Betreiber sichert ihn und entfernt ihn aus der Ablage. Danach ist
+  das Protokoll wieder lesbar, der Mandant aber ungeprüft, und Schritt 5 ist nötig. Kennt die Datenhaltung den Eintrag
+  als übertragen, übergibt NET ihn dabei neu. Einen, den sie nicht kennt, legt der Betreiber der entscheidenden Person
+  vor.
 - **Abgeschaltet:** Mit abgeschalteter Ablage bleibt jeder Mandant ungeprüft, und seine Erweiterungen ruhen. NET meldet
-  das. Für den Betrieb verlangt Open NET deshalb eine eingeschaltete Ablage, auch wenn die BLF ohne sie auskommt.
+  das. Auch nach dem Einschalten ist Schritt 5 nötig: Verengungen aus dieser Zeit standen nur in der Datenhaltung, und
+  ein Restore kann sie unbemerkt entfernt haben. Für den Betrieb verlangt Open NET deshalb eine eingeschaltete Ablage,
+  auch wenn die BLF ohne sie auskommt.
 - **Endgültig verloren:** Der Betreiber richtet die Ablage nach der Anleitung der BLF neu ein; danach gilt Schritt 5.
 
 **Grenzen:** Vor einem Restore beendet der Betreiber alle Instanzen. Danach bindet er keine ältere Version eines
@@ -2349,9 +2358,11 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
   wo der eigene Bestand sie nennt: in Zuordnungen und dem `scope` ihrer Quellen (`SPEC-049`, `SPEC-050`), in `limits`
   von Berechtigungen (`SPEC-051`), in Zielabbildungen nach `SPEC-126`, „Ablösung“, in Kundenregeln nach `SPEC-127`,
   „Ablösung“ und in deren `heldMembers`. Der Zugriff wächst dadurch nicht, weil Ziel und Teile gleich bleiben. Steht
-  derselbe Wert am selben Objekt schon mit der neuen, bleibt die umgeschriebene Zuordnung mit ihren Fristen, Sperren und
-  einem Verlangen nach dem Ende; die andere endet in dieser Transaktion. Nennt eine Quelle in einer Lieferung noch die
-  bisherige `bindingId`, liest NET sie als die neue.
+  derselbe Wert am selben Objekt schon gemeldet mit der neuen, bleibt nur eine Zuordnung, und die andere endet in dieser
+  Transaktion. Führen Personen sie, bleibt nach `SPEC-049` die neu eingetragene, außer sie ist abgelaufen oder an der
+  umgeschriebenen steht ein Verlangen nach dem Ende. Sonst bleibt die umgeschriebene mit ihren Fristen und diesem
+  Verlangen. Sperren gelten für die verbleibende weiter. Nennt eine Quelle in einer Lieferung noch die bisherige
+  `bindingId`, liest NET sie als die neue.
 - In derselben Transaktion ordnet es erfasste Bedarfe (`SPEC-107`), Rangnummern (`SPEC-129`), Anordnungen (`SPEC-109`),
   offene Befunde (`SPEC-079`), Ressourcen ohne belegten Stand (`SPEC-089`), nicht geführte Objekte mit ihrer Beurteilung
   (`SPEC-080`), Expositionen (`SPEC-091`) und nicht beendete Meldungen (`SPEC-092`) der neuen Bindung zu. Es übernimmt
@@ -2725,8 +2736,9 @@ NarrowingEntry {
 - `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht. In das
   Protokoll schreibt sie die BLF aus ihrer Angabe `INSTALLATION_ID` (`open-iam:SPEC-354`); fehlt diese, bleibt das Feld
   dort leer. Der Betreiber gibt sie der BLF und NET mit demselben Wert an. NET kann das beim Start nicht prüfen. Trägt
-  der jüngste eigene übertragene Eintrag im Protokoll eine andere oder keine, meldet NET
-  `INSTALLATION_CONFIGURATION_INVALID` und eskaliert; ein Eintrag ohne Kennung gilt als fremd.
+  im Protokoll ein Eintrag, den diese Instanz seit ihrem Start übergeben hat, eine andere oder keine, meldet NET
+  `INSTALLATION_CONFIGURATION_INVALID` und eskaliert. Die Meldung endet mit dem nächsten Start; besteht der Fehler fort,
+  entsteht sie mit dem nächsten übertragenen Eintrag neu. Ein Eintrag ohne Kennung gilt als fremd.
 - NETs Angabe `installationId`, jede `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen
   `[A-Za-z0-9_-]`, wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle mit einer anderen Kennung
   schon beim Anlegen mit `SCHEMA_VALIDATION_FAILED` ab, eine Kundenregel, Rangfolge oder Zielabbildung mit
@@ -3248,12 +3260,16 @@ RuleOrder { orderId: Text, tenantId: TenantId, ruleIds: List<Text>, derivationPe
   eindeutig und werden nicht neu vergeben.
 - **Ablösung (LH-FA-13.b):** Eine Regel mit `SET` darf in `targets` eine vorgelegte Bindung vorher nennen; NET prüft sie
   dann gegen deren `proposed`. Mit der Übernahme gilt:
-  - Nennt eine Regel mit `SET` die neue Bindung selbst, streicht NET dort die bisherige aus jeder Regel mit `SET`, statt
-    sie umzuschreiben. Dasselbe gilt für eine Regel, deren Angaben die neuen Klassen nicht kennen. Bleibt ihr kein Ort,
-    wird sie `RETIRED`.
-  - Eine Regel ohne `targets` gilt an der neuen Bindung nur für die Angaben, die deren Klassen kennen. Insoweit weist
-    NET auch die neue Abbildung nicht mit `RULE_INVALID` ab.
-  - Die Vorschau der neuen Abbildung nennt jede Regel, die dort ganz oder zum Teil nicht mehr gilt.
+  - Nennt eine Regel mit `SET` die neue Bindung selbst, streicht NET dort die bisherige aus jeder anderen Regel mit
+    `SET`, die mindestens eine gleiche Angabe setzt, statt sie umzuschreiben. Dasselbe gilt für eine Regel, deren
+    Angaben die neuen Klassen nicht kennen oder nicht zulassen, etwa ein `band` außerhalb von `priorityRange`. Bleibt
+    ihr kein Ort, wird sie `RETIRED`.
+  - Eine Regel ohne `targets` gilt an der neuen Bindung nur für die Angaben, die deren Klassen kennen und zulassen. Für
+    die übrigen gilt dort, was die Abbildung nennt. Insoweit weist NET auch die neue Abbildung nicht mit `RULE_INVALID`
+    ab.
+  - Die Vorschau der neuen Abbildung und die einer Regel, die die neue Bindung vorher nennt, nennen jede andere Regel,
+    die dort ganz oder zum Teil nicht mehr gilt, mit den betroffenen Angaben. Gibt es keine von beiden, nennt NET sie
+    der Person, die die neue Bindung freigibt.
 - **Objekte in Bedingungen:** `from` und `to` nennen kein Objekt, das eine Quelle angelegt hat; gemeint ist dann sein
   `container`. Wird ein Objekt `RETIRED`, das ein geltendes Verbot nennt oder das einem genannten gemeldet zugeordnet
   oder in dessen `heldMembers` festgehalten ist, hält NET in derselben Transaktion in `heldMembers` fest, was zu ihm
@@ -3882,10 +3898,12 @@ BlockedSide { objectId: UUID?, endpointIds: List<UUID>, values: List<Text> }
 | `ProvisioningRestorePort` | `blf-provisioning` | Freigabe der Restore-Sperre (LH-FA-11.a) |
 | `EscalationChannel` | Anwendung | Eskalationsweg (`SPEC-092`) |
 | `AuditQueryPort` | `blf-security` | Ereignisse der Audit-Kette lesen (LH-FA-10.d) |
+
 **Verengungsprotokoll.** Fehlt `restrictions` am `ModuleWorkspace`, weist NET es beim Zusammensetzen als Programmfehler
 ab. Die Anwendung bindet dafür am BLF-Kern den Port `DomainRestrictionArchive`; fehlt er, scheitert die Initialisierung
-mit `PORT_NOT_CONFIGURED` (`open-iam:SPEC-1013` Nr. 1). Der Betreiber legt in der Ablage die Tabelle
-`blf_archive_domain_restriction` an, trennt die Ablage von der Datenhaltung und gibt `INSTALLATION_ID` an.
+mit `PORT_NOT_CONFIGURED`, außer die Ablage ist abgeschaltet (`open-iam:SPEC-1013` Nr. 1). Der Betreiber legt in der
+Ablage die Tabelle `blf_archive_domain_restriction` an, trennt die Ablage von der Datenhaltung und gibt
+`INSTALLATION_ID` an.
 
 **Erfassung je Vorgang.** Die BLF erkennt an der gebundenen Instanz, was ein Aufruf belegt (`open-iam:SPEC-676` Nr. 1).
 NET verlangt deshalb drei und weist beim Zusammensetzen eine fehlende als Programmfehler ab, vor der Initialisierung:
