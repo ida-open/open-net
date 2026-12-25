@@ -441,18 +441,30 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 - **Ganze Ressource:** Der Bedarf verlangt `ABSENT`.
 - **Einzelne Inhalte:** Der Bedarf nennt in `absentEntries` die Einträge und in `absentMembers` die Mitglieder, die
   fehlen sollen, mit `presence = PRESENT`. Das geht nur, wenn die Klasse die Operation dafür freigibt, das Feld `UNION`,
-  nicht `secret` und nicht das Feld nach `partField` ist und das Entfernen keinen Zugriff öffnen kann (`removalGrants`,
-  `memberRemovalGrants`). Je Feld nennt der Bedarf nur einen Eintrag, solange der Vertrag keine Form für mehrere
-  festlegt (`SPEC-133`); verlangen die geltenden Anordnungen zusammen mehr, fehlt eine Voraussetzung. Bei Mitgliedern
-  gilt das nicht. NET prüft das vor der Transaktion aus Schritt 2. Fehlt eine Voraussetzung, entzieht es die ganze
-  Ressource. Endet der Auftrag für einzelne Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation fehlt,
-  ändert NET die Schutzmaßnahme auf `ABSENT`, sobald es das liest; danach gilt Schritt 3. Die anordnende Person erfährt
-  schon bei der Anordnung, dass das auch andere Freigaben der Ressource treffen kann. Bei `absenceGrants = true`
-  wechselt NET nicht, weil das Leeren der Ressource dieselbe Operation braucht. Ein Bedarf für einzelne Inhalte hält die
-  Ressource nicht am Leben; entfällt ihr letzter anderer Bedarf, gilt LH-FA-05.a.
+  nicht `secret` und nicht das Feld nach `partField` ist und das Entfernen keinen Zugriff öffnet. Je Feld nennt der
+  Bedarf alle Einträge, die die geltenden Anordnungen zusammen entziehen. Ob das Entfernen öffnet, sagen `removalGrants`
+  des Felds und `memberRemovalGrants` der Klasse: bei `NEVER` nie, bei `ALWAYS` immer, bei `LAST` nur dann nicht, wenn
+  ein anderer aufgezeichneter Bedarf dort einen Eintrag verlangt, den keine Anordnung nennt. NET prüft das vor der
+  Transaktion aus Schritt 2 und in jeder späteren, die einen anderen Bedarf der Ressource ändert oder entfallen lässt.
+  Fehlt eine Voraussetzung, entzieht es in derselben Transaktion die ganze Ressource. Endet der Auftrag für einzelne
+  Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation fehlt, ändert NET die Schutzmaßnahme auf `ABSENT`,
+  sobald es das liest; danach gilt Schritt 3. Die anordnende Person erfährt schon bei der Anordnung, dass das auch
+  andere Freigaben der Ressource treffen kann. Bei `absenceGrants = true` wechselt NET nicht, weil das Leeren der
+  Ressource dieselbe Operation braucht. Ein Bedarf für einzelne Inhalte hält die Ressource nicht am Leben; entfällt ihr
+  letzter anderer Bedarf, gilt LH-FA-05.a.
+- **Zurückgehaltener Rest:** Eine Schutzmaßnahme entfernt nie einen Inhalt, dessen Wegfall öffnet (`open-iam:SPEC-676`
+  Nr. 3). Die BLF meldet das je Sollversion einmal mit `PROTECTIVE_MEASURE_BLOCKED`, danach zeigt es allein
+  `removalWithheld`. Der verbotene Inhalt gibt so lange weiter Zugriff. Findet NET `removalWithheld` an einer Ressource
+  mit einer Schutzmaßnahme für einzelne Inhalte, übergibt es zuerst ihre Bedarfe nach LH-FA-05.a,
+  „Vollständigkeitsbeleg“. Bleibt es dabei, ändert NET die Schutzmaßnahme bei `absenceGrants = false` auf `ABSENT`.
+  Sonst gilt „Ohne nachgewiesenen Entzug“.
 - **Ganze Ressource bei `absenceGrants = true`:** Einen Bedarf mit `ABSENT` erfasst NET hier nicht. Es ersetzt in der
   Transaktion aus Schritt 2 alle Bedarfe der Ressource, auch eine Schutzmaßnahme für einzelne Inhalte, durch einen
-  einzigen ohne erlaubende Inhalte (LH-FA-05.a) und leitet keinen anderen für sie ab, solange die Anordnung gilt.
+  einzigen ohne erlaubende Inhalte (LH-FA-05.a) und leitet keinen anderen für sie ab, solange die Anordnung gilt. Das
+  setzt voraus, dass jedes erlaubende Feld und die Mitglieder mit `NEVER` geführt sind (`SPEC-047`, „Gesicherter
+  Entzug“). Sonst leert NET nicht, weil das Ziel die leere Regel als „alles erlaubt“ lesen kann. Es lässt die Bedarfe
+  bestehen und erfasst eine Schutzmaßnahme, die jeden erlaubenden Eintrag nennt. Die BLF entzieht dann alles, was sich
+  ohne Öffnung entziehen lässt; für den Rest gilt der nächste Absatz.
 - **Ohne nachgewiesenen Entzug:** Endet der Entzug der ganzen Ressource mit `CAPABILITY_MISSING`, bei `absenceGrants =
   true` auch der einzelner Inhalte, bleibt die Anordnung bestehen. NET sagt der anordnenden Person, dass sie nicht
   wirkt, und eskaliert sofort; der Betreiber sperrt den Zugriff im Ziel.
@@ -657,8 +669,12 @@ auch für den Notfallentzug (LH-FA-04.a) und für verwaiste Ressourcen.
   Transaktion durch einen Bedarf ohne erlaubende Inhalte, den das Ziel als „nichts erlaubt“ umsetzt. Damit endet der
   Zugriff, und die Isolation bleibt. Weil dieser Bedarf nichts erlaubt, gilt die Prüfung nach LH-FA-13.a, Schritt 6 für
   ihn nicht.
-- Lässt er sich nicht aufzeichnen, entfällt der bisherige Bedarf trotzdem. NET erteilt keine Löschvorgabe, zeigt die
-  Ressource als verwaist mit offener Exposition, eskaliert und wiederholt das Aufzeichnen.
+- Ist ein erlaubendes Feld oder sind die Mitglieder nicht mit `NEVER` geführt (`SPEC-047`), zeichnet NET diesen Bedarf
+  nicht auf, weil das Ziel die leere Regel als „alles erlaubt“ lesen kann. Es lässt den bisherigen Bedarf bestehen,
+  erfasst eine Schutzmaßnahme, die jeden erlaubenden Eintrag nennt, zeigt die offene Exposition und eskaliert. Eine
+  Person entscheidet, wie der Rest endet: durch die genehmigte Öffnung nach LH-FA-04.b oder durch eine Sperre im Ziel.
+- Lässt er sich aus einem anderen Grund nicht aufzeichnen, entfällt der bisherige Bedarf trotzdem. NET erteilt keine
+  Löschvorgabe, zeigt die Ressource als verwaist mit offener Exposition, eskaliert und wiederholt das Aufzeichnen.
 - Diesen Bedarf lässt NET erst entfallen, wenn eine andere verifizierte verwaltete Ressource die Isolation herstellt
   oder die Öffnung nach LH-FA-04.b genehmigt ist. Danach folgt die Löschvorgabe.
 
@@ -1886,7 +1902,7 @@ beenden dagegen nicht:
 - **Nicht lesbare Einträge im Verengungsprotokoll** oder eine abgeschaltete Ablage: Der Mandant gilt als ungeprüft, und
   Erweiterungen ruhen. Fehlt dagegen eine Tabelle der Ablage oder ist die Ablage nicht erreichbar, scheitert der Start
   (LH-FA-11.a).
-- **Fehlende Zusage aus Abschnitt 6:** Ihre Folge steht dort unter „Bis dahin“.
+- **Fehlende Zusage des Vertrags:** Ihre Folge steht in Abschnitt 6 unter „Fehlende Zusagen“.
 
 **Ohne Open IAM:** Wer handelt, sagt der Sicherheitskontext der BLF, und was die Person darf, entscheidet deren
 Autorisierung. Ob zwei Principals dieselbe Person sind, lässt sich ohne Identitätsverwaltung nicht erkennen (LH-FA-13.a,
@@ -2063,9 +2079,12 @@ Fehler-Code (§4). **Schritte:**
      `confirmationMaxAge = NET_ENVIRONMENT_MAX_AGE` (`SPEC-017`).
    - Zu ihr gehört der Nachweis des Betreibers, dass er für den Verwaltungsbereich exklusiv oder koordiniert schreibt,
      auch gegenüber anderen Installationen und externen Verwaltungsinstanzen (LH-FA-08).
-   - Kann das Entfernen einer Regel im Ziel Zugriff öffnen (`removalMayExpose` in `SPEC-001`), muss die betroffene
-     Klasse das mit `absenceGrants`, `memberRemovalGrants` oder `removalGrants` angeben (`open-iam:SPEC-675` Nr. 1).
-     Nennt keine Klasse eine solche Wirkung, weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_DECLARED` ab.
+   - NET gibt `absenceGrants` und `memberRemovalGrants` für jede Klasse und `removalGrants` für jedes Feld an, auch für
+     eines ohne `grants`; keine dieser Angaben hat eine Voreinstellung (`open-iam:SPEC-675` Nr. 1). Kann das Entfernen
+     einer Regel im Ziel Zugriff öffnen (`removalMayExpose` in `SPEC-001`), nennt die betroffene Klasse das damit. Ein
+     Feld in `unboundedWhenEmpty` (`SPEC-001`) trägt `LAST` oder `ALWAYS`, ebenso die Mitglieder bei
+     `membersUnboundedWhenEmpty`. Nennt bei `removalMayExpose = true` keine Klasse eine solche Wirkung oder trägt ein
+     solches Feld `NEVER`, weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_DECLARED` ab.
    - NET gibt `presenceGrants`, `membersGrant` und `grants` für jede Klasse und jedes Feld ausdrücklich an, weil ohne
      Angabe `true` gilt, auch für die Felder in `keyFields` und das Feld eines Eigentumsmarkers. Die Anlage einer Regel
      ohne erlaubende Inhalte ist **neutral** und läuft auch, während Erweiterungen der Bindung ruhen
@@ -2354,8 +2373,9 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
   Voreinstellung. Auch die SSH-Schlüssel hinterlegt er für die neue Bindung.
 - Mit der Freigabe wird die bisherige `RETIRED`. Ressourcen, Bedarfe, Eigentum, Aufträge und Sperren gehen auf die neue
   über, `resourceId` bleibt.
-- Hat eine geänderte Klasse noch eine offene Ressource, ist die Freigabe `BINDING_IN_USE`, ebenso, wenn die neue Klasse
-  den Entzug einer lebenden Schutzmaßnahme nicht ausdrücken kann. NET zeigt, was offen ist.
+- Hat eine geänderte Klasse noch eine offene Ressource, ist die Freigabe `BINDING_IN_USE`, ebenso, wenn ein Bedarf in
+  einem Feld mehrere Einträge verlangt, das in der neuen Klasse `EXCLUSIVE` ist, und wenn die neue Klasse den Entzug
+  einer lebenden Schutzmaßnahme nicht ausdrücken kann. NET zeigt, was offen ist.
 - NET führt den Bindungsnachweis der neuen Bindung neu und überträgt keine Nachweise. Einträge des Verengungsprotokolls
   zur bisherigen Bindung gelten für die neue mit. Die Ursachen für das Zurückhalten gehen mit über; NET gleicht sie
   danach ab (`SPEC-037`).
@@ -2426,7 +2446,8 @@ NetworkTargetProfile {
 RuleClass {
   class: Text, kind: RULE | HELPER, directions: Set<INGRESS | EGRESS>, addressFamilies: Set<IPV4 | IPV6>,
   roles: Map<Text, FieldRole>, membersRole: (PEER | PAIR)?, fixed: Map<Text, Text>, options: List<OptionDecl>,
-  attachmentKey: Text?, priorityUnique: Boolean, pairedEntries: Boolean
+  attachmentKey: Text?, priorityUnique: Boolean, pairedEntries: Boolean,
+  unboundedWhenEmpty: Set<Text>, membersUnboundedWhenEmpty: Boolean
 }
 OptionDecl { field: Text, values: Set<Text>?, default: Text? }
 UnobservedPrerequisite { name: Text, capabilities: Set<Capability> }
@@ -2448,7 +2469,10 @@ Restriction {
   (`RULE_NOT_MAPPABLE`). `priorityUnique` sagt, ob ein Rang in einem Teil nur einmal vorkommen darf. Dann weist der
   Adapter eine Anlage auf einer belegten Nummer ab und überschreibt nie, was dort steht. `pairedEntries` ist `true`,
   wenn jeder Eintrag einer Regel Gegenseite, Protokoll und Ports zusammen trägt. Kann die Regel andere Kombinationen
-  ihrer Werte erlauben oder ist das nicht sicher, ist es `false`.
+  ihrer Werte erlauben oder ist das nicht sicher, ist es `false`. `unboundedWhenEmpty` nennt jedes Feld, das im Ziel
+  leer als unbeschränkt gilt, etwa eine leere Gegenseite als „alle“; `membersUnboundedWhenEmpty` sagt dasselbe für die
+  Mitglieder. Es sind dieselben Felder, die die Beschreibung des Connectors nennt (`open-iam:SPEC-678` Nr. 1). Kann der
+  Adapter das nicht ausschließen, nennt er das Feld.
 - `ruleCombination` nennt jede Art, in der Regeln in einem Verwaltungsbereich zusammenwirken können, auch eigene mit
   fremden.
 - `existingConnections` weist das Verhalten des Ziels beim Entzug aus und ist keine Zusage; `TARGET_DEPENDENT` heißt,
@@ -3374,9 +3398,11 @@ zu. Damit sagt der Adapter, was ein Feld bedeutet; die Zielabbildung kann das ni
   mit anderer Rolle oder ein Feld, dessen `OPTION` den Zugriff beeinflussen kann, ist unzulässig. Was NET davon an
   Klassen und Profil erkennt, weist es bei der Vorlage der Bindung mit `CAPABILITY_NOT_DECLARED` ab; für die übrige
   Aussage steht der Adapter ein.
-- **Bedarfe:** Steht die Gegenseite in einem Feld, trägt jeder Bedarf einen Eintrag, solange der Vertrag keine Form für
-  mehrere Einträge eines Felds festlegt (`SPEC-133`). Steht sie in Mitgliedern, nennt ein Bedarf alle Einträge der
-  Freigabe.
+- **Bedarfe:** Ein Bedarf nennt alle Einträge der Freigabe, die dieselbe Regel ergeben, ob sie in Mitgliedern oder in
+  einem Feld mit `UNION` stehen. In einem Feld mit `EXCLUSIVE` steht genau ein Wert (`open-iam:SPEC-675` Nr. 1). Außer
+  dem Bedarf ohne erlaubende Inhalte (LH-FA-05.a) nennt jeder Bedarf mindestens einen erlaubenden Eintrag. Solange einer
+  besteht, wird die Gegenseite einer Regel deshalb nie leer. Reihenfolge und Wiederholung sagen nichts; kommt es im Ziel
+  auf die Reihenfolge an, ist die Klasse nicht abbildbar.
 
 **Adressfamilie bei Selektoren:** Hat die Klasse keine Rolle `ADDRESS_FAMILY`, nennt `addressFamilies` beide und stehen
 auf beiden Seiten Selektoren, erlaubt die Regel beide Familien. NET bildet sie nur, wenn dieselbe Freigabe beide
@@ -4044,7 +4070,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-016` | *zurückgezogen* | Die Zugangsdaten zum Schreiben kennt allein der Betreiber (LH-FA-13.a, Schritt 3) | — |
 | `SPEC-019` | *zurückgezogen* | Den Fall trägt der BLF-Vertrag; siehe `SPEC-038` | — |
 | `SPEC-025` | *zurückgezogen* | Geänderte Klassen trägt die Ablösung (LH-FA-13.b) | — |
-| `SPEC-038` | `REMOVAL_EFFECT_NOT_DECLARED` | `removalMayExpose = true`, aber keine Klasse nennt ein erweiterndes Entfernen | Keine Vorlage |
+| `SPEC-038` | `REMOVAL_EFFECT_NOT_DECLARED` | `removalMayExpose = true`, aber keine Klasse nennt ein erweiterndes Entfernen, oder ein leer unbeschränktes Feld ist mit `NEVER` geführt | Keine Vorlage |
 | `SPEC-040` | *zurückgezogen* | Eine neue `connectorVersion` sichert die BLF ab (LH-FA-13.b, Schritt 4) | — |
 | `SPEC-041` | `PARTS_NOT_COVERED` | Bedarf nennt einen Teil außerhalb der geltenden Fassung | Bedarf nicht aufzeichnen |
 | `SPEC-119` | `CHANGE_NOT_SAFE` | Eine Änderung hätte einen Zustand mit nicht genehmigtem Zugriff, oder NET kann das nicht ausschließen (LH-FA-06.b) | Nur Entzüge aufzeichnen, übrige Bedarfe nachholen |
@@ -4092,8 +4118,8 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
-| `SPEC-012` | `blf-provisioning-api` | open-iam `f91eb3fed` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `f91eb3fed` | `open-iam:SPEC-062` (Versionsangabe), `open-iam:SPEC-1013` und `open-iam:SPEC-411` (Ablage außerhalb der Datenhaltung), `open-iam:SPEC-354` (Kennung der Installation), `open-iam:SPEC-301` (gesperrter Mandant), `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-012` | `blf-provisioning-api` | open-iam `bdb04741a` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
+| `SPEC-039` | `blf-api` | open-iam `bdb04741a` | `open-iam:SPEC-062` (Versionsangabe), `open-iam:SPEC-1013` und `open-iam:SPEC-411` (Ablage außerhalb der Datenhaltung), `open-iam:SPEC-354` (Kennung der Installation), `open-iam:SPEC-301` (gesperrter Mandant), `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
 diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -4103,12 +4129,8 @@ keinen Auftrag über einen Adapter ausführen (LH-RB-02).
 **Eigene Datensätze.** NET führt sie über `ModuleWorkspace` in eigenen Tabellen und schreibt sie in derselben
 Transaktion wie die Bedarfe (`open-iam:SPEC-446` Nr. 7). Einen anderen Weg zur Datenhaltung nutzt es nicht.
 
-**Fehlende Zusagen.** Der Vertrag trägt am genannten Stand folgende Fähigkeiten nicht. NET ersetzt sie nicht durch eine
-eigene Auftragslogik (LH-FA-12).
-
-| ID | Fehlende Fähigkeit | Betroffen | Bis dahin |
-| --- | --- | --- | --- |
-| `SPEC-133` | Einheitliche Form für mehrere Einträge desselben Felds, in `absentEntries` und in `fields` eines Bedarfs; `TypedValue` trägt keine Liste (`open-iam:SPEC-675` Nr. 2) | LH-FA-04.a, „Form der Schutzmaßnahme“; `SPEC-128`, „Bedarfe“ | Je Feld nennt ein Bedarf einen Eintrag. Verlangt eine Schutzmaßnahme mehr, entzieht NET die ganze Ressource |
+**Fehlende Zusagen.** Am genannten Stand ist keine bekannt. Fehlt dem Vertrag eine Fähigkeit, steht sie hier mit der
+Folge bis zu ihrer Zusage; NET ersetzt sie nicht durch eine eigene Auftragslogik (LH-FA-12).
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
@@ -4142,6 +4164,7 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-121` | Ergebnisse je Operation eines offenen Auftrags lesen (`results`, `outcomeUnknown`) | `open-iam:SPEC-675` Nr. 5 f) |
 | `SPEC-122` | Einträge eines gelöschten Mandanten aus der Ablage entfernen | `open-iam:SPEC-1013` Nr. 8 |
 | `SPEC-125` | Fehlende Bindung eines verlangten Vertrags je Fachdomäne bei der Initialisierung melden | `open-iam:SPEC-428` Nr. 1, `open-iam:SPEC-674` Nr. 3 h) |
+| `SPEC-133` | Einheitliche Form für mehrere Einträge desselben Felds, in `absentEntries` und in `fields` eines Bedarfs | `open-iam:SPEC-675` Nr. 1 und Nr. 2 |
 
 ## 7. Festlegungen der Harness-Werkzeuge
 
@@ -4202,3 +4225,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-25 | Umsetzung als Regel im Ziel, Zusammensetzen einer Installation                |
 | 2026-12-25 | Zielabbildung, Kundenregeln und Rangfolge, Rollen der Felder im Netzwerkprofil   |
 | 2026-12-25 | Verengungsprotokoll in der Ablage der BLF, Teilwirkung je Operation, Störung der Rückfrage |
+| 2026-12-25 | Mehrere Einträge je Feld, Entzug ohne Öffnung |
