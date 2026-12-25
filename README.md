@@ -64,7 +64,7 @@ Scope and limits are defined in the [requirements specification](spec/lastenheft
 - The [technical specification](spec/specification.md) covers how network objects and their addresses are managed, how
   permissions are checked, approved, resolved and recertified, how target adapters are integrated and replaced, and
   withdrawal, the handling of deviations in the target and reconciliation after a restore. It also covers contract
-  tests, releases, telemetry and operating limits; the limit values are not set yet. No target can be written to until
+  tests, releases, telemetry and operating limits. No target can be written to until
   the BLF provisioning is available as code; its contract is specified, and no known gap in it prevents writing or
   withdrawing. The [architecture view](spec/architecture.md) is a first draft.
 - The [roadmap](docs/plan/planning/in-progress/roadmap.md) is still a template to be filled in.
