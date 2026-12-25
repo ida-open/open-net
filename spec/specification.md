@@ -1501,9 +1501,8 @@ zurückgenommene Risikoentscheidung wieder gelten; die Exposition ist auch dann 
 sichtbar aussteht.
 
 **Anlass** ist jeder Fall, für den diese Spezifikation verlangt, dass NET eskaliert, meldet, warnt oder benachrichtigt,
-jede offene Exposition, jeder Auftrag in `QUARANTINED` und jede Überschreitung einer Betriebsgrenze (LH-QA-08), sobald
-Grenzwerte festgelegt sind. Ein Anlass gehört zu genau einem Gegenstand, etwa einer Ressource, Bindung, Quelle oder
-Freigabe.
+jede offene Exposition, jeder Auftrag in `QUARANTINED` und jede Überschreitung einer festgelegten Betriebsgrenze
+(`SPEC-135`). Ein Anlass gehört zu genau einem Gegenstand, etwa einer Ressource, Bindung, Quelle oder Freigabe.
 
 **Schritte:**
 
@@ -1559,7 +1558,8 @@ Mandanten dieses Kontexts oder das Ergebnis der Entscheidung.
 - Abweichungen, Isolationsaussage und Alter des Bestands (LH-FA-09);
 - offene Expositionen mit Beginn, Ursachen, letztem Fehler, verlangter Entscheidung und Risikoentscheidung;
 - Meldungen mit dem Stand ihrer Zustellung;
-- Rückstände: ausstehende Ableitungen, Löschvorgaben und Übertragungen in das Verengungsprotokoll.
+- Rückstände: ausstehende Ableitungen, Löschvorgaben und Übertragungen in das Verengungsprotokoll;
+- je Betriebsgrenze den Grenzwert oder „nicht festgelegt“ und den gemessenen Wert (`SPEC-135`).
 
 Kann NET einen Stand nicht lesen, zeigt es das mit dem Zeitpunkt der letzten Lesung, nie eine leere Liste. Adressen,
 `externalKey` und Begründungen zeigt es nur mit der zusätzlichen Berechtigung `NET_METADATA_READ`. Unberührt bleibt, was
@@ -1875,8 +1875,9 @@ der Initialisierung, der das fehlende Teil nennt. **Schritte:**
    eine außerhalb oder fehlt die Angabe, scheitert die Initialisierung mit `PORT_NOT_CONFIGURED` und der `artifactId`.
    Die BLF prüft das für fremde Module nicht selbst (`open-iam:SPEC-428` Nr. 10).
 4. **Einstellungen prüfen.** Ebenfalls dort prüft NET seine Angaben `installationId` (`SPEC-033`) und
-   `ArchiveRepairNotice` (`SPEC-134`, falls vorhanden) und die Betriebsstelle der Installation (LH-FA-10.b). Fehlt eine
-   Angabe oder ist sie ungültig, scheitert die Initialisierung mit `INSTALLATION_CONFIGURATION_INVALID` und ihrem Namen.
+   `ArchiveRepairNotice` (`SPEC-134`, falls vorhanden), die Betriebsstelle der Installation (LH-FA-10.b) und
+   `OperatingLimits` (`SPEC-135`, falls vorhanden). Fehlt eine verlangte Angabe oder ist eine ungültig, scheitert die
+   Initialisierung mit `INSTALLATION_CONFIGURATION_INVALID` und ihrem Namen.
 5. **Beginnen.** Erst mit dem Startsignal nach `READY` nimmt NET Arbeit auf und beantwortet Aufrufe der Anwendung;
    vorher weist es sie mit `NOT_INITIALIZED` ab. Rückfragen der BLF nach `SPEC-124`, „Umgesetzt“ beantwortet es
    unabhängig davon immer, damit kein Entzug auf das Signal wartet.
@@ -1919,6 +1920,12 @@ Aufträge von NET übernehmen, ohne sie ausführen zu können, und startet nicht
 NET verlangt (`open-iam:SPEC-428` Nr. 8). Wer beide Fachdomänen getrennt betreiben will, gibt ihnen getrennte
 Installationen; dann erkennt die BLF keine Überschneidung zwischen ihnen, und es gilt allein der Nachweis der
 Schreibverantwortung (LH-FA-08).
+
+**Gleichzeitige Arbeit:** Jeder Prozess führt die zeitgesteuerte Arbeit von NET aus. Jede Änderung eines eigenen
+Datensatzes nennt den Stand, den sie gelesen hat. Hat ihn inzwischen ein anderer Vorgang geändert, wird die Transaktion
+ganz verworfen, und die Arbeit beginnt mit dem neuen Stand von vorn; eine Entscheidung einer Person wiederholt NET dabei
+nicht von selbst, sondern zeigt den neuen Stand. Scheitert eine Arbeit in einem Mandanten, laufen die übrigen Mandanten
+und Arbeiten weiter; die gescheiterte beginnt mit ihrem nächsten Durchlauf erneut (`SPEC-151`).
 
 **Keine zweite Auftragsmaschine:** NET führt Freigaben, leitet Bedarfe ab und entscheidet über Abweichungen. Reihenfolge
 innerhalb einer Ressource, Wiederholung, Schreibsperre, Verifikation und Wiederaufnahme liegen allein in der BLF. Die
@@ -2726,7 +2733,8 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
   `soleFamily` ist nur bei `ADDRESS_FAMILY_IPV4` und `ADDRESS_FAMILY_IPV6` `true` und belegt, dass am Ziel keine andere
   Adressfamilie vorkommt (`SPEC-128`). Die Angabe zählt nur, wenn `environmentKeys` den Stand der Adressfamilien nennt
   oder der Nachweis `bindingId` und `validUntil` trägt. Weicht dieser Stand ab oder läuft der Nachweis ab, zählt sie
-  sofort nicht mehr, auch für bestehende Regeln. `source` nennt den Testlauf oder das Nachweisdokument.
+  sofort nicht mehr, auch für bestehende Regeln. `source` nennt den Bericht des Testkits (`SPEC-137`) und, wo er nicht
+  genügt, das Nachweisdokument.
 
 ### SPEC-015 — zurückgezogen
 
@@ -4017,12 +4025,187 @@ Nr. 5).
   die Gründe `CONNECTOR_NOT_ADMITTED` und `ADMISSION_UNAVAILABLE` (LH-FA-05.a) kommen nicht vor.
 - Die Schemaressource von NET liegt unter `META-INF/open-iam/schema/open-net-core.yaml`. Ihre Tabellen heißen
   `ext_net_<name>` und sind mandantengebunden (`open-iam:SPEC-446` Nr. 2).
+- `ObservabilityPort` (`open-iam:SPEC-455`) ist kein verlangter Baustein. Ohne ihn entfallen Metriken und Spans
+  (Abschnitt 5).
 - Quellen von Zuordnungen (`SPEC-050`) und Adapter sind keine verlangten Bausteine. Ohne sie startet NET, kann aber
   nichts zuordnen oder nichts schreiben.
 
 ### SPEC-112 — zurückgezogen
 
 Die Absicherung für die Umgebungsabfrage liefert die BLF (`SPEC-002`).
+
+### SPEC-135 — Betriebsgrenzen und Lastprofil
+
+Führt LH-QA-08 aus. Welche Werte gelten, legt der Auftraggeber vor der Abnahme fest; dieser Abschnitt legt fest, was
+gemessen wird.
+
+```text
+OperatingLimits {
+  derivation: Duration?, expiryDetection: Duration?, removalStart: Duration?,
+  backlogCount: Int?, backlogAge: Duration?, driftDetection: Duration?
+}
+```
+
+| Grenze | Gemessen wird | Gegenstand |
+| --- | --- | --- |
+| `derivation` | Vom Commit der auslösenden Änderung bis zum Commit, mit dem ihre Ableitung abgeschlossen ist; steht sie noch aus, bis jetzt | Mandant |
+| `expiryDetection` | Vom früheren Zeitpunkt aus `validUntil` und `recertifyBy` bis zum Commit, der `endedAt` setzt | Mandant |
+| `removalStart` | Vom Ende der Freigabe oder dem Commit der Verengung, Anordnung oder Regel, aus der ein Entzug folgt, bis zu dem Commit, mit dem er der BLF übergeben ist | Mandant |
+| `backlogCount` | Zahl der offenen Aufträge | Bindung |
+| `backlogAge` | Alter des ältesten offenen Auftrags | Bindung |
+| `driftDetection` | Zeit seit dem Beginn des letzten vollständigen Laufs (LH-FA-09.a). Eine Abweichung, die seither entstand, kann so lange unerkannt sein | Bindung |
+
+- **Angabe:** Der Betreiber gibt `OperatingLimits` beim Zusammensetzen an (LH-FA-12.a, Schritt 4). Jeder Wert ist größer
+  als 0. `expiryDetection` ist nicht kleiner als `NET_GRANT_CHECK_INTERVAL` und `driftDetection` nicht kleiner als
+  `NET_INVENTORY_INTERVAL`, weil sich der Wert sonst nicht einhalten lässt.
+- **Ohne Angabe** misst NET trotzdem, meldet aber keine Überschreitung. Die Betriebssicht zeigt jede fehlende Grenze als
+  nicht festgelegt. Ob eine Installation produktiv gehen darf, entscheidet der Betreiber mit seinem Nachweis unter dem
+  Lastprofil; NET prüft ihn nicht.
+- **Überschreitung:** NET vergleicht mindestens alle `NET_ESCALATION_CHECK_INTERVAL`, auch solange ein Vorgang noch
+  läuft. Je Grenze und Gegenstand ist sie ein Anlass nach LH-FA-10.b; `kind` nennt die Grenze. Er endet, wenn der
+  gemessene Wert wieder darunter liegt. War der Vorgang vor der Prüfung schon abgeschlossen, vermerkt NET die
+  Überschreitung in dessen Transaktion (`SPEC-105`). Sie ändert an keinem Vorgang etwas: Fristen, Entzüge und
+  Reihenfolge bleiben gleich.
+- **Wartezeit auf ein Ziel** zählt bei `derivation` nicht: Wartet eine Stufe auf die Verifikation einer anderen
+  (LH-FA-06.b), ist die Ableitung mit dem Aufzeichnen der ersten Stufe abgeschlossen.
+- **Offene Aufträge** enthalten auch solche, die auf ein Ziel warten. Zu beiden Werten nennt die Betriebssicht deshalb,
+  wie viele Aufträge zurückgehalten sind (`holds`), auf das Ziel warten (`waitingSince`) oder schon einen Aufruf mit
+  unklarem Ausgang haben. Das Alter zählt ab der Transaktion, in der NET die Sollversion übergab; legt die BLF einen
+  Auftrag selbst an, ab der ersten Lesung durch NET.
+- **Externe Zieloperationen** misst NET getrennt und ohne Grenze: von der Übergabe an die BLF bis zu der Lesung, die das
+  Ergebnis zeigt, höchstens um `NET_REMOVAL_CHECK_INTERVAL` ungenau (`SPEC-147`). Wann die BLF das Ziel zum ersten Mal
+  aufruft, nennt sie nicht. Der Beginn des Entzugs ist darum die Übergabe, nicht der erste Aufruf am Ziel.
+
+**Lastprofil.** Es ist keine Einstellung, sondern Teil des Nachweises, und nennt: Zahl der Mandanten, Endpunkte,
+Freigaben, Kundenregeln, Bindungen und Regeln je Bindung; Zahl der gleichzeitig betriebenen Adapter und
+Zielsysteminstanzen; Änderungen je Zeit an Zuordnungen und Freigaben, je mit Dauer für Dauer- und Spitzenlast; Zahl der
+Freigaben, die zugleich ablaufen; Zahl der Prozesse und Größe der Datenhaltung.
+
+**Nachweis.** Der Lasttest läuft gegen das simulierte Ziel (`SPEC-136`) mit dem festgelegten Profil, einmal ungestört
+und einmal, während ein Teil der Ziele ausfällt. Er weist je Grenze den größten gemessenen Wert aus und die Dauer der
+Zieloperationen getrennt davon. Ziele ohne Ausfall halten ihre Grenzen auch im zweiten Lauf ein. Ohne festgelegte Werte
+misst der Test nur und belegt keine Einhaltung.
+
+### SPEC-136 — Simuliertes Netzwerkziel
+
+Führt LH-QA-07 aus. Das Ziel gehört zu `open-net-testing`, hat einen Adapter mit Connector, Netzwerkprofil und
+Umgebungsabfrage und führt seinen Zustand im Speicher. Es ist für Tests bestimmt und belegt keine Durchsetzung von
+Paketen.
+
+**Beschreibung wählbar:** Der Test legt Netzwerkprofil und `ConnectorDescriptor` fest. So lässt sich jede Fähigkeit aus
+`SPEC-003` auch weglassen und jede Angabe zum Öffnen durch Entfernen oder Leeren setzen.
+
+**Auswertung:** `allows(flow)` sagt für Quelle, Ziel, Protokoll und Ports, ob der aktuelle Zustand die Kommunikation
+erlaubt: additiv, nach Rang oder mit Isolation durch die erste treffende Regel, wie es das Profil sagt. Sie verwendet
+weder Sollzustand noch Code aus `open-net-core`. Ein Test legt seine erwarteten Ergebnisse selbst fest, nie aus der
+Ableitung, die er prüft.
+
+**Steuerbar** ist je Bindung und Aufruf:
+
+| Eingriff | Wirkung |
+| --- | --- |
+| Fremdbestand | Objekte ohne Kennzeichen von NET, auch mit überlappenden Adressen und Ports, anlegen, ändern und entfernen |
+| Abweichung | Eigene Objekte ändern, entfernen, verschieben, deaktivieren oder mit nicht deklarierten Inhalten versehen |
+| Verzögerte Sichtbarkeit | Eine Änderung wirkt, erscheint beim Lesen aber erst nach einer gewählten Zeit |
+| Verspätete Wirkung | Ein Aufruf endet ohne Antwort und wirkt später oder nie |
+| Teilwirkung | Von mehreren Operationen eines Aufrufs wirkt eine gewählte Auswahl |
+| Fehler | Zeitüberschreitung, Abweisung, verlorenes Recht, nicht gesicherte Verbindung oder Ausfall, für eine gewählte Zahl von Aufrufen |
+| Neustart | Nicht dauerhaft gespeicherte Änderungen gehen verloren |
+| Umgebung | Werte aus `environmentKeys` ändern oder nicht lesbar machen |
+
+Die Zeit gibt der Test vor; kein Fall wartet auf die Uhr des Systems. Das Ziel zeichnet jeden Aufruf mit Bindung und
+Identität auf, damit ein Test auch belegt, dass ein Zugriff ausblieb.
+
+### SPEC-137 — Vertragsfälle für Adapter
+
+Führt LH-QA-07 und LH-RB-04 aus. Ein Adapterprojekt führt zwei Kataloge gegen sein echtes Ziel aus: die Fälle der BLF
+(`open-iam:SPEC-682` Nr. 2) und diese aus dem Testkit von NET. NET wiederholt keinen Fall der BLF. Das simulierte Ziel
+besteht beide Kataloge in jedem Release von NET.
+
+| Fall | Belegt |
+| --- | --- |
+| `profile-valid` | Das Netzwerkprofil besteht die Prüfung nach LH-FA-13.a, Schritt 2 und nennt nur Klassen und Felder, die der `ConnectorDescriptor` desselben `targetKind` kennt |
+| `environment-values` | Die Umgebungsabfrage liefert genau `environmentKeys`; eine geänderte Voraussetzung ändert ihren Wert |
+| `environment-unreadable` | Fehlendes Leserecht, nicht gesicherte Verbindung und Ablauf der Zeitgrenze ergeben je `UNREADABLE` mit dem Code aus `SPEC-002`, nie einen Wert |
+| `environment-read-only` | Eine Umgebungsabfrage ändert im Ziel nichts, und mit der Identität aus `probeSecrets` weist das Ziel jede Schreiboperation ab |
+| `configuration-rejected` | Fehlende Konfiguration, falscher SHA-256-Wert, unbekannter Schlüssel und ungültiger Wert führen zu keinem Zugriff auf das Ziel (`SPEC-018`) |
+| `restriction-rejected` | Jede Form aus `restrictions` und jede weitere nicht darstellbare wird vor dem Schreiben abgewiesen, nie abgeschwächt |
+| `rule-exact` | Je Klasse, Richtung, Adressfamilie und Form einer Regel ist genau das Verlangte erlaubt: Testkommunikation knapp innerhalb gelingt, knapp außerhalb nicht |
+| `combination` | Überlappende eigene und fremde Regeln wirken so zusammen, wie `ruleCombination` sagt, bei `PRIORITY` auch mit gleichem Rang |
+| `paired-entries` | Eine Regel mit zwei Einträgen erlaubt keine Mischung aus Gegenseite, Protokoll und Ports, wenn `pairedEntries` gilt |
+| `priority-taken` | Eine Anlage auf einer belegten Rangnummer wird abgewiesen, und das bestehende Objekt bleibt gleich, wenn `priorityUnique` gilt |
+| `isolation` | Im Verwaltungsbereich ist nicht erlaubte Kommunikation untersagt, je Richtung und Adressfamilie des Nachweises; jede Art aus `openingKinds` hebt das sichtbar auf |
+| `removal-effect` | Das Entfernen jeder Regel und das Leeren jedes Felds öffnet Zugriff nur, wo Profil und Klassen es nennen |
+| `return-traffic` | Antworten einer erlaubten Verbindung verhalten sich, wie `returnTraffic` sagt |
+| `existing-connections` | Eine bestehende Verbindung endet bei jeder Operation aus `terminatingOperations` |
+| `no-secrets` | Fehler, Logs und Umgebungswerte enthalten keine Zugangsdaten |
+
+- **Echte Kommunikation:** Die Fälle von `rule-exact` bis `existing-connections`, außer `priority-taken`, senden
+  erlaubte und untersagte Testkommunikation durch das Ziel. Eine gelesene Konfiguration genügt dort nicht. Was eine
+  Verbindung aufbaut und beobachtet, stellt das Adapterprojekt bereit.
+- **Umfang:** Eine nicht deklarierte Fähigkeit braucht keinen Fall. Ist ein Fall zu einer deklarierten nicht ausführbar
+  oder nicht bestanden, gilt sie als nicht nachgewiesen, und kein `Evidence`-Eintrag nennt sie.
+- **Bericht:** Je Lauf nennt das Testkit `connectorId`, `connectorVersion`, `configDigest`, die gelesene Zielumgebung,
+  die Version von NET, den Zeitpunkt und je Fall bestanden, nicht bestanden oder nicht ausgeführt mit Grund. `source` in
+  `Evidence` verweist auf ihn. Er belegt nichts für eine andere Version, Konfiguration oder Umgebung (`SPEC-004`).
+
+| Fähigkeit | Fälle für den Nachweis |
+| --- | --- |
+| `ADDRESS_FAMILY_IPV4`, `ADDRESS_FAMILY_IPV6`, `PORT_RANGES` | `rule-exact` |
+| `COMBINATION_ADDITIVE`, `COMBINATION_PRIORITY` | `combination`, `rule-exact`, je nach Profil `paired-entries` und `priority-taken` |
+| `ISOLATION_DEFAULT_DENY` | `isolation`, `removal-effect`, `combination` |
+| `RETURN_TRAFFIC_STATEFUL` | `return-traffic` |
+| `CONNECTION_TERMINATION` | `existing-connections` |
+
+Die übrigen Fälle gehören zu jedem Nachweis. `soleFamily` und `contentsObservable` belegt kein Fall allein; dafür nennt
+`source` zusätzlich, woraus der Betreiber oder das Adapterprojekt sie schließt.
+
+### SPEC-138 — Nachweise des Frameworks
+
+Je Release weist NET die Qualitätsanforderungen mit diesen Fällen nach, ohne IAM und ohne Produktadapter, gegen das
+simulierte Ziel. Jeder Fall prüft auch, dass im Ziel nichts Unzulässiges ankam.
+
+| Anforderung | Festgelegt in | Fälle |
+| --- | --- | --- |
+| LH-QA-01 | LH-FA-03.b, LH-FA-03.a | Fassung mit Skript, unbekanntem Feld, Ausdruck und falschem Typ: `RULE_INVALID`, keine Ausführung, kein Auftrag; Text, der wie ein Ausdruck aussieht, bleibt ein Wert |
+| LH-QA-02 | LH-FA-10.c, LH-FA-13.a, `SPEC-002`, `SPEC-004`, `SPEC-140` | Jede Operation der Anwendungsports mit fremdem Mandanten, ohne Berechtigung und ohne Kontext: abgewiesen, ohne zu sagen, ob es den Gegenstand gibt; nicht gesicherte Verbindung: kein Zugriff; eingestreute Zugangsdaten und Adressen erscheinen in keinem Log, Audit, Fehler, Span und keiner Metrik |
+| LH-QA-03 | LH-FA-05.a, LH-FA-06.a, LH-FA-06.b, LH-FA-11.a, LH-FA-12.a, `SPEC-037` | Abbruch vor und nach jedem Commit und während eines Zielaufrufs, danach Neustart; zwei Prozesse mit derselben Arbeit; verlorene Lease; verspätete Wirkung; verzögerte Sichtbarkeit; Teilwirkung; Restore vor eine Verengung: nie ein Erfolg ohne Verifikation, nie ein nicht genehmigter Zugriff, der nicht als Exposition erscheint |
+| LH-QA-04 | Modulschnitt der Architektursicht | Verbotene Abhängigkeit und Zyklus lassen die Prüfung scheitern; eine Anwendung ohne IAM setzt Open NET zusammen und führt eine Freigabe bis zur Verifikation und zum Entzug |
+| LH-QA-05 | `SPEC-139` | Anwendung und Adapterprojekt mit Maven und Gradle allein aus den veröffentlichten Artefakten; Vergleich der öffentlichen API mit dem vorigen Release |
+| LH-QA-06 | LH-FA-10.b, LH-FA-10.c, Abschnitt 5 | Erfolgreicher Auftrag, Wiederholung, Quarantäne, zurückgehaltener Auftrag und Abweichung: in Betriebssicht und Metriken je unterscheidbar |
+| LH-QA-07 | `SPEC-136`, `SPEC-137` | Ingress, Egress, Isolation, überlappende Regeln, gemeinsame Bedarfe, Fremdbestand, Entzug, Drift, Zeitüberschreitung, Teilwirkung, Verifikation; jede Fähigkeit einmal ohne Nachweis: keine Freigabe |
+| LH-QA-08 | `SPEC-135` | Last- und Ausfalltest; je Grenze eine Überschreitung mit Meldung und Ende |
+| LH-QA-09 | LH-FA-10.c, LH-FA-10.d | Nachweis geändert und gelöscht: `EVIDENCE_INVALID`; Lesen ohne `audit.read` und aus fremdem Mandanten: abgewiesen; Metadaten ohne `NET_METADATA_READ`: verborgen; abgelaufene Nachweise entfernt, noch benötigte behalten |
+
+Ein nicht ausgeführter Fall gilt als nicht bestanden. Produktive Freigaben brauchen zusätzlich die Nachweise des
+Adapterprojekts (`SPEC-137`) und die der Installation (`SPEC-135`).
+
+### SPEC-139 — Veröffentlichung
+
+Führt LH-QA-05 aus.
+
+- **Eine Version:** Alle Module von NET tragen dieselbe Version nach SemVer 2.0 und erscheinen zusammen. `open-net-bom`
+  nennt sie. Vor 1.0 darf eine Minor-Version brechen, wenn die Versionshinweise das nennen; ab 1.0 nur eine
+  Major-Version.
+- **Öffentlich** sind `open-net-api`, `open-net-adapter-api`, `open-net-domain`, `open-net-testing` und die Bausteine,
+  die `open-net-core` der Anwendung nach `SPEC-124` gibt. Zum Vertrag gehören auch Fehlercodes, Werte von `kind` in
+  Meldungen, Namen und Merkmale der Metriken, Logfelder, Einstellungen und das Verhalten, das diese Spezifikation
+  zusagt. Alles andere ist als intern gekennzeichnet und kann sich jederzeit ändern.
+- **Adaptervertrag:** `netContractVersion` zählt eigenständig. Ihre Major-Version steigt, wenn ein vorhandener Adapter
+  unverändert nicht mehr passt, ihre Minor-Version bei jeder Ergänzung.
+- **BLF:** Jedes Release nennt die Spanne von `blf-api` und `blf-provisioning-api`, gegen die es geprüft ist, in den
+  Versionshinweisen und prüft sie beim Start (LH-FA-12.a, Schritt 3).
+- **Eigene Datensätze:** Ein Release liest die Datensätze des vorigen Releases. Kann es das nicht, ist das ein Bruch,
+  und die Versionshinweise nennen den Weg. Die Regeln der BLF zum Ändern einer Schemaressource gelten unverändert
+  (`open-iam:SPEC-446` Nr. 2).
+- **Unveränderlich:** Eine veröffentlichte Version wird nie ersetzt. Ein Fehler führt zu einer neuen Version.
+- **Beigaben:** Jedes JAR erscheint mit Quellen, Dokumentation jeder öffentlichen Deklaration, Prüfsumme, Signatur und
+  einer SBOM, die sich auf genau dieses JAR bezieht; das Release zusätzlich mit einer SBOM über alle Artefakte. Das POM
+  nennt Lizenz (MIT), Quelle und jede Abhängigkeit mit Version. So kann der Betreiber Herkunft und Integrität prüfen
+  (LH-QA-02).
+- **Vor der Veröffentlichung** müssen alle Fälle aus `SPEC-138` bestanden, die SBOM vollständig und die Lizenzen der
+  Abhängigkeiten mit MIT vereinbar sein. Fehlt etwas davon, erscheint das Release nicht. Der Umfang der Prüfung nennt
+  keine Grenzwerte nach `SPEC-135` als eingehalten, die nicht festgelegt sind.
 
 ## 3. Defaults und Konstanten
 <!-- 
@@ -4117,6 +4300,29 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-101` | `EVIDENCE_INVALID` | Zu einem Ereignis der Audit-Kette fehlt der Nachweis, oder er passt nicht zur `recordId` (LH-FA-10.d) | Anzeigen und eskalieren |
 | `SPEC-111` | *zurückgezogen* | Umgebungsabfrage und Connector beziehen ihre Angaben aus derselben Quelle (`SPEC-002`) | — |
 
+### SPEC-140 — Logeinträge
+
+NET schreibt Logeinträge über `ObservabilityPort` (`open-iam:SPEC-455`). `message` ist ein fester Text ohne Werte.
+
+| Feld | Inhalt | Wann |
+| --- | --- | --- |
+| `correlation_id` | Korrelation des Aufrufs oder der Arbeit (LH-FA-10.d, Schritt 3) | immer |
+| `tenant_id` | Mandant | wenn der Vorgang einen hat |
+| `operation`, `result` | Name des Vorgangs und sein Ausgang | immer |
+| `duration_ms` | Dauer | bei abgeschlossenen Vorgängen |
+| `code` | Fehlercode | bei Abweisung und Fehler |
+| `binding_id`, `resource_id`, `order_id`, `grant_id` | Kennungen von NET und BLF | soweit betroffen |
+| `target_kind`, `connector_version` | Zieltyp und Adapterversion | bei Einbindung und Umgebungsabfrage |
+
+- **Nie enthalten** sind Zugangsdaten, Token, Adressen, Ports, `externalKey`, Namen aus dem Ziel, Feldwerte, Personen
+  und Begründungen, auch nicht als Text einer Ausnahme. Den Text einer fremden Ausnahme, etwa aus einem Adapter oder
+  einer Quelle, übernimmt NET nicht; es nennt nur ihren Typ im Feld `error`. Dasselbe gilt für Fehlerantworten und die
+  Textform (`toString`) der Eingaben und Datensätze.
+- **Stufen:** `ERROR` für einen Fehler, den ohne Eingriff niemand behebt, `WARN` für jede Abweisung, Wiederholung und
+  Eskalation, `INFO` für Start, Freigabe einer Bindung und Ende eines Bestandslaufs, `DEBUG` für den Rest.
+- **Kein Ersatz:** Ein Logeintrag ersetzt weder Audit noch Meldung. Geht er verloren, fehlt keine Aussage, die diese
+  Spezifikation verlangt.
+
 ## 5. Metriken und Tracing-Felder
 
 <!-- 
@@ -4124,21 +4330,51 @@ Regeln dieser Sektion: verbindliche OTel-Felder pro Span
 (Baseline-Regelwerk `modul-15-observability.md`).
 -->
 
-Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant zeigt die Werte die Betriebssicht
-(LH-FA-10.c). Felder für Spans sind noch nicht festgelegt.
+NET liefert Metriken und Spans über `ObservabilityPort` (`open-iam:SPEC-455`); den Adapter dazu bindet die Anwendung.
+Ohne ihn entfallen beide, und Logeinträge gehen an `System.Logger`. Am Verhalten von NET ändert sich nichts, auch nicht,
+wenn der Empfänger ausfällt. Die Präfixe `blf.` und `iam.` verwendet NET nicht.
+
+Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel oder von NET; je Mandant zeigt die Werte die
+Betriebssicht (LH-FA-10.c). Jedes Merkmal hat eine feste Menge von Werten, `target_kind` die der eingebundenen Adapter.
 
 | ID | Metrik | Bedeutung | Merkmale |
 | --- | --- | --- | --- |
 | `SPEC-102` | `net.escalation.undelivered` | Zahl nicht zugestellter Meldungen (LH-FA-10.b) | `kind` |
 | `SPEC-103` | `net.exposure.open` | Zahl offener Expositionen, auch mit Risikoentscheidung (LH-FA-10.a) | `cause`, `risk_accepted` |
 | `SPEC-104` | `net.exposure.oldest_age` | Alter der ältesten offenen Exposition in Sekunden | `cause` |
+| `SPEC-141` | `net.order.open` | Zahl offener Aufträge | `target_kind`, `state`, `kind` |
+| `SPEC-142` | `net.order.oldest_age` | Alter des ältesten offenen Auftrags in Sekunden (`SPEC-135`) | `target_kind`, `state`, `kind` |
+| `SPEC-143` | `net.derivation.pending` | Zahl der ausstehenden Ableitungen und Löschvorgaben (LH-FA-10.c, „Rückstände“) | `kind` |
+| `SPEC-144` | `net.derivation.duration` | Verteilung der Dauer einer Ableitung in Sekunden (`SPEC-135`) | `result` |
+| `SPEC-145` | `net.grant.expiry_delay` | Verteilung der Zeit bis zur Erkennung einer abgelaufenen Freigabe in Sekunden (`SPEC-135`) | — |
+| `SPEC-146` | `net.removal.start_delay` | Verteilung der Zeit bis zur Übergabe eines Entzugs in Sekunden (`SPEC-135`) | — |
+| `SPEC-147` | `net.target.duration` | Verteilung der Zeit von der Übergabe bis zum gelesenen Ergebnis in Sekunden (`SPEC-135`) | `target_kind`, `kind`, `result` |
+| `SPEC-148` | `net.deviation.open` | Zahl nicht entschiedener Abweichungen (LH-FA-09.b) | `target_kind` |
+| `SPEC-149` | `net.inventory.oldest_age` | Zeit seit dem Beginn des ältesten letzten vollständigen Laufs einer Bindung in Sekunden (`SPEC-135`) | `target_kind` |
+| `SPEC-150` | `net.limit.exceeded` | Zahl der Gegenstände über einer Betriebsgrenze (`SPEC-135`) | `limit` |
+| `SPEC-151` | `net.work.failed` | Zahl der gescheiterten Durchläufe zeitgesteuerter Arbeit | `work`, `code` |
+| `SPEC-152` | `net.reading.age` | Zeit seit der letzten vollständigen Ermittlung der Momentwerte in Sekunden | — |
+
+- `state` und `kind` eines Auftrags sind die Werte der BLF (`open-iam:SPEC-675` Nr. 5 f)). `SPEC-142` nennt je Merkmal
+  den ältesten.
+- **Momentwerte** sind alle Zahlen und Alter außer `SPEC-151`, das ein Zähler ist. NET ermittelt sie mindestens alle
+  `NET_ESCALATION_CHECK_INTERVAL` über alle Mandanten in `ACTIVE`; ein Abruf liest nur das letzte Ergebnis. Alter zählen
+  bis zum Abruf weiter. Kann NET den Stand nicht lesen, bleibt das letzte Ergebnis stehen, und `SPEC-152` steigt. Ohne
+  erste Ermittlung liefert NET keinen Wert, nie 0.
+- Arbeiten mehrere Prozesse, meldet jeder denselben Bestand. Momentwerte dürfen deshalb nicht über Prozesse summiert
+  werden; Verteilungen und Zähler meldet nur der Prozess, der den Vorgang ausführt.
+
+**Spans** (`SPEC-153`): Je Aufruf der Anwendungsports, je Ableitung, Umgebungsabfrage, Zustellung einer Meldung und
+Durchlauf zeitgesteuerter Arbeit entsteht ein Span `net.<vorgang>` mit `correlation_id`, `tenant_id`, `operation` und
+`result`. Er gehört zum laufenden Trace des Aufrufers; Arbeit ohne Aufruf beginnt einen neuen. Für Inhalte gilt
+`SPEC-140`.
 
 ## 6. Externe Verträge
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
 | `SPEC-012` | `blf-provisioning-api` | open-iam `bdb04741a` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `bdb04741a` | `open-iam:SPEC-062` (Versionsangabe), `open-iam:SPEC-1013` und `open-iam:SPEC-411` (Ablage außerhalb der Datenhaltung), `open-iam:SPEC-354` (Kennung der Installation), `open-iam:SPEC-301` (gesperrter Mandant), `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-039` | `blf-api` | open-iam `bdb04741a` | `open-iam:SPEC-062` (Versionsangabe), `open-iam:SPEC-1013` und `open-iam:SPEC-411` (Ablage außerhalb der Datenhaltung), `open-iam:SPEC-354` (Kennung der Installation), `open-iam:SPEC-301` (gesperrter Mandant), `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-455` (Telemetrie), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
 diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -4245,3 +4481,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-25 | Zielabbildung, Kundenregeln und Rangfolge, Rollen der Felder im Netzwerkprofil   |
 | 2026-12-25 | Verengungsprotokoll in der Ablage der BLF, Teilwirkung je Operation, Störung der Rückfrage |
 | 2026-12-25 | Mehrere Einträge je Feld, Entzug ohne Öffnung |
+| 2026-12-25 | Betriebsgrenzen, simuliertes Ziel, Vertragsfälle, Nachweise, Veröffentlichung, Telemetrie |
