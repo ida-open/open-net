@@ -335,17 +335,23 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
    einschränkt, ist die Aufhebung eine Erweiterung und braucht die Genehmigung nach LH-FA-04.b. Bei jeder neuen Freigabe
    für die Ressource zeigt NET, dass die Schutzmaßnahme sie aufhält.
 6. Die Anordnung sperrt auch dieselbe Kommunikation über eine andere Regel. NET hält in `blocked` fest, was sie sperrt
-   (`SPEC-109`). Solange sie gilt, zeichnet es in dieser Bindung keinen erlaubenden Inhalt auf, der sich damit
+   (`SPEC-109`). Solange sie gilt, zeichnet es in keiner Bindung des Mandanten erlaubenden Inhalt auf, der sich damit
    überschneidet, in keiner Regel, auch nicht nach einer geänderten Zuordnung oder wenn er nur aus der gesperrten Regel
    in eine andere wandert. Einträge, die sich nicht überschneiden, bleiben möglich; lässt sich beides nicht trennen,
    entfällt der ganze Bedarf. Der Umsetzungsstand nennt dafür `MEASURE`, und die genehmigende Person sieht es vorher.
-   - **Noch nicht verifiziert:** Überschneidet sich bei der Anordnung ein aufgezeichneter, noch nicht verifizierter
-     Inhalt einer anderen Regel, lässt NET ihn in derselben Transaktion entfallen und führt ihn als `MEASURE`.
+   - **Noch nicht verifiziert:** Überschneidet sich bei der Anordnung ein aufgezeichneter Inhalt einer anderen Regel,
+     den noch keine Lesung im Ziel bestätigt hat, lässt NET ihn in derselben Transaktion entfallen und führt ihn als
+     `MEASURE`. Eine neue Sollversion der Regel macht einen schon bestätigten Inhalt nicht wieder unbestätigt.
    - **Schon verifiziert:** Erlaubt eine andere Regel denselben Zugriff bereits, zeigt NET sie der anordnenden Person
      und bietet an, sie mit zu sperren. Ohne ihre Entscheidung bleibt sie bestehen, und NET sagt, dass der Zugriff
-     darüber offen ist.
+     darüber offen ist. Es hält den belassenen Inhalt in `leftOpen` fest (`SPEC-109`) und nimmt ihn von der Sperre aus,
+     solange er in derselben Regel unverändert verlangt ist. Entfällt er, gilt die Sperre auch für ihn.
+   - **Gleichzeitige Ableitung:** Jede Anordnung und Aufhebung erhöht in ihrer Transaktion einen Zähler je Mandant. Eine
+     Ableitung liest ihn zu Beginn und sperrt ihn in der Transaktion, in der sie erlaubenden Inhalt aufzeichnet. Hat er
+     sich geändert, beginnt sie neu.
    - **Hilfsobjekte** (LH-FA-07.a) erhalten keine eigene Anordnung. Sie folgen ihrer Regel, auch in der Löschreihenfolge
-     nach LH-FA-06.b, Schritt 3.
+     nach LH-FA-06.b, Schritt 3. Sperrt eine Anordnung nur einzelne Gegenseiten der Regel, nennt sie die Regel, und ihr
+     Bedarf entzieht diese im Hilfsobjekt.
 
 **Form der Schutzmaßnahme** (`open-iam:SPEC-675` Nr. 2):
 
@@ -1641,9 +1647,9 @@ den Daten steht.
      wiederhergestellten Umfang bei. Beibehalten ist eine Erweiterung und braucht die Genehmigung nach LH-FA-04.b, bei
      einer Zielbindung die Freigabe nach LH-FA-13.a.
    - Fehlt eine belegte Schutzmaßnahme im wiederhergestellten Stand, ordnet die Person sie neu an, auch für eine noch
-     nicht vorhandene Ressource, oder sie hebt sie auf. Welche Ressource gemeint war, sagt der Eintrag nicht. NET weist
-     darauf hin, dass sie die gesperrte Kommunikation mit angeben muss, damit die Sperre auch andere Regeln erfasst. Die
-     Aufhebung braucht deshalb immer die Genehmigung nach LH-FA-04.
+     nicht vorhandene Ressource, oder sie hebt sie auf. Welche Ressource gemeint war, sagt der Eintrag nicht. Die
+     Aufhebung braucht deshalb immer die Genehmigung nach LH-FA-04. NET weist darauf hin, dass die Sperre nur dann auch
+     andere Regeln erfasst, wenn die Person die gesperrte Kommunikation mit angibt.
    - Fehlt eine belegte Sperre einer Zuordnung (`ASSIGNMENT_BLOCK`) im wiederhergestellten Stand, setzt die Person sie
      neu, oder sie erklärt sie mit Bestätigung durch eine zweite Person für aufgehoben. Auch hier sagt der Eintrag
      nicht, welches Objekt gemeint war.
@@ -3454,10 +3460,12 @@ MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING |
 ```text
 ProtectiveMeasure {
   measureId: UUID, tenantId: TenantId, bindingId: Text, resource: ResourceRef, desired: DesiredState,
-  blocked: List<BlockedTraffic>, orderedBy: PrincipalRef, orderedAt: Instant, reason: Text?, liftedBy: PrincipalRef?,
+  blocked: List<BlockedTraffic>, leftOpen: List<LeftOpen>, orderedBy: PrincipalRef, orderedAt: Instant,
+  reason: Text?, liftedBy: PrincipalRef?,
   liftedAt: Instant?, version: Long
 }
 BlockedTraffic { objects: List<BlockedSide>, direction: INGRESS | EGRESS, peers: List<BlockedSide>, traffic: Traffic }
+LeftOpen { resource: ResourceRef, traffic: BlockedTraffic }
 BlockedSide { objectId: UUID?, endpointIds: List<UUID>, values: List<Text> }
 ```
 
@@ -3465,10 +3473,11 @@ BlockedSide { objectId: UUID?, endpointIds: List<UUID>, values: List<Text> }
   die Regel gilt, `peers` die Gegenseite, `traffic` Protokoll, Ports und ICMP-Angabe (`SPEC-051`). Eine Seite nennt das
   Objekt, seine Endpunkte nach LH-FA-02.b, Schritt 2 und die Adressbereiche oder Selektoren.
 - **Überschneidung:** Zwei Angaben überschneiden sich, wenn Richtung, beide Seiten und `traffic` es tun. Zwei Seiten tun
-  es, wenn sie dasselbe Objekt nennen, einen gemeinsamen Endpunkt haben oder ihre Werte sich überschneiden. NET löst das
-  Objekt bei jedem Vergleich neu auf und nimmt die bei der Anordnung festgehaltenen Endpunkte dazu. Ein Wechsel der
-  Adresse hebt die Sperre deshalb nicht auf. Kann NET eine Überschneidung nicht ausschließen, etwa bei Selektoren, gilt
-  sie.
+  es, wenn sie dasselbe Objekt nennen, einen gemeinsamen Endpunkt haben oder ihre Werte sich überschneiden. Werte
+  vergleicht NET nur innerhalb derselben Bindung oder, bei Adressen, im selben `addressSpace`; Objekte und Endpunkte in
+  jeder Bindung des Mandanten. Ein Wechsel des Durchsetzungsorts hebt die Sperre damit nicht auf. NET löst das Objekt
+  bei jedem Vergleich neu auf und nimmt die bei der Anordnung festgehaltenen Endpunkte dazu. Ein Wechsel der Adresse
+  hebt die Sperre deshalb nicht auf. Kann NET eine Überschneidung nicht ausschließen, etwa bei Selektoren, gilt sie.
 - Bei einer Ressource, die es noch nicht gibt, kann die anordnende Person die gesperrte Kommunikation selbst angeben.
   Sonst ist `blocked` leer, bis eine Freigabe die Ressource verlangt; dann trägt NET deren Inhalt ein. NET sagt der
   Person, dass bis dahin nur diese eine Regel gesperrt ist.
@@ -3478,15 +3487,17 @@ BlockedSide { objectId: UUID?, endpointIds: List<UUID>, values: List<Text> }
 - Sie gilt bis `liftedAt`. Der Bedarf, der sie umsetzt, nennt sie in `measures` (`SPEC-107`); fehlt er, holt NET ihn
   nach (`SPEC-047`, „Nachholen“), außer solange die Anordnung nach LH-FA-04.a, „Noch nicht vorhandene Ressource“ noch
   nicht wirksam ist.
-- Bei jeder Ablösung schreibt NET `resource` und `desired` jeder geltenden Anordnung nach `replaces` selbst in die Form
-  der neuen Bindung um (`open-iam:SPEC-675` Nr. 7), weil es an ihnen erkennt, ob eine spätere Freigabe dieselbe
-  Ressource verlangt. Kann es eine nicht eindeutig umschreiben, zeigt es sie vor der Freigabe der neuen Bindung und gibt
-  diese erst frei, wenn eine Person die neue Form bestätigt hat oder die Anordnung nach LH-FA-04.a aufgehoben ist. Mit
-  der Übernahme der Freigabe trägt NET die bestätigte Form in dieselbe Anordnung ein; `measureId` bleibt, und eine
-  zweite entsteht nicht. Weist die BLF die Freigabe ab, weil die neue Klasse den Entzug nicht ausdrücken kann
-  (LH-FA-13.b), bleibt nur die Aufhebung.
-- `resource`, `desired` und `blocked` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die
-  Aufbewahrung nach LH-FA-10.d.
+- Bei jeder Ablösung schreibt NET `resource`, `desired` und die Ressourcen in `leftOpen` jeder geltenden Anordnung nach
+  `replaces` selbst in die Form der neuen Bindung um (`open-iam:SPEC-675` Nr. 7), weil es an ihnen erkennt, ob eine
+  spätere Freigabe dieselbe Ressource verlangt. Kann es eine nicht eindeutig umschreiben, zeigt es sie vor der Freigabe
+  der neuen Bindung und gibt diese erst frei, wenn eine Person die neue Form bestätigt hat oder die Anordnung nach
+  LH-FA-04.a aufgehoben ist. Mit der Übernahme der Freigabe trägt NET die bestätigte Form in dieselbe Anordnung ein;
+  `measureId` bleibt, und eine zweite entsteht nicht. Weist die BLF die Freigabe ab, weil die neue Klasse den Entzug
+  nicht ausdrücken kann (LH-FA-13.b), bleibt nur die Aufhebung.
+- `leftOpen` nennt den Inhalt anderer Regeln, den die anordnende Person bestehen ließ (LH-FA-04.a, Schritt 6). NET
+  streicht einen Eintrag, sobald kein Bedarf ihn an dieser Ressource mehr verlangt.
+- `resource`, `desired`, `blocked` und `leftOpen` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen
+  gilt die Aufbewahrung nach LH-FA-10.d.
 
 ### SPEC-124 — Bausteine einer Installation
 
