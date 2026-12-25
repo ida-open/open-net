@@ -88,14 +88,17 @@ Sie ihn **nicht**, sondern setzen Sie wieder eine Version ein, die ihn kennt.
 
 **Nennt das Log der BLF einen Eintrag in falscher Form:**
 
-1. Sichern Sie den Eintrag mit der genannten `entryId`.
-2. Entfernen Sie ihn aus `blf_archive_domain_restriction`, mit einem Verwaltungszugang zur Datenbank. Die Rollen der
+1. Beenden Sie **alle Instanzen**. Eine laufende fände nach dem Entfernen nichts mehr und gäbe die Erweiterungen frei.
+   In dieser Zeit läuft auch kein Entzug; muss ein Zugriff sofort enden, sperren Sie ihn direkt im Zielsystem.
+2. Sichern Sie den Eintrag mit der genannten `entryId`.
+3. Entfernen Sie ihn aus `blf_archive_domain_restriction`, mit einem Verwaltungszugang zur Datenbank. Die Rollen der
    Ablage sind allein für die BLF bestimmt.
-3. Starten Sie Open NET mit `ArchiveRepairNotice`: einer neuen `repairId` und dem betroffenen Mandanten. **Ohne diese
-   Angabe kann ein widerrufener Zugriff unbemerkt wieder gelten.**
-4. Legen Sie den gesicherten Eintrag der Person vor, die über den Mandanten entscheidet, und lassen Sie den Mandanten
+4. Starten Sie alle Instanzen mit derselben `ArchiveRepairNotice`: einer neuen `repairId` und dem betroffenen Mandanten.
+   **Ohne diese Angabe kann ein widerrufener Zugriff unbemerkt wieder gelten.**
+5. Prüfen Sie in der Betriebssicht, dass genau dieser Mandant wegen der Reparatur als ungeprüft gezeigt wird.
+6. Legen Sie den gesicherten Eintrag der Person vor, die über den Mandanten entscheidet, und lassen Sie den Mandanten
    [bestätigen](#einen-ungeprüften-mandanten-bestätigen).
-5. Entfernen Sie danach die Angabe.
+7. Entfernen Sie danach die Angabe.
 
 **Erfolg:** Der Mandant ist geprüft, und seine Erweiterungen laufen wieder.
 
@@ -130,7 +133,7 @@ Ablage oder nach einem entfernten Eintrag.
 **Schritte:**
 
 1. Prüfen Sie je Zielbindung im Ziel, was angelegt wurde und Open NET nicht kennt, nach einem Restore alles seit der
-   Sicherung. Weisen Sie die Prüfung in Open NET nach; eine zweite Person bestätigt den Nachweis.
+   Sicherung. Weisen Sie die Prüfung in Open NET nach.
 2. Lassen Sie über die **Genehmigungspolitik** entscheiden, auch wenn kein Eintrag gemeldet ist: Ein Antrag führt eine
    neue Fassung ein oder behält die bisherige bei.
 3. Lassen Sie über jeden gemeldeten Eintrag entscheiden.

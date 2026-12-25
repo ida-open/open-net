@@ -731,7 +731,7 @@ Ausgang; `modul-03-spec.md` §Ziel-Form: Architektur-Sicht).
 | Grenze | Außen | Innen | Was kreuzt |
 | --- | --- | --- | --- |
 | `ARC-010` | Anwendung und die Personen, für die sie handelt | `ARC-003` bis `ARC-009`, `ARC-022`, `ARC-023` | Anträge, Entscheidungen und Abfragen mit Mandant und Sicherheitskontext; Kundenregeln als Daten, nie als Code |
-| `ARC-011` | Anwendung und Betreiber, die die Komposition bilden | `ARC-007` | Auswahl der Adapter, ihre Zeitgrenzen, Betriebsstelle je Mandant und der Installation (LH-FA-10.b) |
+| `ARC-011` | Anwendung und Betreiber, die die Komposition bilden | `ARC-007` | Auswahl der Adapter, ihre Zeitgrenzen, Betriebsstelle je Mandant und der Installation (LH-FA-10.b), Kennung der Installation und Angabe über entfernte Einträge des Verengungsprotokolls (LH-FA-11.a) |
 | `ARC-016` | Betreiber | BLF-Provisionierung | Nachweise zu den Garantien des Connectors, Abgrenzung der Verwaltungsbereiche, Zuordnung der Zugangsdaten je Bindung; alles prüft die BLF |
 | `ARC-017` | Adapterprojekt | `ARC-007`, `ARC-011` | Netzwerkprofil als Selbstauskunft, gelesene Zielumgebung |
 | `ARC-018` | Zielsystem | `ARC-017` | Zielzustand, Fremdbestand und Umgebungswerte nach innen; Vorgaben nach außen |

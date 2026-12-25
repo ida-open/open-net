@@ -19,6 +19,7 @@ Supersedes [ADR-0003](0003-verengungen-ausserhalb-des-restore-bereichs.md)
 [`LH-FA-12.a`](../../../spec/specification.md#lh-fa-12a--zusammensetzen-einer-installation),
 [`SPEC-033`](../../../spec/specification.md#spec-033--eintrag-des-verengungsprotokolls),
 [`SPEC-124`](../../../spec/specification.md#spec-124--bausteine-einer-installation),
+[`SPEC-134`](../../../spec/specification.md#spec-134--prüfzustand-eines-mandanten),
 [`SPEC-030`](../../../spec/specification.md#6-externe-verträge),
 [`ARC-008`](../../../spec/architecture.md#1-komponenten-übersicht),
 [`ARC-021`](../../../spec/architecture.md#3-externe-abhängigkeiten),

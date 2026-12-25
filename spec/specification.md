@@ -1830,11 +1830,12 @@ Einträge bleiben in der Ablage, und der Betreiber entfernt sie dort selbst (`op
   ungeprüft, und NET meldet den Zustand. Bestätigen lässt er sich nur mit lesbarem Protokoll. Schon ein einzelner
   Eintrag kann es unlesbar machen:
   - **Falsche Form:** Die BLF nennt ihn mit `entryId` in ihrem Log (`open-iam:SPEC-1013` Nr. 2 c)). Der Betreiber
-    sichert ihn, entfernt ihn aus der Ablage und startet mit einer `ArchiveRepairNotice` (`SPEC-134`). Der Mandant ist
-    dann ungeprüft, bis Schritt 5 abgeschlossen ist. Kennt die Datenhaltung den Eintrag als übertragen, übergibt NET ihn
-    dabei neu. Einen, den sie nicht kennt, legt der Betreiber der entscheidenden Person vor; er kann der einzige Beleg
-    eines nicht angegebenen Restores sein. Unterlässt der Betreiber die Angabe, kann NET das wie einen nicht angegebenen
-    Restore nicht erkennen.
+    beendet alle Instanzen, sichert den Eintrag, entfernt ihn aus der Ablage und startet alle mit derselben
+    `ArchiveRepairNotice` (`SPEC-134`). Eine noch laufende Instanz fände sonst nichts mehr und gäbe die Erweiterungen
+    frei. Der Mandant ist dann ungeprüft, bis Schritt 5 abgeschlossen ist. Kennt die Datenhaltung den Eintrag als
+    übertragen, übergibt NET ihn dabei neu. Einen, den sie nicht kennt, legt der Betreiber der entscheidenden Person
+    vor; er kann der einzige Beleg eines nicht angegebenen Restores sein. Unterlässt der Betreiber die Angabe, kann NET
+    das wie einen nicht angegebenen Restore nicht erkennen.
   - **Unbekannter Wert** (`SPEC-033`): NET nennt ihn mit `entryId` in seiner Meldung. Der Eintrag ist gültig und wird
     nicht entfernt. Der Betreiber setzt wieder eine Version von NET ein, die ihn kennt.
 - **Abgeschaltet:** Mit abgeschalteter Ablage bleibt jeder Mandant ungeprüft, und seine Erweiterungen ruhen. NET meldet
@@ -2774,7 +2775,7 @@ NarrowingEntry {
 TenantCheck {
   tenantId: TenantId, lastUncheckedAt: Instant?,
   reasons: Set<RESTORE | REPAIR | UNKNOWN_ENTRY | MISSING_ENTRY | UNREADABLE | DISABLED>,
-  confirmedRepairId: Text?, version: Long
+  openRepairId: Text?, confirmedRepairId: Text?, openRestoreId: Text?, confirmedRestoreId: Text?, version: Long
 }
 ArchiveRepairNotice { repairId: Text, tenants: Set<TenantId> }
 ```
@@ -2785,14 +2786,21 @@ ArchiveRepairNotice { repairId: Text, tenants: Set<TenantId> }
 - `lastUncheckedAt` ist der Zeitpunkt der letzten Initialisierung, die den Mandanten als ungeprüft festgestellt hat. Die
   Bestätigung nach Schritt 5 leert `reasons`; `lastUncheckedAt` bleibt, weil ältere Genehmigungen und Beurteilungen
   daran gemessen werden (LH-FA-11.a, Schritt 5).
+- **Angaben des Betreibers:** Weicht `confirmedRepairId` von der `repairId` einer Angabe ab, die den Mandanten nennt,
+  setzt NET mit dem Grund `REPAIR` auch `openRepairId`. Ebenso verfährt es bei einem angegebenen Restore mit `RESTORE`,
+  `openRestoreId` und `confirmedRestoreId`. Die Bestätigung übernimmt beide offenen Kennungen als bestätigt. Ein
+  Neustart mit derselben Angabe macht den Mandanten deshalb nicht erneut ungeprüft, und jede Instanz kann die
+  Bestätigung entgegennehmen.
+- **Zugleich:** Die Bestätigung nennt die `version` der Vorlage. Kam seither ein Grund oder eine offene Kennung hinzu,
+  scheitert sie, und NET legt den Bestand neu vor.
 - `DISABLED` gilt bei abgeschalteter Ablage auch für einen Mandanten, der erst im laufenden Betrieb entsteht: NET setzt
-  den Grund in der Transaktion, die seinen ersten eigenen Datensatz schreibt. So bleibt er nach dem Einschalten
-  ungeprüft.
+  den Grund und `lastUncheckedAt` in der Transaktion, die seinen ersten eigenen Datensatz schreibt. So bleibt er nach
+  dem Einschalten ungeprüft.
 - `ArchiveRepairNotice` gibt der Betreiber NET beim Zusammensetzen an, wenn er einen Eintrag aus der Ablage entfernt
-  hat. `repairId` besteht aus 1 bis 64 Zeichen `[A-Za-z0-9_-]` und ist für jede Reparatur neu. Bei jedem genannten
-  Mandanten, dessen `confirmedRepairId` davon abweicht, setzt NET den Grund `REPAIR`; die Bestätigung trägt `repairId`
-  dort ein. Ist die Bestätigung erteilt, entfernt der Betreiber die Angabe. Hat sie eine andere Form, gilt LH-FA-12.a,
-  Schritt 4.
+  hat. `repairId` besteht aus 1 bis 64 Zeichen `[A-Za-z0-9_-]` und ist für jede Reparatur neu; `tenants` ist nicht leer.
+  Sonst gilt LH-FA-12.a, Schritt 4. Einen Mandanten, den die Installation nicht kennt, meldet NET als Fehler der Angabe
+  und eskaliert. Nach dem Start zeigt die Betriebssicht, bei welchen Mandanten `REPAIR` gesetzt ist. Ist die Bestätigung
+  erteilt, entfernt der Betreiber die Angabe.
 
 ### SPEC-037 — Ursachen für das Zurückhalten
 
