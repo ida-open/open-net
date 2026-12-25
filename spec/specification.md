@@ -2326,16 +2326,17 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
   passende (`SPEC-126`, „Ablösung“).
 - In der Transaktion, in der NET die Freigabe übernimmt, schreibt es die bisherige `bindingId` überall in die neue um,
   wo der eigene Bestand sie nennt: in Zuordnungen und dem `scope` ihrer Quellen (`SPEC-049`, `SPEC-050`), in `limits`
-  von Berechtigungen (`SPEC-051`), in Zielabbildungen, in Bedingungen und `heldMembers` von Kundenregeln (`SPEC-127`).
-  Der Zugriff wächst dadurch nicht, weil Ziel und Teile gleich bleiben. Nennt eine Quelle in einer Lieferung noch die
-  bisherige `bindingId`, liest NET sie als die neue. Kundenregeln, deren Angaben zu den neuen Klassen nicht passen,
-  behandelt es nach `SPEC-127`.
-- In derselben Transaktion ordnet es erfasste Bedarfe (`SPEC-107`), Rangnummern
-  (`SPEC-129`), Anordnungen (`SPEC-109`), offene Befunde (`SPEC-079`), Ressourcen ohne belegten Stand (`SPEC-089`),
-  nicht geführte Objekte mit ihrer Beurteilung (`SPEC-080`), Expositionen (`SPEC-091`) und nicht beendete Meldungen
-  (`SPEC-092`) der neuen Bindung zu. Es übernimmt dabei `reassessedBy`. Ob dort `confirmationRequired` gesetzt ist, sagt
-  `SPEC-004`; ein als `AFFECTS` beurteiltes Objekt zählt auch, wenn die neue Bindung seine Klasse nicht mehr liest.
-  `HARMLESS` ist neu zu beurteilen. Bestandsläufe der bisherigen Bindung zählen für die neue nicht.
+  von Berechtigungen (`SPEC-051`), in Zielabbildungen nach `SPEC-126`, „Ablösung“, in Kundenregeln nach `SPEC-127`,
+  „Ablösung“ und in deren `heldMembers`. Der Zugriff wächst dadurch nicht, weil Ziel und Teile gleich bleiben. Steht
+  derselbe Wert am selben Objekt schon mit der neuen, bleibt die umgeschriebene Zuordnung mit ihren Fristen, Sperren und
+  einem Verlangen nach dem Ende; die andere endet in dieser Transaktion. Nennt eine Quelle in einer Lieferung noch die
+  bisherige `bindingId`, liest NET sie als die neue.
+- In derselben Transaktion ordnet es erfasste Bedarfe (`SPEC-107`), Rangnummern (`SPEC-129`), Anordnungen (`SPEC-109`),
+  offene Befunde (`SPEC-079`), Ressourcen ohne belegten Stand (`SPEC-089`), nicht geführte Objekte mit ihrer Beurteilung
+  (`SPEC-080`), Expositionen (`SPEC-091`) und nicht beendete Meldungen (`SPEC-092`) der neuen Bindung zu. Es übernimmt
+  dabei `reassessedBy`. Ob dort `confirmationRequired` gesetzt ist, sagt `SPEC-004`; ein als `AFFECTS` beurteiltes
+  Objekt zählt auch, wenn die neue Bindung seine Klasse nicht mehr liest. `HARMLESS` ist neu zu beurteilen.
+  Bestandsläufe der bisherigen Bindung zählen für die neue nicht.
 
 **Entzüge während der Sperre:** Auch einschränkende Aufträge schreiben während der Versionssperre nicht; danach gilt für
 sie Schritt 6. NET erkennt blockierte Entzüge am Stand der Ressource (`bindingResources` mit `openOnly`), nicht an
@@ -3165,20 +3166,21 @@ MappingEntry {
   nennt.
 - **Ablösung (LH-FA-13.b):** Solange eine Bindung noch nicht freigegeben ist, hat ihr Ort keine Bedarfe, und eine
   Abbildung, die ihn nennt, wirkt nicht.
-  - **Gleiche Klassen:** Passt die geltende Abbildung auch zur neuen Bindung, ersetzt NET mit der Übernahme in `targets`
-    die bisherige `bindingId`. Das ist keine Erweiterung, weil Ziel und Teile gleich bleiben.
-  - **Andere Klassen:** Sonst braucht die neue Bindung vorher eine eigene Abbildung. NET prüft sie nach LH-FA-03.b,
-    Schritt 2 gegen `proposed`. Vorschau und Genehmigung nach LH-FA-03.a gelten wie sonst; die Vorschau rechnet so, als
-    wäre die Bindung schon übernommen. Mit der Übernahme streicht NET die bisherige Bindung aus der alten Abbildung. Für
-    andere Bindungen gilt diese weiter.
+  - **Ohne eigene Abbildung:** Nennt keine Abbildung den Ort der neuen Bindung und passt die geltende auch zu ihr,
+    ersetzt NET mit der Übernahme in `targets` die bisherige `bindingId`. Das ist keine Erweiterung, weil Ziel und Teile
+    gleich bleiben.
+  - **Mit eigener Abbildung:** Passt die geltende nicht, braucht die neue Bindung vorher eine eigene. Sie nennt nur Orte
+    dieser einen Bindung und nur solche, an denen bisher dieselbe Abbildung gilt; sonst gilt `RULE_INVALID`. NET prüft
+    sie nach LH-FA-03.b, Schritt 2 gegen `proposed`. Vorschau und Genehmigung nach LH-FA-03.a gelten wie sonst; die
+    Vorschau rechnet so, als wäre die Bindung schon übernommen. Mit der Übernahme streicht NET die bisherige Bindung aus
+    der alten Abbildung. Für andere Bindungen gilt diese weiter.
   - **Nicht mehr als bisher:** An den übernommenen Orten verwendet NET aus der neuen Abbildung nur Einträge für
     Richtungen und Adressfamilien, die die bisherige in diesem Zeitpunkt noch nennt. Ein weiterer Eintrag gilt nur, wenn
-    schon die Genehmigung ihn als hinzukommend nannte. Eine Verengung kurz vor der Übernahme bleibt so erhalten. Die
-    übrigen Einträge streicht NET.
+    schon die Genehmigung ihn als hinzukommend gegenüber der damals geltenden Abbildung dieses Orts nannte. Eine
+    Verengung kurz vor der Übernahme bleibt so erhalten. Die übrigen Einträge streicht NET.
   - **Vor der Freigabe:** In der Transaktion, die den Vermerk `approval` setzt (LH-FA-13.a, Schritt 5), prüft NET für
-    jeden Ort, an dem bisher eine Abbildung gilt, dass eine für die neue Bindung vorliegt und mit Klassen, Formen,
-    Nachweisen und `reservedBands` zum jetzigen `proposed` passt. Sonst gibt es die Bindung nicht frei und nennt den
-    Grund.
+    jeden Ort, an dem bisher eine Abbildung gilt, dass eine eigene oder die bisherige mit Klassen, Formen, Nachweisen
+    und `reservedBands` zum jetzigen `proposed` zusammenpasst. Sonst gibt es die Bindung nicht frei und nennt den Grund.
 
 ### SPEC-127 — Kundenregel und Rangfolge
 
@@ -3189,7 +3191,7 @@ CustomerRule {
 }
 RuleEffect = FORBID | SET { options: Map<Text, Text>, band: IntRange? }
 HeldMembers {
-  retired: UUID, members: Set<UUID>, addresses: List<(addressSpace: Text, range: AddressRange)>,
+  via: UUID, retired: UUID, members: Set<UUID>, addresses: List<(addressSpace: Text, range: AddressRange)>,
   selectors: List<(bindingId: Text, part: Text, labels: Map<Text, Text>)>
 }
 RuleCondition {
@@ -3220,16 +3222,26 @@ RuleOrder { orderId: Text, tenantId: TenantId, ruleIds: List<Text>, derivationPe
   Rangfolge erweitern keinen Zugriff, außer die Vorschau zeigt es.
 - `RETIRED` ist endgültig. `ruleId`, `mappingId` und `orderId` haben die Form nach `SPEC-033`, sind zusammen je Mandant
   eindeutig und werden nicht neu vergeben.
+- **Ablösung (LH-FA-13.b):** Eine Regel mit `SET` darf in `targets` eine vorgelegte Bindung vorher nennen; NET prüft sie
+  dann gegen deren `proposed`. Mit der Übernahme gilt:
+  - Nennt eine Regel mit `SET` die neue Bindung selbst, streicht NET dort die bisherige aus jeder Regel mit `SET`, statt
+    sie umzuschreiben. Dasselbe gilt für eine Regel, deren Angaben die neuen Klassen nicht kennen. Bleibt ihr kein Ort,
+    wird sie `RETIRED`.
+  - Eine Regel ohne `targets` gilt an der neuen Bindung nur für die Angaben, die deren Klassen kennen. Insoweit weist
+    NET auch die neue Abbildung nicht mit `RULE_INVALID` ab.
+  - Die Vorschau der neuen Abbildung nennt jede Regel, die dort ganz oder zum Teil nicht mehr gilt.
 - **Objekte in Bedingungen:** `from` und `to` nennen kein Objekt, das eine Quelle angelegt hat; gemeint ist dann sein
   `container`. Wird ein Objekt `RETIRED`, das ein geltendes Verbot nennt oder das einem genannten gemeldet zugeordnet
   oder in dessen `heldMembers` festgehalten ist, hält NET in derselben Transaktion in `heldMembers` fest, was zu ihm
-  gehört: `members` die Objekte, die ihm unmittelbar oder über andere gemeldet zugeordnet sind, `addresses` und
-  `selectors` seine eigenen gemeldeten Werte. Das Verbot trifft all das weiter, bis eine Fassung das Objekt nicht mehr
-  nennt, also eine genehmigte Erweiterung. Ein festgehaltenes Mitglied zählt mit allem, was ihm jetzt oder später
-  gemeldet zugeordnet ist, auch wenn seine Zugehörigkeit zum Objekt endet. NET zeigt solche Verbote.
-  - `heldMembers` füllt allein NET, nie der Antrag; ergänzen lässt es sich nur nach LH-FA-11.a, Schritt 5. Jede Fassung,
-    die das Objekt weiter nennt, übernimmt es unverändert. Dass ein schon genanntes Objekt `RETIRED` ist, macht ein
-    Verbot nicht ungültig; eines neu zu nennen, weist NET mit `RULE_INVALID` ab.
+  gehört: `via` das Objekt, das das Verbot nennt, `members` die Objekte, die ihm unmittelbar oder über andere gemeldet
+  zugeordnet sind. Seine eigenen gemeldeten Werte stehen nur dann in `addresses` und `selectors`, wenn das Verbot es
+  selbst nennt. Ein Objekt, das eine Quelle angelegt hat, wird nicht festgehalten und steht nicht in `members`; seine
+  Adresse kann bald einem anderen gehören. Das Verbot trifft all das weiter, bis eine Fassung `via` nicht mehr nennt,
+  also eine genehmigte Erweiterung. Ein festgehaltenes Mitglied zählt mit allem, was ihm jetzt oder später gemeldet
+  zugeordnet ist, auch wenn seine Zugehörigkeit zum Objekt endet. NET zeigt solche Verbote.
+  - `heldMembers` füllt allein NET, nie der Antrag; ergänzen lässt es sich nur nach LH-FA-11.a, Schritt 5. Jede Fassung
+    übernimmt unverändert alle Einträge, deren `via` sie weiter nennt. Dass ein schon genanntes Objekt `RETIRED` ist,
+    macht ein Verbot nicht ungültig; eines neu zu nennen, weist NET mit `RULE_INVALID` ab.
   - Eine Regel mit `SET` trifft für das Objekt nichts mehr.
   - Endet eine Zugehörigkeit zu einem Objekt in `ACTIVE` nach LH-FA-01.a, trifft ein Verbot das bisherige Mitglied nicht
     mehr. Führt eine Person die Zuordnung, zeigt NET ihr das vorher.
