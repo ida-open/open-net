@@ -902,9 +902,9 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
 6. **Prüfen.** Vor jeder Stufe prüft NET, dass kein Zustand während der Stufe mehr erlaubt, als der Bestand schon
    erlaubt oder geltende Freigaben decken. An einem additiven Ort genügt es, dass jeder neue Inhalt gedeckt ist. An
    einem geordneten prüft NET den Zustand mit dem neuen Bedarf nach der nachgewiesenen Semantik des Adapters, einmal mit
-   den geltenden Schutzmaßnahmen und einmal so, als wären alle aufgehoben. Eine verlangte Regel, die im Ziel fehlt oder
-   noch nicht verifiziert ist, zählt dabei als vorhanden. Ist die Semantik nicht bekannt, gilt die Prüfung als
-   gescheitert.
+   den geltenden Schutzmaßnahmen und einmal so, als wären alle aufgehoben. Ist eine verlangte Regel nicht verifiziert
+   oder fehlt sie im Ziel, zählt ihr erlaubender Inhalt dabei als vorhanden und ihre Begrenzung als fehlend. Ist die
+   Semantik nicht bekannt, gilt die Prüfung als gescheitert.
 7. **Nicht sicher ausführbar.** Scheitert die Prüfung, zeichnet NET von dieser Stufe nur die Entzüge auf und meldet die
    übrigen Bedarfe mit `CHANGE_NOT_SAFE` (`SPEC-119`). Die Genehmigung bleibt bestehen. Beim Nachholen (`SPEC-047`)
    prüft NET erneut; ohne bestandene Prüfung zeichnet es sie auch dann nicht auf.
@@ -1550,14 +1550,24 @@ den Daten steht.
    Bestandslauf. Ist im Ziel geprüft, dass kein solches Objekt besteht, legt eine berechtigte Person die Bindung
    unverändert neu vor, und eine andere gibt sie frei. Erst danach zählt ein Bestandslauf für Schritt 5.
 
-**Gesperrter Mandant:** Sperrt der Betreiber einen Mandanten, ruhen in der BLF alle seine Aufträge, auch Entzüge
-(`open-iam:SPEC-301` Nr. 6 a)). NET kann seine Daten dann nicht lesen. Der Vergleich nach Schritt 3 folgt nach dem
-Aufheben der Sperre; bis zu seinem Ende bleibt `NET_START_CHECK` bestehen.
+**Gesperrter Mandant:** Ist ein Mandant gesperrt, auch durch eine Löschvormerkung oder eine Person des Mandanten, ruhen
+in der BLF alle seine Aufträge, auch Entzüge (`open-iam:SPEC-301` Nr. 6 a)). Ein kurz vorher freigegebener Aufruf kann
+trotzdem noch wirken.
+
+- NET kann seine Daten dann weder lesen noch schreiben. Es beendet keine Freigabe, überträgt keine Einträge und kann
+  offene Zugriffe weder zeigen noch eskalieren. Läuft eine Freigabe während der Sperre ab, bleibt ihr Zugriff im Ziel
+  bestehen, ohne dass NET das meldet. Muss er enden, sperrt der Betreiber ihn im Ziel; die Anleitung für den Betreiber
+  sagt das.
+- Das Aufheben der Sperre gibt keine Erweiterung frei, die `NET_START_CHECK` zurückhält. Der Vergleich nach Schritt 3
+  folgt danach, und die Ursache bleibt bis zu seinem Ende bestehen. Abläufe, Übertragungen und Meldungen holt NET nach.
 
 **Gelöschter Mandant:** Die BLF entfernt die Datensätze eines gelöschten Mandanten aus der Datenhaltung, nicht aber die
 Einträge im Protokoll von NET. NET entfernt sie, sobald der Löschlauf beendet ist, wiederholt das bis zum Erfolg und
-überträgt für ihn nichts mehr. Wie NET vom Ende des Löschlaufs erfährt, sagt der Vertrag nicht (`SPEC-122`). Bis dahin
-entfernt der Betreiber die Einträge, wenn die BLF den Mandanten als `DELETED` führt.
+überträgt für ihn nichts mehr. Es entfernt allein Einträge mit der eigenen `installationId`; das Protokoll kann auch
+Einträge einer anderen Installation enthalten, die den Mandanten weiter führt. Wie NET vom Ende des Löschlaufs erfährt,
+sagt der Vertrag nicht (`SPEC-122`). Bis dahin entfernt der Betreiber sie mit derselben Einschränkung, wenn die BLF den
+Mandanten als `DELETED` führt. Dass ein Aufruf für den Mandanten mit `TENANT_UNKNOWN` endet, belegt das Löschen nicht:
+So antwortet die BLF auch für einen nie angelegten Mandanten (`open-iam:SPEC-300` Nr. 3 b)).
 
 **Komplexität:** linear in der Zahl der Einträge innerhalb der Aufbewahrungsfrist, **Fehlermodi:** Ist das Protokoll
 nicht lesbar, läuft die Initialisierung weiter, und NET meldet den Zustand. Bestätigen lässt sich ein Mandant nur mit
@@ -2324,10 +2334,11 @@ NarrowingEntry {
 - `entryId` vergibt NET einmalig. Allein daran erkennt es, ob ein Eintrag bekannt ist; Versionen von Objekten taugen
   dafür nicht, weil sie nach einem Restore erneut vergeben werden.
 - `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht.
-- `installationId`, `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen
-  `[A-Za-z0-9_-]`, wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle oder Regel mit einer anderen
-  Kennung schon beim Anlegen mit `SCHEMA_VALIDATION_FAILED` ab. Bei einer Grenze ist `objectId` ihre `limitsId`
-  (`SPEC-052`), bei der Genehmigungspolitik die Kennung des Mandanten.
+- `installationId`, `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen `[A-Za-z0-9_-]`,
+  wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle, Regel, Priorität oder Zielabbildung mit einer
+  anderen Kennung schon beim Anlegen mit `SCHEMA_VALIDATION_FAILED` ab. Fehlt `installationId` oder hat sie eine andere
+  Form, wird Open NET nicht betriebsbereit. Bei einer Grenze ist `objectId` ihre `limitsId` (`SPEC-052`), bei der
+  Genehmigungspolitik die Kennung des Mandanten.
 - `objectId` ist die Kennung des verengten Objekts, bei `BINDING` die `bindingId`, auch wenn ein fremdes Objekt in ihr
   als `AFFECTS` beurteilt wurde (LH-FA-09.c, `effect = NARROWED`), bei `PROTECTIVE_MEASURE` die Kennung der Anordnung
   (LH-FA-04.a), die nichts über die Ressource verrät.
@@ -2626,6 +2637,7 @@ DeliveryResult = ACCEPTED { rejected: List<(subject: SubjectRef, code: ErrorCode
                | REJECTED { code: ErrorCode }
 ```
 
+- `sourceId` hat die Form nach `SPEC-033`.
 - `scope` ist der bestätigte Verwaltungsbereich der Quelle: welche Objekte und Arten sie führt und welche Werte sie
   nennen darf, je `addressSpace` die Adressen, dazu die Orte, die Schlüssel von Selektoren und die Dienste, Zonen und
   Workloads, denen sie etwas zuordnen darf. Je Objekt und Art gibt es höchstens eine führende Quelle; NET weist eine
@@ -3132,10 +3144,12 @@ MeasurePart { measureId: UUID, desired: DesiredState }
 - `effectPossible` sagt, dass ein noch nicht verifizierter erlaubender Bedarf schon ganz oder zum Teil wirken kann. NET
   setzt es, wenn eine Lesung an seiner Ressource einen erweiternden Auftrag mit `attempts` über 0 oder mit
   `NOT_PERSISTED` zeigt, gleich in welchem Zustand, und wenn es einen erlaubenden Bedarf an dieser Ressource ersetzt,
-  ändert oder verwirft, der verifiziert war, das Feld selbst trug oder dessen Auftrag NET nicht mit `attempts` 0 gelesen
-  hat. Löst eine andere Änderung an der Ressource eine neue Sollversion aus, setzt es das Feld auch an jedem dort schon
-  verifizierten erlaubenden Bedarf. Es bleibt bei `RESUME`, `DISCARD` und einer neuen Sollversion bestehen und entfällt
-  erst, wenn eine spätere Lesung die Ressource mit `inSync` zeigt.
+  ändert oder verwirft. Das unterbleibt nur, wenn der bisherige weder verifiziert war noch das Feld trug und eine Lesung
+  unmittelbar vor der Transaktion seinen erweiternden Auftrag in `PENDING` oder `HELD` mit `attempts` 0 zeigt. Einen
+  Aufruf, der erst danach beginnt, erfasst das Feld nicht. Löst eine andere Änderung an der Ressource eine neue
+  Sollversion aus, setzt es das Feld auch an jedem dort schon verifizierten erlaubenden Bedarf. Es bleibt bei `RESUME`,
+  `DISCARD` und einer neuen Sollversion bestehen und entfällt erst, wenn eine spätere Lesung die Ressource mit `inSync`
+  zeigt.
 - `lockSeenAt` ist der Beginn der ersten Lesung, die an seiner Ressource eine Schreibsperre gezeigt hat, und entfällt
   mit der ersten, die keine mehr zeigt. Alle Bedarfe einer Ressource tragen denselben Wert; ein neuer übernimmt ihn,
   auch von einem Bedarf, der in derselben Transaktion entfällt. Hat die Ressource keinen Bedarf mehr, eskaliert der
