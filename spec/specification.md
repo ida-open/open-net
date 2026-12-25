@@ -4057,7 +4057,8 @@ Die Absicherung für die Umgebungsabfrage liefert die BLF (`SPEC-002`).
 
 ### SPEC-135 — Betriebsgrenzen und Lastprofil
 
-Führt LH-QA-08 aus. Die Werte legt der Auftraggeber vor der Abnahme fest; dieser Abschnitt sagt, was gemessen wird.
+Führt LH-QA-08 aus. Die Werte legt der Auftraggeber vor der Abnahme fest; dieser Abschnitt sagt, was gemessen wird. Die
+Werte für ein Release von Open NET stehen in `SPEC-157`.
 
 ```text
 OperatingLimits {
@@ -4157,8 +4158,8 @@ und einmal, während ein Teil der Zielinstanzen ausfällt.
 - Eingehalten ist eine Grenze, wenn kein Gegenstand sie überschreitet. Im Lauf mit Ausfall sind allein `backlogCount`,
   `backlogAge` und `driftDetection` der Bindungen ausgenommen, deren Ziel ausfällt. Die Grenzen je Mandant gelten auch
   dann, weil keine davon auf ein Ziel wartet.
-- **Für ein Release** legt der Auftraggeber von Open NET Profil und Grenzwerte für die lokale Verarbeitung fest. Die
-  Versionshinweise nennen beide mit den Messwerten. Ohne sie gibt es kein Release (`SPEC-139`).
+- **Für ein Release** gelten Profil und Grenzwerte aus `SPEC-157`. Die Versionshinweise nennen beide mit den Messwerten.
+  Ohne den Nachweis gibt es kein Release (`SPEC-139`).
 - **Für eine Installation** legt deren Auftraggeber eigene Werte fest und weist sie dort nach.
 
 ### SPEC-136 — Simuliertes Netzwerkziel
@@ -4348,6 +4349,36 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-097` | `NET_RISK_DECISION_MAX_AGE` | 90 d | Höchstdauer einer Risikoentscheidung (LH-FA-10.a) |
 | `SPEC-098` | `NET_EVIDENCE_RETENTION` | keine Entfernung | Aufbewahrung der Auditnachweise und geschlossener Betriebsdatensätze, vom Betreiber festzulegen (LH-FA-10.d) |
 | `SPEC-106` | `NET_ESCALATION_TIMEOUT` | 30 s | Höchstdauer eines Zustellversuchs (LH-FA-10.b) |
+
+### SPEC-157 — Grenzwerte und Lastprofil für ein Release
+
+Der Auftraggeber hat diese Werte für den Nachweis der lokalen Verarbeitung festgelegt (LH-QA-08, `SPEC-135`). Sie sind
+geschätzt und keine Voreinstellung von `OperatingLimits`: Eine Installation legt eigene fest.
+
+| Grenze | Wert |
+| --- | --- |
+| `expiryDetection` | 2 min |
+| `derivation` | 30 s |
+| `removalStart` | 30 s |
+| `backlogCount` | 500 |
+| `backlogAge` | 10 min |
+| `driftDetection` | 3 h |
+
+| Größe im Lastprofil | Wert |
+| --- | --- |
+| Mandanten | 10 |
+| Endpunkte | 10.000 |
+| Freigaben | 5.000 |
+| Kundenregeln | 200 |
+| Bindungen | 20 mit je bis zu 500 Regeln |
+| Adapter und Zielsysteminstanzen | 3 und 20 |
+| Prozesse | 2 |
+| Dauerlast | 1 Änderung je Sekunde an Zuordnungen und Freigaben über den ganzen Lauf |
+| Spitzenlast | 10 Änderungen je Sekunde für 10 min |
+| Zugleich ablaufende Freigaben | 500 |
+
+Mandanten, Endpunkte, Freigaben und Kundenregeln zählen über die ganze Installation. Welcher Teil der Ziele ausfällt und
+wie lange ein Zielaufruf dauert, nennt der Nachweis.
 
 ## 4. Fehler-Codes und Logging-Felder
 
@@ -4594,3 +4625,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-25 | Verengungsprotokoll in der Ablage der BLF, Teilwirkung je Operation, Störung der Rückfrage |
 | 2026-12-25 | Mehrere Einträge je Feld, Entzug ohne Öffnung |
 | 2026-12-25 | Betriebsgrenzen, simuliertes Ziel, Vertragsfälle, Nachweise, Veröffentlichung, Telemetrie |
+| 2026-12-25 | Grenzwerte und Lastprofil für ein Release |
