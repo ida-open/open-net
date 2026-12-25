@@ -881,20 +881,23 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
    allein schließt nichts ab.
    - **Ohne Warten:** Entzüge, Verengungen, Schutzmaßnahmen und Bedarfe ohne erlaubende Inhalte warten auf nichts, auch
      der Ersatz nach LH-FA-05.a, „Entfernen, das Zugriff öffnet“. Für sie gelten auch die Schritte 6 und 7 nicht.
-   - **Weitere Erweiterungen:** Die Aufhebung einer Schutzmaßnahme und die Entscheidung `RESTORE` (LH-FA-09.b) zählen
-     als erlaubende Bedarfe, wenn sie etwas Erlaubendes hinzufügen. NET zeichnet die Aufhebung erst auf und bietet
-     `RESTORE` erst an, wenn jede frühere Änderung am Ort abgeschlossen ist. Sofort bietet es `RESTORE` für die
-     Ressource an, auf die alle warten, und für eine fehlende Regel, deren Fehlen Zugriff öffnet.
-   - **Reihenfolge:** Begrenzende Bedarfe nach Schritt 3 kommen zuerst, sonst zählt der Zeitpunkt, seit dem NET den
-     Bedarf ableitet. Einen Bedarf mit `CHANGE_NOT_SAFE` überspringt NET.
+   - **Entscheidung einer Person:** Die Aufhebung einer Schutzmaßnahme, `RESTORE` (LH-FA-09.b) und eine genehmigte
+     Öffnung (LH-FA-05.a) wirken sofort, wie ihr Abschnitt es sagt; auch für sie gelten die Schritte 6 und 7 nicht. Sie
+     stellen nur her, was geltende Freigaben decken oder die Genehmigung nennt, und können nötig sein, damit eine
+     stehende Änderung abschließt. Neben ihnen kann deshalb eine weitere Erweiterung unterwegs sein. Bis sie
+     abgeschlossen sind, zeichnet NET an diesem Ort keinen weiteren erlaubenden Bedarf auf.
+   - **Reihenfolge:** Begrenzende Bedarfe nach Schritt 3 kommen zuerst, sonst zählt der Zeitpunkt, zu dem der Antrag der
+     Freigabe wirksam wurde (`requestId` in `SPEC-065`), bei gleichem ihre Kennung. Einen Bedarf mit `CHANGE_NOT_SAFE`
+     überspringt NET.
    - **Stillstand:** Bleibt eine Änderung stehen, etwa in `QUARANTINED`, warten an diesem Ort alle weiteren
      Erweiterungen; andere Orte sind nicht betroffen. NET eskaliert die stehende Änderung, wenn sie nach
      `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht abgeschlossen ist, und nennt die Zahl der wartenden. Planmäßiges
      Warten eskaliert es nicht.
 6. **Prüfen.** Vor jeder Stufe prüft NET, dass kein Zustand während der Stufe mehr erlaubt, als der Bestand schon
    erlaubt oder geltende Freigaben decken. An einem additiven Ort genügt es, dass jeder neue Inhalt gedeckt ist. An
-   einem geordneten prüft NET den Zustand mit dem neuen Bedarf nach der nachgewiesenen Semantik des Adapters. Ist sie
-   nicht bekannt, gilt die Prüfung als gescheitert.
+   einem geordneten prüft NET den Zustand mit dem neuen Bedarf nach der nachgewiesenen Semantik des Adapters, einmal mit
+   den geltenden Schutzmaßnahmen und einmal so, als wären alle aufgehoben. Ist die Semantik nicht bekannt, gilt die
+   Prüfung als gescheitert.
 7. **Nicht sicher ausführbar.** Scheitert die Prüfung, zeichnet NET von dieser Stufe nur die Entzüge auf und meldet die
    übrigen Bedarfe mit `CHANGE_NOT_SAFE` (`SPEC-119`). Die Genehmigung bleibt bestehen. Beim Nachholen (`SPEC-047`)
    prüft NET erneut; ohne bestandene Prüfung zeichnet es sie auch dann nicht auf.
@@ -3104,9 +3107,10 @@ MeasurePart { measureId: UUID, desired: DesiredState }
   die Freigaben, die seinen Inhalt weiter decken.
 - `effectPossible` sagt, dass ein noch nicht verifizierter erlaubender Bedarf schon ganz oder zum Teil wirken kann. NET
   setzt es, wenn eine Lesung an seiner Ressource einen erweiternden Auftrag mit `attempts` über 0 oder mit
-  `NOT_PERSISTED` zeigt, gleich in welchem Zustand, und wenn es einen erlaubenden Bedarf an dieser Ressource ersetzt
-  oder verwirft, der nicht verifiziert ist. Es bleibt bei `RESUME`, `DISCARD` und einer neuen Sollversion bestehen und
-  entfällt erst, wenn eine spätere Lesung die Ressource mit `inSync` zeigt.
+  `NOT_PERSISTED` zeigt, gleich in welchem Zustand, und wenn es einen erlaubenden Bedarf an dieser Ressource ersetzt,
+  ändert oder verwirft, ob verifiziert oder nicht. Löst eine andere Änderung an der Ressource eine neue Sollversion aus,
+  setzt es das Feld auch an jedem dort schon verifizierten erlaubenden Bedarf. Es bleibt bei `RESUME`, `DISCARD` und
+  einer neuen Sollversion bestehen und entfällt erst, wenn eine spätere Lesung die Ressource mit `inSync` zeigt.
 - `lockSeenAt` ist der Beginn der ersten Lesung, die an seiner Ressource eine Schreibsperre gezeigt hat, und entfällt
   mit der ersten, die keine mehr zeigt. Alle Bedarfe einer Ressource tragen denselben Wert; ein neuer übernimmt ihn,
   auch von einem Bedarf, der in derselben Transaktion entfällt. Hat die Ressource keinen Bedarf mehr, eskaliert der
@@ -3149,8 +3153,9 @@ MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING |
 - `bindingId` und `part` fehlen, wenn kein Durchsetzungsort feststeht. `unmanagedSides` nennt Objekte mit
   `enforcement = EXTERNAL`.
 - `shared` ist `true`, wenn an einer der Ressourcen Bedarfe anderer Freigaben leben. `waitsFor` nennt die Ressourcen,
-  auf deren Änderung der Teil wartet (LH-FA-06.b), und seit wann. Gehört die Änderung nicht zu dieser Freigabe, ist
-  `ownChange` `false`, und NET nennt keine Angaben zu der anderen.
+  auf deren Änderung der Teil wartet (LH-FA-06.b); `since` ist der Zeitpunkt, zu dem NET diese Änderung aufgezeichnet
+  hat. Gehört die Änderung nicht zu dieser Freigabe, ist `ownChange` `false`, und NET nennt keine Angaben zu der
+  anderen.
 - Er enthält keine Adressen und keinen `externalKey`. Fremde Freigaben nennt er nicht.
 
 ### SPEC-109 — Anordnung einer Schutzmaßnahme
