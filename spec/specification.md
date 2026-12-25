@@ -595,16 +595,22 @@ keinen Zugang mehr gibt. Ist `inSync` wegen `undeclaredContent` falsch, nennt NE
   nicht. Steht ein Auftrag mit diesem Grund in `QUARANTINED`, gilt „`QUARANTINED`“.
 - **Nicht dauerhaft gespeichert:** Manche Ziele kehren mit einem Neustart zu einem gespeicherten Stand zurück. Ein
   Auftrag ist deshalb erst `VERIFIED`, wenn auch belegt ist, dass die Änderung einen Neustart übersteht
-  (`open-iam:SPEC-677` Nr. 4). Bis dahin wartet ein Entzug mit `NOT_PERSISTED`: Der Zugriff ist im Ziel entzogen, kann
-  mit einem Neustart aber zurückkehren. Er bleibt eine offene Exposition, und NET sagt beides. Der Adapter speichert
-  nicht selbst, wenn das fremde Änderungen mitspeichern würde; der Betreiber speichert den Stand im Ziel oder richtet
-  das Ziel so ein, dass es jede Änderung speichert. Danach beendet die BLF den Auftrag selbst; ist der Zugriff vorher
-  zurückgekehrt, sendet sie den Entzug erneut. `RESUME` und `DISCARD` gibt es für ihn nicht. Bleibt der Grund trotz
-  gespeicherten Stands bestehen, kann der Adapter den Beleg nicht führen, oder ihm fehlt der Nachweis dafür
-  (LH-FA-13.a, Schritt 1).
+  (`open-iam:SPEC-677` Nr. 4). Bis dahin wartet ein Entzug mit `NOT_PERSISTED`: Ein Lesen hat gezeigt, dass der Zugriff
+  im Ziel entzogen war, er kann mit einem Neustart aber zurückkehren. Er bleibt eine offene Exposition, und NET sagt
+  beides, auch dass er schon zurückgekehrt sein kann: Der Grund bleibt stehen, solange das Ziel nicht lesbar ist, der
+  Entzug erneut zu senden ist oder die Bindung gesperrt ist. Der Adapter speichert nicht selbst, wenn das fremde
+  Änderungen mitspeichern würde; der Betreiber speichert den Stand im Ziel oder richtet das Ziel so ein, dass es jede
+  Änderung speichert, nach der Prüfung in LH-FA-13.a, Schritt 1. Danach beendet die BLF den Auftrag selbst; ist der
+  Zugriff vorher zurückgekehrt, sendet sie den Entzug erneut, unter einer Sperre der Bindung erst nach deren Ende.
+  `RESUME` und `DISCARD` gibt es für ihn nicht. Bleibt der Grund trotz gespeicherten Stands bestehen, kann der Adapter
+  den Beleg nicht führen, oder ihm fehlt der Nachweis dafür (LH-FA-13.a, Schritt 1). Kehrt das Ziel auf anderem Weg zu
+  einem älteren Stand zurück, etwa durch eine Sicherung, deckt der Beleg das nicht ab; das zeigt erst ein Bestandslauf.
 - **Wieder offener Entzug:** Endet ein Aufruf erst spät mit unbekanntem Ausgang, kann ein schon verifizierter Entzug
   wieder geschuldet sein (`open-iam:SPEC-677` Nr. 9 a)). Die Ressource steht dann erneut in `bindingResources` mit
-  `openOnly`, und NET führt den Entzug wieder als offen.
+  `openOnly`, und NET führt den Entzug wieder als offen. Das unterbleibt, wenn die Instanz endet, bevor sie den Ausgang
+  speichert, wenn die BLF die Ressource nicht mehr führt oder wenn die Bindung stillgelegt ist. Wirkt der Aufruf dann
+  noch, zeigt es erst ein Bestandslauf, an einer stillgelegten Bindung keiner; dort gilt vor dem Nachweis des
+  Betreibers `lateEffectsExcluded` oder das Ende von `areaHeld` (LH-FA-10.a).
 - **Zu lange offen:** Ist ein Entzug nach `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht verifiziert, eskaliert NET
   (LH-FA-10), gleich in welchem Zustand sein Auftrag steht und auch ohne offenen Auftrag.
 - **`QUARANTINED`:** Die BLF wiederholt nicht mehr. NET eskaliert sofort und verlangt von einer berechtigten Person die
@@ -974,7 +980,9 @@ Begründung festgehalten hat (`SPEC-080`).
 - **Ende von `AFFECTS`:** Es endet nur durch eine neue Beurteilung, `HARMLESS` oder `GONE`. `GONE` setzt einen
   ausgewerteten Lauf in `COMPLETE` voraus, der das Objekt nicht mehr zeigt, obwohl die Bindung seine Klasse und seinen
   Teil noch liest; sonst den Nachweis des Betreibers, dass er das Ziel geprüft hat (LH-FA-10.a, „Nachweis des
-  Betreibers“). Danach ruhen die Erweiterungen weiter, bis eine andere Person nach LH-FA-13.a, Schritt 8 bestätigt.
+  Betreibers“). In beiden Fällen hat die beurteilende Person geprüft, dass das Objekt auch im gespeicherten Stand des
+  Ziels fehlt, soweit es einen führt. Danach ruhen die Erweiterungen weiter, bis eine andere Person nach LH-FA-13.a,
+  Schritt 8 bestätigt.
 
 **Was die Aussage nicht sagt:** Sie betrifft allein die Konfiguration im Verwaltungsbereich der Bindung. Sie belegt
 keine gemessene Erreichbarkeit, nichts über andere Bindungen oder Bereiche, nicht, dass eine Regel den gemeinten
@@ -1013,7 +1021,8 @@ betroffenem Objekt im Ziel ein Datensatz (`SPEC-091`), der den möglichen Zugrif
 
 **Nachweis des Betreibers:** Eine Person mit der Berechtigung `NET_EXPOSURE_CLEAR` hat das Ziel unabhängig vom Adapter
 geprüft und hält fest, wann und mit welchem Ergebnis: Das Objekt fehlt, oder es erlaubt nichts mehr, was nicht
-genehmigt ist. Eine zweite Person mit derselben Berechtigung bestätigt das.
+genehmigt ist. Das muss auch für den gespeicherten Stand gelten, zu dem das Ziel mit einem Neustart zurückkehrt, soweit
+es einen führt (`persistedChecked` in `SPEC-091`). Eine zweite Person mit derselben Berechtigung bestätigt das.
 
 - NET bietet ihn nur für die Ursache `NOT_MANAGED` an und für die Beurteilung `GONE`, wo LH-FA-09.c ihn verlangt; dort
   muss das Objekt fehlen. `NOT_MANAGED` umfasst alle Fälle, in denen die BLF das Ende nicht belegen kann (`SPEC-091`).
@@ -1028,6 +1037,11 @@ genehmigt ist. Eine zweite Person mit derselben Berechtigung bestätigt das.
   `checkedAt` eröffnet eine neue, etwa eine Vorlage nach LH-FA-09.b, ein offener Auftrag mit `FIELD_NOT_MANAGED`, eine
   verlorene Kennung oder ein danach begonnener Bestandslauf, der das Objekt zeigt. Gilt der Nachweis nicht mehr, wird
   die Ressource wie jede andere beurteilt.
+
+**Grenze:** Hat nicht die BLF, sondern jemand im Ziel den Zugriff beendet, etwa einen nicht deklarierten Inhalt oder ein
+nicht geführtes Objekt entfernt, belegen `inSync` und ein Bestandslauf nur den wirksamen Stand. Ob er gespeichert ist,
+sagt die BLF dazu nicht. NET weist bei jeder solchen Exposition darauf hin, dass die Änderung im Ziel auch zu speichern
+ist. Kehrt der Zugriff mit einem Neustart zurück, eröffnet der nächste Bestandslauf, der ihn zeigt, die Exposition neu.
 
 **Risikoentscheidung:** Zwei verschiedene Personen mit der Berechtigung `NET_RISK_ACCEPT` können eine offene Exposition
 für eine begrenzte Zeit tragen, höchstens `NET_RISK_DECISION_MAX_AGE` (`SPEC-097`). Die erste nennt Begründung und Ende,
@@ -1425,8 +1439,8 @@ Fehler-Code (§4). **Schritte:**
        1, „Teile und Leserecht“). Sonst ist die Regel `UNREADABLE`. Eine Anlage und jede andere Operation, für die der
        Connector die Teile bestimmen muss, weist er dann vor dem ersten Schreiben ab (`WRITE_LOCKED`). Der Consumer
        bindet nur einen Adapter ein, der `PTC-CT-14` für diese `connectorVersion`, die verwendete Konfiguration und jede
-       Klasse einer Bindung bestanden hat. Fehlt er, sperrt die BLF allein die Anlage (`SPEC-047`); ob der Adapter bei
-       anderen Operationen richtig verfährt, prüft sie nicht.
+       Klasse einer Bindung bestanden hat. Fehlt er, laufen in einer Klasse, deren Teile in einem Feld stehen, allein
+       Entzüge (`unguardedClasses`), in jeder anderen alles außer der Anlage (`SPEC-047`).
      - **Umgebungsabfrage:** Ohne Beleg liefert sie `UNREADABLE` statt Werten (`SPEC-002`). Die Umgebung gilt dann als
        nicht belegt.
      - **Eigene Prüfung:** Die Umgebungsabfrage gehört nicht zum Vertrag der BLF; kein Vertragsfall deckt sie ab. Das
@@ -1666,10 +1680,10 @@ Dabei kann Zugriff im Ziel bestehen bleiben.
   gleich in welchem Zustand sein Auftrag steht; einen in `QUARANTINED` oder einen, der auf ein nicht gesichertes Ziel
   oder auf das dauerhafte Speichern wartet, würde die BLF trotzdem verwerfen, ebenso eine zurückgehaltene Entfernung,
   die immer Zugriff öffnet (`open-iam:SPEC-675` Nr. 7 f)).
-- **Adapter noch brauchbar:** Ist das Ziel dauerhaft weg oder wartet ein Entzug ohne Ende hinter einem Aufruf mit
-  ungeklärtem Ausgang, nimmt der Betreiber die Zuordnung der Zugangsdaten dieser Bindung zurück (`open-iam:SPEC-357` Nr.
-  2 b)). Danach nennt `connectorCode` `BINDING_VIOLATION`, und kein Entzug gilt mehr als ausführbar. Das geht vor und
-  nach der Sperre.
+- **Adapter noch brauchbar:** Ist das Ziel dauerhaft weg, wartet ein Entzug ohne Ende hinter einem Aufruf mit
+  ungeklärtem Ausgang oder kann der Adapter das dauerhafte Speichern nie belegen, nimmt der Betreiber die Zuordnung der
+  Zugangsdaten dieser Bindung zurück (`open-iam:SPEC-357` Nr. 2 b)). Danach nennt `connectorCode` `BINDING_VIOLATION`,
+  und kein Entzug gilt mehr als ausführbar. Das geht vor und nach der Sperre.
 - **Behebbarer Grund:** NET zeigt den Grund und weist darauf hin, dass die Entzüge nach seiner Behebung noch laufen
   können. Dazu wird die Sperre durch eine neue Freigabe aufgehoben, und wartende Entzüge in `QUARANTINED` werden mit
   `RESUME` fortgesetzt. Beide Personen bestätigen ausdrücklich, dass der Grund nicht zu beheben ist, nach einer
@@ -2764,6 +2778,7 @@ CauseKind = REMOVAL_OPEN | DERIVATION_PENDING | ISOLATION_MISSING | IDENTITY_LOS
           | UNEXPLAINED | FOREIGN_OBJECT | NOT_MANAGED
 TargetClearance {
   result: ABSENT | NOTHING_UNAPPROVED, checkedAt: Instant, lateEffectsExcluded: Boolean,
+  persistedChecked: Boolean,
   statedBy: PrincipalRef, statedAt: Instant, confirmedBy: PrincipalRef?, confirmedAt: Instant?
 }
 RiskDecision {
@@ -2808,6 +2823,8 @@ RiskDecision {
   Beurteilung `AFFECTS`. Eine Prüfung ohne neuen Umstand ändert ihn nicht.
 - `clearance` und `risk` gelten erst mit `confirmedBy`; beide Personen sind verschieden, sonst `FOUR_EYES_VIOLATION`
   (LH-FA-13.a, „Zwei Personen“). `checkedAt` liegt nach `raisedAt` jeder Ursache.
+- `persistedChecked` sagt, dass die Prüfung auch den gespeicherten Stand des Ziels umfasst oder das Ziel keinen führt,
+  der abweichen kann. Ohne `true` nimmt NET den Nachweis nicht an.
 - `until` liegt höchstens `NET_RISK_DECISION_MAX_AGE` nach `confirmedAt` der Risikoentscheidung.
 - Eine verfallene oder zurückgenommene Risikoentscheidung entfernt NET. Der Auditnachweis der Entscheidung nennt in
   `facts` ihr Ende und die gezeigten Ursachen, in `versions` die Freigaben.
