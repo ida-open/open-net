@@ -877,18 +877,24 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
    ist.
 5. **Geordneter Ort.** Dort zeichnet NET je Stufe nur einen erlaubenden Bedarf auf, der etwas anlegt oder hinzufügt, und
    erst, wenn an diesem Ort jede frühere Änderung **abgeschlossen** ist, auch die anderer Freigaben. Abgeschlossen ist
-   sie, wenn sie verifiziert ist oder für ihre Ressource ein Nachweis des Betreibers gilt (LH-FA-10.a). `DISCARD`
-   allein schließt nichts ab.
+   sie, wenn sie verifiziert ist oder für ihre Ressource ein Nachweis des Betreibers gilt (LH-FA-10.a). `DISCARD` allein
+   schließt nichts ab. Ein `RESTORE` ist auch abgeschlossen, wenn die Entscheidung verfallen oder beantwortet ist und an
+   der Ressource weder ein Auftrag noch ein Aufruf offen ist.
    - **Ohne Warten:** Entzüge, Verengungen, Schutzmaßnahmen und Bedarfe ohne erlaubende Inhalte warten auf nichts, auch
      der Ersatz nach LH-FA-05.a, „Entfernen, das Zugriff öffnet“. Für sie gelten auch die Schritte 6 und 7 nicht.
    - **Entscheidung einer Person:** Die Aufhebung einer Schutzmaßnahme, `RESTORE` (LH-FA-09.b) und eine genehmigte
      Öffnung (LH-FA-05.a) wirken sofort, wie ihr Abschnitt es sagt; auch für sie gelten die Schritte 6 und 7 nicht. Sie
      stellen nur her, was geltende Freigaben decken oder die Genehmigung nennt, und können nötig sein, damit eine
      stehende Änderung abschließt. Neben ihnen kann deshalb eine weitere Erweiterung unterwegs sein. Bis sie
-     abgeschlossen sind, zeichnet NET an diesem Ort keinen weiteren erlaubenden Bedarf auf.
+     abgeschlossen sind, zeichnet NET an diesem Ort keinen weiteren erlaubenden Bedarf auf, außer den Bedarfen, die eine
+     aufgehobene Schutzmaßnahme ersetzt hatte; sie gehören zur Aufhebung und folgen sofort. NET prüft vor der
+     Entscheidung auch hier nach Schritt 6 und zeigt der Person ein Scheitern, hält sie aber nicht auf.
    - **Reihenfolge:** Begrenzende Bedarfe nach Schritt 3 kommen zuerst, sonst zählt der Zeitpunkt, zu dem der Antrag der
-     Freigabe wirksam wurde (`requestId` in `SPEC-065`), bei gleichem ihre Kennung. Einen Bedarf mit `CHANGE_NOT_SAFE`
-     überspringt NET.
+     Freigabe wirksam wurde (`closedAt` in `SPEC-064`), bei mehreren Freigaben der früheste und bei gleichem die Kennung
+     der Freigabe. Einen Bedarf mit `CHANGE_NOT_SAFE` überspringt NET.
+   - **Unter einer Schutzmaßnahme:** Ein Bedarf, den nur eine geltende Schutzmaßnahme aufhält, belegt den Ort nicht,
+     solange an seiner Ressource kein Aufruf ungeklärt ist. Die BLF führt ihn erst nach der Aufhebung aus
+     (`open-iam:SPEC-676` Nr. 3).
    - **Stillstand:** Bleibt eine Änderung stehen, etwa in `QUARANTINED`, warten an diesem Ort alle weiteren
      Erweiterungen; andere Orte sind nicht betroffen. NET eskaliert die stehende Änderung, wenn sie nach
      `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht abgeschlossen ist, und nennt die Zahl der wartenden. Planmäßiges
@@ -896,8 +902,9 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
 6. **Prüfen.** Vor jeder Stufe prüft NET, dass kein Zustand während der Stufe mehr erlaubt, als der Bestand schon
    erlaubt oder geltende Freigaben decken. An einem additiven Ort genügt es, dass jeder neue Inhalt gedeckt ist. An
    einem geordneten prüft NET den Zustand mit dem neuen Bedarf nach der nachgewiesenen Semantik des Adapters, einmal mit
-   den geltenden Schutzmaßnahmen und einmal so, als wären alle aufgehoben. Ist die Semantik nicht bekannt, gilt die
-   Prüfung als gescheitert.
+   den geltenden Schutzmaßnahmen und einmal so, als wären alle aufgehoben. Eine verlangte Regel, die im Ziel fehlt oder
+   noch nicht verifiziert ist, zählt dabei als vorhanden. Ist die Semantik nicht bekannt, gilt die Prüfung als
+   gescheitert.
 7. **Nicht sicher ausführbar.** Scheitert die Prüfung, zeichnet NET von dieser Stufe nur die Entzüge auf und meldet die
    übrigen Bedarfe mit `CHANGE_NOT_SAFE` (`SPEC-119`). Die Genehmigung bleibt bestehen. Beim Nachholen (`SPEC-047`)
    prüft NET erneut; ohne bestandene Prüfung zeichnet es sie auch dann nicht auf.
@@ -1542,6 +1549,15 @@ den Daten steht.
    Konfiguration oder Umsetzung entstanden sein können (`open-iam:SPEC-675` Nr. 3 b)). Dann beginnt für sie auch kein
    Bestandslauf. Ist im Ziel geprüft, dass kein solches Objekt besteht, legt eine berechtigte Person die Bindung
    unverändert neu vor, und eine andere gibt sie frei. Erst danach zählt ein Bestandslauf für Schritt 5.
+
+**Gesperrter Mandant:** Sperrt der Betreiber einen Mandanten, ruhen in der BLF alle seine Aufträge, auch Entzüge
+(`open-iam:SPEC-301` Nr. 6 a)). NET kann seine Daten dann nicht lesen. Der Vergleich nach Schritt 3 folgt nach dem
+Aufheben der Sperre; bis zu seinem Ende bleibt `NET_START_CHECK` bestehen.
+
+**Gelöschter Mandant:** Die BLF entfernt die Datensätze eines gelöschten Mandanten aus der Datenhaltung, nicht aber die
+Einträge im Protokoll von NET. NET entfernt sie, sobald der Löschlauf beendet ist, wiederholt das bis zum Erfolg und
+überträgt für ihn nichts mehr. Wie NET vom Ende des Löschlaufs erfährt, sagt der Vertrag nicht (`SPEC-122`). Bis dahin
+entfernt der Betreiber die Einträge, wenn die BLF den Mandanten als `DELETED` führt.
 
 **Komplexität:** linear in der Zahl der Einträge innerhalb der Aufbewahrungsfrist, **Fehlermodi:** Ist das Protokoll
 nicht lesbar, läuft die Initialisierung weiter, und NET meldet den Zustand. Bestätigen lässt sich ein Mandant nur mit
@@ -2308,6 +2324,10 @@ NarrowingEntry {
 - `entryId` vergibt NET einmalig. Allein daran erkennt es, ob ein Eintrag bekannt ist; Versionen von Objekten taugen
   dafür nicht, weil sie nach einem Restore erneut vergeben werden.
 - `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht.
+- `installationId`, `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen
+  `[A-Za-z0-9_-]`, wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle oder Regel mit einer anderen
+  Kennung schon beim Anlegen mit `SCHEMA_VALIDATION_FAILED` ab. Bei einer Grenze ist `objectId` ihre `limitsId`
+  (`SPEC-052`), bei der Genehmigungspolitik die Kennung des Mandanten.
 - `objectId` ist die Kennung des verengten Objekts, bei `BINDING` die `bindingId`, auch wenn ein fremdes Objekt in ihr
   als `AFFECTS` beurteilt wurde (LH-FA-09.c, `effect = NARROWED`), bei `PROTECTIVE_MEASURE` die Kennung der Anordnung
   (LH-FA-04.a), die nichts über die Ressource verrät.
@@ -2322,7 +2342,8 @@ NarrowingEntry {
 - Der Eintrag enthält weder Netzwerkdaten noch Angaben zu Personen (LH-QA-09).
 - Die Datenhaltung führt zusätzlich, ob der Eintrag übertragen und eine Sperre oder Stilllegung vollzogen ist, bei einer
   Stilllegung auch, ob sie mit Rest erfolgt (LH-FA-11.a, Schritt 1). Das Protokoll wird nur ergänzt; Einträge entfallen
-  allein nach Ablauf der Aufbewahrungsfrist, die der Betreiber festlegt.
+  nach Ablauf der Aufbewahrungsfrist, die der Betreiber festlegt, oder mit dem Mandanten (LH-FA-11.a, „Gelöschter
+  Mandant“).
 
 ### SPEC-037 — Ursachen für das Zurückhalten
 
@@ -2708,11 +2729,13 @@ liegen zwischen 0 und 255.
 
 ```text
 CommunicationLimits {
-  tenantId: TenantId, environment: Text?, anyAddress: Boolean, anyPort: Boolean, anyProtocol: Boolean,
-  maxPortsPerRange: Int, maxSinglePorts: Int, minPrefixIpv4: Int, minPrefixIpv6: Int, followMembers: Boolean, version: Long
+  limitsId: UUID, tenantId: TenantId, environment: Text?, anyAddress: Boolean, anyPort: Boolean, anyProtocol: Boolean,
+  maxPortsPerRange: Int, maxSinglePorts: Int, minPrefixIpv4: Int, minPrefixIpv6: Int, followMembers: Boolean,
+  version: Long
 }
 ```
 
+- `limitsId` vergibt NET mit der ersten Fassung einer Umgebung; jede weitere behält sie.
 - Ohne eine geltende Fassung ist keine weite Angabe zulässig: keine beliebige Adresse, kein beliebiger Port, kein
   beliebiges Protokoll, `maxPortsPerRange = 1`, `maxSinglePorts` gleich `NET_SINGLE_PORT_LIMIT` (`SPEC-077`),
   `minPrefixIpv4 = 32`, `minPrefixIpv6 = 128` und `followMembers = false`.
@@ -2776,7 +2799,7 @@ ApprovalRequest {
   requestId: UUID, tenantId: TenantId, subject: ApprovalSubject, purpose: Text, responsible: Text,
   requestedBy: PrincipalRef?, contributors: Set<PrincipalRef>, openedAt: Instant, presentation: Presentation,
   decisions: List<ApprovalDecision>, state: OPEN | APPROVED | REJECTED | WITHDRAWN | EXPIRED | SUPERSEDED | INVALID,
-  closedWith: ErrorCode?, version: Long
+  closedAt: Instant?, closedWith: ErrorCode?, version: Long
 }
 ApprovalSubject = PERMISSION { permissionId: UUID, version: Long } | RECERTIFICATION { permissionId: UUID }
                 | RULE { objectId: Text, version: Long } | SOURCE { sourceId: Text, version: Long }
@@ -2802,7 +2825,8 @@ ApprovalDecision {
   folgen daraus nicht.
 - `content` ist die vollständige Vorlage in fester Schreibweise. `baseVersion` ist die geltende Version, mit der sie
   verglichen hat; bei etwas Neuem fehlt sie.
-- `reason` ist bei `REJECT` Pflicht. `closedWith` steht nur bei `INVALID`.
+- `reason` ist bei `REJECT` Pflicht. `closedAt` ist der Zeitpunkt der Transaktion, die den Antrag schließt, bei
+  `APPROVED` also der des Wirksamwerdens, auch ohne genehmigende Person. `closedWith` steht nur bei `INVALID`.
 - `SUPERSEDED` ist ein Antrag, dessen Freigabe geendet hat. Ein geschlossener Antrag öffnet nicht wieder; eine
   Entscheidung darüber scheitert mit `APPROVAL_REQUEST_CLOSED`.
 - Vorlage und Entscheidungen bleiben nach dem Schließen erhalten. Der Zugriff darauf und ihre Aufbewahrung richten sich
@@ -3108,9 +3132,10 @@ MeasurePart { measureId: UUID, desired: DesiredState }
 - `effectPossible` sagt, dass ein noch nicht verifizierter erlaubender Bedarf schon ganz oder zum Teil wirken kann. NET
   setzt es, wenn eine Lesung an seiner Ressource einen erweiternden Auftrag mit `attempts` über 0 oder mit
   `NOT_PERSISTED` zeigt, gleich in welchem Zustand, und wenn es einen erlaubenden Bedarf an dieser Ressource ersetzt,
-  ändert oder verwirft, ob verifiziert oder nicht. Löst eine andere Änderung an der Ressource eine neue Sollversion aus,
-  setzt es das Feld auch an jedem dort schon verifizierten erlaubenden Bedarf. Es bleibt bei `RESUME`, `DISCARD` und
-  einer neuen Sollversion bestehen und entfällt erst, wenn eine spätere Lesung die Ressource mit `inSync` zeigt.
+  ändert oder verwirft, der verifiziert war, das Feld selbst trug oder dessen Auftrag NET nicht mit `attempts` 0 gelesen
+  hat. Löst eine andere Änderung an der Ressource eine neue Sollversion aus, setzt es das Feld auch an jedem dort schon
+  verifizierten erlaubenden Bedarf. Es bleibt bei `RESUME`, `DISCARD` und einer neuen Sollversion bestehen und entfällt
+  erst, wenn eine spätere Lesung die Ressource mit `inSync` zeigt.
 - `lockSeenAt` ist der Beginn der ersten Lesung, die an seiner Ressource eine Schreibsperre gezeigt hat, und entfällt
   mit der ersten, die keine mehr zeigt. Alle Bedarfe einer Ressource tragen denselben Wert; ein neuer übernimmt ihn,
   auch von einem Bedarf, der in derselben Transaktion entfällt. Hat die Ressource keinen Bedarf mehr, eskaliert der
@@ -3314,6 +3339,7 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
 | `SPEC-120` | Eine Ausnahme der Rückfrage zur Freigabe (`ReleaseCheck`) führt nach `RETRYABLE`, ohne eine lesende Wiederholung zu verbrauchen, nie nach `QUARANTINED` | LH-FA-06.a, Schritt 2; LH-FA-04.c | NET verneint nicht; ein Auftrag in `QUARANTINED` eskaliert und verlangt `RESUME` |
 | `SPEC-121` | Ergebnisse je Operation eines Auftrags lesen (`results` in `OrderSummary`; bisher nur in der Antwort auf `RESUME` und `DISCARD`) | LH-FA-05.b, Schritt 2 | NET zeigt die Teilwirkung eines Auftrags als möglich, nicht als belegt |
+| `SPEC-122` | Meldung an eine externe Fachdomäne über Beginn und Ende des Löschlaufs eines Mandanten; `TenantErasureParticipant` gilt nur für Tabellen der Installation (`open-iam:SPEC-440` Nr. 6 m)) | LH-FA-11.a, „Gelöschter Mandant“ | Der Betreiber entfernt die Einträge des Protokolls |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
