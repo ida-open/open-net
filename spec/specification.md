@@ -786,7 +786,8 @@ ganz oder zum Teil schon wirken kann. Wird die Freigabe beendet, gilt das ebenso
 **Komplexität:** linear in der Zahl der Teile und ihrer Ressourcen, **Fehlermodi:** Ist die BLF nicht erreichbar, sind
 alle Teile mit Bedarf `UNKNOWN`. NET zeigt den Zeitpunkt der letzten Lesung.
 
-**Grenze:** Der Stand beschreibt die Konfiguration im Ziel, nicht die Erreichbarkeit. Weil `inSync` für eine ganze
+**Grenze:** Der Stand beschreibt die Konfiguration im Ziel. Daneben stehen die Isolationsaussage je Teil und die Zusage
+zu bestehenden Verbindungen; die Erreichbarkeit misst NET nicht (LH-FA-07.a). Weil `inSync` für eine ganze
 Ressource gilt, kann ein Teil als ausstehend erscheinen, obwohl nur der Inhalt einer anderen Freigabe an derselben
 Ressource fehlt. NET nennt dann die Ressource als gemeinsam genutzt.
 
@@ -846,10 +847,10 @@ Stufen, die NET nacheinander aufzeichnet, oder eine Abweisung.
 
 Das Verfahren gilt für jede Aufzeichnung, die etwas ändert, auch beim Nachholen (`SPEC-047`), nach einer Stufe und wenn
 nur eine Ressource betroffen ist. Ein **Durchsetzungsort** ist ein Teil einer Bindung, etwa ein Namespace oder ein
-Gerät. Er ist **additiv**, wenn sich seine Regeln nach der nachgewiesenen Semantik des Adapters nur addieren, sonst
-**geordnet**, etwa bei Prioritäten. Ableitungen, die denselben geordneten Ort oder dieselbe Seite desselben
-Netzwerkobjekts berühren, führt NET nacheinander aus, auch wenn sie zu verschiedenen Freigaben gehören. Zum Bestand
-zählt alles, was dort noch wirken kann, auch ein nicht verifizierter Entzug.
+Gerät. Er ist **additiv**, wenn die geltende Fassung `COMBINATION_ADDITIVE` und nicht `COMBINATION_PRIORITY` verlangt
+(`SPEC-003`, „Immer verlangt“), sonst **geordnet**. Ableitungen, die denselben geordneten Ort oder dieselbe Seite
+desselben Netzwerkobjekts berühren, führt NET nacheinander aus, auch wenn sie zu verschiedenen Freigaben gehören. Zum
+Bestand zählt alles, was dort noch wirken kann, auch ein nicht verifizierter Entzug.
 
 Die BLF ordnet Aufträge nur innerhalb einer Ressource. Eine Reihenfolge zwischen Ressourcen entsteht allein dadurch,
 dass NET einen Bedarf erst aufzeichnet oder entfallen lässt, wenn die Ressourcen verifiziert sind, von denen er abhängt.
@@ -922,6 +923,95 @@ einer geänderten Zuordnung gibt es keine Vorlage; NET zeigt den Ausfall dann am
 **Komplexität:** je Stufe an einem additiven Ort linear in der Zahl der geänderten Bedarfe, an einem geordneten in der
 Zahl der Regeln dort, **Fehlermodi:** Bleibt eine Stufe stehen, beginnt keine, die von ihr abhängt. Behaltene Regeln
 wirken weiter, weil sie gedeckt sind; der Umsetzungsstand nennt, worauf er wartet.
+
+### LH-FA-07.a — Umsetzung als Regel im Ziel
+
+**Eingabe:** ein aufgelöster Teil einer Berechtigung (LH-FA-02.b, Schritt 7), die geltende Zielabbildung (LH-FA-03) und
+die geltende Fassung der Bindung. **Ausgabe:** die Bedarfe für die Regeln, die den Teil umsetzen, oder eine Abweisung.
+**Schritte:**
+
+1. **Umfang bestimmen.** Was NET in einer Bindung verwaltet, nennt allein deren geltende Fassung: die Teile des
+   Verwaltungsbereichs, die Klassen mit ihren freigegebenen Operationen und die verlangten Fähigkeiten (`SPEC-003`). NET
+   zeigt dazu je Klasse, welche Operationen ausführbar sind und ob der Entzug gesichert ist (`SPEC-047`). Eine Klasse,
+   in der eine Operation freigegeben ist, muss in `ruleClasses` des Netzwerkprofils stehen (`SPEC-001`), sonst weist NET
+   die Vorlage der Bindung mit `CAPABILITY_NOT_DECLARED` ab.
+2. **Abbilden.** Die Zielabbildung bestimmt aus dem Teil die Klasse, die Ressource und ihre Inhalte. Eine Regel erlaubt
+   genau eine Richtung an einer Seite. Die Abbildung ist nur zulässig, wenn jede dieser Bedingungen gilt:
+   - **Genau:** Die Regeln erlauben zusammen genau die Kommunikation des Teils, mit Richtung, Adressfamilie, Protokoll
+     und Ports. Eine Form, die das Ziel nicht kennt, wird nicht durch eine weitere ersetzt.
+   - **Trennbar:** Teilen sich Bedarfe eine Ressource, erlaubt die Regel genau die Summe ihrer Inhalte, auch nachdem
+     einer davon entfallen ist. Vereinigt das Ziel Quellen und Ports je für sich, dürfen zwei Bedarfe mit verschiedenen
+     Quellen und verschiedenen Ports deshalb nicht in dieselbe Regel; sie erlaubte sonst auch die gemischten Paare.
+   - **Stabil:** Derselbe Teil ergibt mit derselben Fassung der Abbildung dieselbe `ResourceRef`. Was in `keyFields`
+     steht und was bestimmt, für wen die Regel gilt, geht in den `externalKey` ein; ein anderer Wert ist eine andere
+     Ressource (LH-FA-13.a, Schritt 3).
+   - **Benannt:** Jeder erlaubende Inhalt steht in einem Feld oder Mitglied, das die Klasse als erlaubend deklariert.
+
+   Gibt es für den Teil keine Klasse, etwa weil das Ziel nur eine Richtung verwaltet, oder ist eine Bedingung verletzt,
+   gilt `RULE_NOT_MAPPABLE` (`SPEC-123`), und der Teil begründet keinen Bedarf.
+3. **Prüfen.** Für jeden Bedarf gilt die Prüfung nach LH-FA-13.a, Schritt 6. Eine Regel außerhalb des freigegebenen
+   Umfangs wird damit nicht aufgezeichnet, und es folgt kein Schreibzugriff. Die BLF prüft vor jedem Schreiben erneut,
+   dass jeder betroffene Teil zur Bindung gehört.
+4. **Einrichten und lesen.** NET zeichnet die Bedarfe nach LH-FA-06.b auf. Eingerichtet ist eine Regel erst, wenn eine
+   Lesung sie bestätigt hat (LH-FA-05.b).
+
+**Ändern:** Steht die Änderung in einem Feld, das die Klasse mit einer ausführbaren Operation ändern kann, ändert NET
+die Regel. Sonst entsteht eine neue neben der bisherigen, und diese entfällt nach LH-FA-06.b.
+
+**Semantik des Ziels:** NET stützt sich allein auf Eigenschaften, die für die Bindung nachgewiesen sind (`SPEC-004`).
+Der Wert im Netzwerkprofil genügt nicht.
+
+| Eigenschaft | Nachgewiesen durch | Ohne Nachweis |
+| --- | --- | --- |
+| Operationen | `unprovenOperations` nennt sie nicht (`SPEC-047`) | Keine Erweiterung in dieser Klasse |
+| Isolation | `ISOLATION_DEFAULT_DENY` | Keine Isolationsaussage; NET zeigt den Bereich als nicht nachweislich isoliert. Verlangt die Bindung sie, wird sie nicht freigegeben |
+| Regelkombination | `COMBINATION_ADDITIVE`, `COMBINATION_PRIORITY` | Keine Freigabe der Bindung (`SPEC-003`, „Immer verlangt“) |
+| Rückverkehr | `RETURN_TRAFFIC_STATEFUL` | Ein Bedarf mit `expectsReply = true` wird abgewiesen (LH-FA-02.b) |
+| Bestehende Verbindungen | `CONNECTION_TERMINATION` | Keine Zusage, dass ein Entzug sie beendet |
+
+Verlangt eine Bindung die Isolation ohne Nachweis, streicht NET die Fähigkeit nicht selbst. Eine berechtigte Person kann
+die Bindung ohne sie vorlegen; die freigebende Person sieht dann, dass es für sie keine Isolationsaussage gibt.
+
+**Drei getrennte Aussagen:** NET leitet keine aus einer anderen ab und zeigt sie nebeneinander.
+
+| Aussage | Inhalt | Beleg |
+| --- | --- | --- |
+| Konfiguration verifiziert | Die verwalteten Regeln stehen im Ziel wie verlangt | Lesung der BLF (LH-FA-05.b) |
+| Wirkung nachgewiesen | Was die Regeln nicht erlauben, sperrt das Ziel | Isolationsaussage zum Durchsetzungsort (LH-FA-09.c), an jedem Teil als `isolation` (`SPEC-117`) |
+| Erreichbarkeit gemessen | Eine Verbindung kam zustande oder nicht | NET misst nicht und nimmt keine Messung entgegen. Es sagt das bei jedem Umsetzungsstand |
+
+Auch die nachgewiesene Wirkung ist keine Messung an der einzelnen Regel. Sie folgt aus Nachweisen des Adapters für diese
+Umgebung und dem gelesenen Bestand. Erlaubt eine fremde Regel weiteren Verkehr, bleibt die Konfiguration der eigenen
+Regel verifiziert, die Wirkung aber nicht nachgewiesen.
+
+**Bestehende Verbindungen:** Ein verifizierter Entzug sagt, dass die Regel fehlt oder enger ist. Dass bestehende
+Verbindungen enden, sagt NET nur zu, wenn beim Lesen des Endes alle Bedingungen gelten:
+
+- Die geltende Fassung verlangt `CONNECTION_TERMINATION`, und der Nachweis dafür gilt.
+- Die Umgebung ist belegt (LH-FA-13.a, Schritt 7).
+- Das Ende ist durch die BLF belegt, nicht durch einen Nachweis des Betreibers (LH-FA-10.a).
+
+NET hält das Ergebnis je Bedarf fest (`terminationPromised` in `SPEC-107`) und zeigt es am Umsetzungsstand. Vor einem
+Widerruf, einer Verengung und einem Notfallentzug nennt es der entscheidenden Person jede Bindung ohne diese Zusage und
+sagt, dass bestehende Verbindungen dort weiterlaufen können. Die Exposition endet trotzdem mit dem verifizierten Entzug:
+Sie betrifft die Regel. Die Zusage gilt nur für Verbindungen, die keine andere Regel mehr erlaubt, und nur an diesem
+Durchsetzungsort.
+
+**Verlust einer Voraussetzung:** Weicht die Zielumgebung ab, läuft ein Nachweis ab oder wird in einer Bindung, die
+Isolation verlangt, ein fremdes Objekt als `AFFECTS` beurteilt, nimmt NET die Isolationsaussage zurück und hält
+Erweiterungen der Bindung zurück, bis eine andere Person die erneute Eignungsprüfung bestätigt (LH-FA-13.a, Schritte 7
+und 8). Entzüge laufen weiter. Bestehende Regeln bleiben im Ziel, weil ihr Entfernen eine Entscheidung über die Freigabe
+wäre.
+
+**Komplexität:** linear in der Zahl der Regeln, die der Teil ergibt, **Fehlermodi:** Ein abgewiesener Teil lässt andere
+Teile derselben Freigabe unberührt; der Umsetzungsstand nennt seinen Code.
+
+**Grenzen:**
+
+- Die Form der Zielabbildung legt diese Spezifikation noch nicht fest. Schritt 2 sagt, was jede erfüllen muss. Ob eine
+  Abbildung genau ist, kann NET nur an den Eigenschaften prüfen, die Netzwerkprofil und Klassen nennen.
+- Routing, NAT, Load Balancing, TLS-Terminierung und Gateways verwaltet NET nicht. Übersetzt ein Gerät auf dem Weg
+  Adressen, gilt die Regel für die Adressen am Durchsetzungsort (`addressSpace` in `SPEC-049`).
 
 ### LH-FA-08.a — Umgang mit Fremdbestand
 
@@ -1389,7 +1479,7 @@ Nachweis (`SPEC-093`). **Schritte:**
 | Ableitung | Versionen der Freigaben, Regeln, Prioritäten und Zielabbildungen, Bindung mit Fassung, die erfassten und entfallenen Bedarfe, bei entfallenen mit ihrer Ressource |
 | Erfassung | nach dem Commit: Ressourcen und Aufträge aus `RecordResult` (`open-iam:SPEC-676` Nr. 1) |
 | Ausführung | Ereignisse der BLF zu Auftrag und Ressource (`open-iam:SPEC-679` Nr. 2) |
-| Ergebnis | Ressource, Sollversion und Ergebnisart: verifiziert, in Quarantäne, verworfen oder unbekannt |
+| Ergebnis | Ressource, Sollversion und Ergebnisart: verifiziert, in Quarantäne, verworfen oder unbekannt; bei einem Entzug auch, ob das Ende bestehender Verbindungen zugesagt ist (LH-FA-07.a) |
 
 NET führt zu jedem Bedarf seine Ressource (`SPEC-107`). Fehlt die Angabe nach einem Abbruch, holt NET sie samt dem
 Nachweis der Erfassung aus `ResourceView` nach, das die lebenden Bedarfe jeder Ressource nennt, spätestens bevor es den
@@ -1579,6 +1669,73 @@ von der Datenhaltung sichern. Einen nicht angegebenen Restore erkennt NET nur, w
 übertragen wurde und das Protokoll nicht mit zurückgesetzt ist. Jede Installation braucht einen eigenen Speicher für ihr
 Protokoll, auch eine Testinstallation aus einer Kopie der Datenhaltung. Die Aufbewahrungsfrist muss länger sein als das
 Alter jeder Sicherung, die noch eingespielt werden kann.
+
+### LH-FA-12.a — Zusammensetzen einer Installation
+
+**Eingabe:** die Bausteine, die die Anwendung verbindet. **Ausgabe:** eine betriebsbereite Installation oder ein Fehler
+der Initialisierung, der das fehlende Teil nennt. **Schritte:**
+
+1. **Verbinden.** Die Anwendung verbindet BLF-Kern, `blf-provisioning`, Datenhaltung, Open NET und die Adapter der Ziele
+   (LH-FA-13.a, Schritt 1). NET liefert dafür Bausteine und sucht selbst nichts im Klassenpfad. Was NET braucht und was
+   es für die BLF umsetzt, nennt `SPEC-124`. Die Umsetzungen gibt NET nur zusammen heraus, damit keine einzeln
+   vergessen wird. Ein Modul von Open IAM ist nicht darunter.
+2. **Melden.** NET nimmt als `InitializationParticipant` an der Initialisierung teil (`open-iam:SPEC-428` Nr. 1) und
+   nennt in `requiredPorts` jeden verlangten Baustein aus `SPEC-124`. Fehlt einer, beendet die BLF die Initialisierung
+   mit `PORT_NOT_CONFIGURED` und seinem Namen.
+3. **Version prüfen.** In `validateConfiguration` vergleicht NET die Version, die `blf-provisioning-api` und `blf-api`
+   im Klassenpfad angeben (`open-iam:SPEC-062`), mit der Spanne, gegen die dieses Release von NET geprüft ist. Liegt
+   eine außerhalb oder fehlt die Angabe, scheitert die Initialisierung mit `PORT_NOT_CONFIGURED` und der `artifactId`.
+   Die BLF prüft das für fremde Module nicht selbst (`open-iam:SPEC-428` Nr. 10).
+4. **Einstellungen prüfen.** Ebenfalls dort prüft NET `installationId` (`SPEC-033`) und die Betriebsstelle der
+   Installation (LH-FA-10.b). Fehlt eine Angabe oder ist sie ungültig, scheitert die Initialisierung mit
+   `INSTALLATION_CONFIGURATION_INVALID` und ihrem Namen.
+5. **Beginnen.** Erst mit dem Startsignal nach `READY` nimmt NET Arbeit auf. Bis dahin weist die BLF jeden Zugriff auf
+   die Datensätze von NET ab.
+
+**Nicht betriebsbereit:** Nach einem Fehler steht die Installation nicht auf `READY`; kein Aufruf wird bedient, und kein
+Auftrag läuft. NET ersetzt einen fehlenden Baustein nicht und läuft nicht mit verringertem Umfang. Zwei Fälle beenden
+die Initialisierung nicht:
+
+- **Kein Adapter** für einen Zieltyp: Seine Bindungen schreiben nicht, die übrigen arbeiten (LH-FA-13.a, Schritt 2).
+- **Fehlende Zusage aus Abschnitt 6:** Ihre Folge steht dort unter „Bis dahin“.
+
+**Ohne Open IAM:** Wer handelt, sagt der Sicherheitskontext der BLF, und was die Person darf, entscheidet deren
+Autorisierung. Ob zwei Principals dieselbe Person sind, lässt sich ohne Identitätsverwaltung nicht erkennen (LH-FA-13.a,
+„Zwei Personen“). NET sagt das bei jeder Genehmigung, die mehrere Personen verlangt.
+
+**Mit Open IAM in einer Installation:** Beide teilen sich BLF-Kern, `blf-provisioning`, Datenhaltung, Mandanten und
+Audit. Getrennt bleiben Datensätze, Bindungen, Aufträge, Restore-Sperren und Zurückhaltungen, weil die BLF sie je
+Fachdomäne führt; NET trägt `net`.
+
+- **Unabhängig:** Eine Störung an einem Ziel, eine gesperrte Bindung oder eine ausstehende Freigabe der einen Fachdomäne
+  hält die andere nicht auf.
+- **Gemeinsam betroffen:** Die Initialisierung gilt für alles zusammen. Ein fehlender Baustein von NET verhindert auch
+  den Betrieb von IAM und umgekehrt. Ebenso wirken Sperre und Löschung eines Mandanten auf beide. Zwei Bindungen mit
+  sich überschneidendem Verwaltungsbereich weist die BLF auch zwischen den Fachdomänen ab.
+- **Version:** Beide laufen mit derselben Version der BLF. Sie muss in der Spanne von NET und in der von IAM liegen.
+- **Fachliche Kopplung:** NET liest keine Daten von IAM und ruft kein IAM-Modul auf. Soll eine Angabe aus IAM wirken,
+  bringt die Anwendung sie über einen Vertrag von NET ein: Zugehörigkeiten als Quelle (`SPEC-050`), Anträge und
+  Widerrufe über die Anwendungsports mit einem berechtigten Principal. Es gelten dieselben Prüfungen wie ohne IAM.
+- **Kein stiller Durchgriff:** Verliert eine Person in IAM ihre Rechte, kann sie in NET nicht mehr entscheiden. Schon
+  erteilte Freigaben bleiben. Sollen sie enden, veranlasst die Anwendung das ausdrücklich.
+
+**Mehrere Prozesse:** Alle Prozesse an derselben Datenhaltung verwenden dieselbe Komposition. Einer ohne NET könnte
+Aufträge von NET übernehmen, ohne sie ausführen zu können, und startet nicht, solange ein Eintrag des Löschprotokolls
+NET verlangt (`open-iam:SPEC-428` Nr. 8). Wer beide Fachdomänen getrennt betreiben will, gibt ihnen getrennte
+Installationen; dann erkennt die BLF keine Überschneidung zwischen ihnen, und es gilt allein der Nachweis der
+Schreibverantwortung (LH-FA-08).
+
+**Keine zweite Auftragsmaschine:** NET führt Freigaben, leitet Bedarfe ab und entscheidet über Abweichungen. Reihenfolge
+innerhalb einer Ressource, Wiederholung, Schreibsperre, Verifikation und Wiederaufnahme liegen allein in der BLF. Die
+Stufen nach LH-FA-06.b ordnen nur, wann NET einen Bedarf aufzeichnet.
+
+**Komplexität:** konstant je Initialisierung, **Fehlermodi:** Die Anwendung behebt den gemeldeten Fehler und ruft die
+Initialisierung erneut auf.
+
+**Grenze:** Bindet die Anwendung eine Umsetzung aus `SPEC-124` nicht an die BLF, meldet das niemand bei der
+Initialisierung. Ohne `ProvisioningAuthority` weist die BLF jede Operation ab. Ohne `InitializationHoldCheck` ruhen
+Erweiterungen nach einem Start erst, wenn der erste Abgleich nach `SPEC-037` die Ursache gesetzt hat; war sie nicht
+gesetzt, eskaliert NET das als Fehler der Komposition.
 
 ### LH-FA-13.a — Einbindung eines Zielsystemadapters
 
@@ -1948,7 +2105,7 @@ verlangte Fähigkeit wird nicht durch eine andere Ausprägung ersetzt.
   sind. Das verantwortet der Betreiber.
 - Eine Änderung der Zielumgebung bleibt höchstens für `NET_ENVIRONMENT_MAX_AGE` unerkannt; in dieser Zeit kann eine
   Erweiterung ins Ziel gelangen.
-- Wie NET Vorgaben auf Ressourcenklassen und `externalKey` abbildet, legt dieser Abschnitt nicht fest.
+- Was für die Abbildung von Vorgaben auf Klassen und `externalKey` gilt, sagt LH-FA-07.a.
 
 ### LH-FA-13.b — Aktualisierung und Wechsel eines Adapters
 
@@ -2074,6 +2231,10 @@ Restriction {
 - `targetKind` ist derselbe Wert wie im `ConnectorDescriptor`, etwa `k8s` oder `nftables`.
 - `netContractVersion` hat die Form `Major.Minor` und nennt den NET-Portvertrag, gegen den der Adapter gebaut ist.
 - `netCompatibility` ist ein Versionsbereich der NET-Bibliothek, etwa `>=1.2.0 <2.0.0`.
+- `ruleClasses` nennt die Klassen, mit denen der Adapter Netzwerkzugriffsregeln verwaltet, auch Hilfsobjekte, die eine
+  Regel braucht, etwa Adresslisten. Andere Klassen kann eine Bindung nur lesen (LH-FA-07.a, Schritt 1).
+- `ruleCombination` nennt jede Art, in der Regeln in einem Verwaltungsbereich zusammenwirken können, auch eigene mit
+  fremden.
 - `existingConnections` weist das Verhalten des Ziels beim Entzug aus und ist keine Zusage; `TARGET_DEPENDENT` heißt,
   dass das Verhalten von Zielkonfiguration oder Umgebung abhängt und je Bindung nachgewiesen wird.
 - `environmentKeys` nennt, was ein Nachweis an die Zielumgebung bindet: die Komponenten mit ihrer Version, etwa
@@ -2186,6 +2347,14 @@ Ausprägung desselben Felds erfüllt sie nicht und ersetzt sie nicht.
 
 Ist der Profilwert nicht erfüllt, ist das `CAPABILITY_NOT_DECLARED`. Ist er erfüllt, fehlt aber ein passender
 Nachweis nach `SPEC-004`, ist das `CAPABILITY_NOT_EVIDENCED`.
+
+**Immer verlangt:** Gibt eine Bindung eine Operation frei, verlangt sie zu jedem Wert in `ruleCombination` die passende
+Fähigkeit, auch wenn die Vorlage sie nicht nennt; NET nimmt sie in `requiredCapabilities` auf. Ohne diese Semantik ließe
+sich keine Änderung prüfen (LH-FA-06.b). Ist `ruleCombination` leer, gilt `CAPABILITY_NOT_DECLARED`.
+
+**Bestehende Verbindungen:** Ein Nachweis zu `CONNECTION_TERMINATION` zählt nur, wenn er jede freigegebene Operation
+umfasst, mit der NET Zugriff beendet oder verengt. Bei `TARGET_DEPENDENT` muss er zusätzlich die `bindingId` der Bindung
+tragen.
 
 Ein Nachweis zu `ISOLATION_DEFAULT_DENY` zählt nur mit `isolation` (`SPEC-004`), und nur, wenn alle Bedingungen gelten:
 
@@ -3119,7 +3288,7 @@ RecordedDemand {
   resource: ResourceRef, desired: DesiredState, priority: Int?,
   kind: GRANTING | WITHOUT_ACCESS | ABSENT | PROTECTIVE, versions: List<VersionRef>, measures: List<MeasurePart>,
   retention: Retention?, lockSeenAt: Instant?, effectPossible: Boolean, recordedAt: Instant, changedAt: Instant,
-  endedAt: Instant?
+  endedAt: Instant?, terminationPromised: Boolean?
 }
 Retention { since: Instant, replacedBy: List<UUID>, replacementMissing: Boolean }
 MeasurePart { measureId: UUID, desired: DesiredState }
@@ -3159,6 +3328,8 @@ MeasurePart { measureId: UUID, desired: DesiredState }
   übergibt sie so; die BLF übersetzt sie auf die Nachfolgerin (`open-iam:SPEC-675` Nr. 7 d)). Die nächste neue Ableitung
   schreibt sie in der Form der neuen Bindung.
 - `endedAt` steht mit dem Entfall. Zugleich leert NET `desired`, auch in `measures`.
+- `terminationPromised` sagt, ob mit dem Ende des Bedarfs auch bestehende Verbindungen enden (LH-FA-07.a). NET setzt es
+  in der Transaktion, in der es das Ende festhält, und ändert es danach nicht.
 - `resource` und `desired` sind Netzwerkmetadaten; sie zu zeigen, verlangt `NET_METADATA_READ` (LH-FA-10.c).
 
 ### SPEC-117 — Umsetzungsstand
@@ -3167,14 +3338,15 @@ MeasurePart { measureId: UUID, desired: DesiredState }
 ImplementationStatus {
   permissionId: UUID, approvedVersion: Long, implementation: Implementation, code: ErrorCode?,
   removal: NONE | OPEN | FAILED, exposures: List<UUID>, parts: List<PartStatus>, unmanagedSides: List<UUID>,
-  readAt: Instant?
+  connections: List<ConnectionStatement>, readAt: Instant?
 }
+ConnectionStatement { bindingId: Text, terminationPromised: Boolean }
 Implementation = ENDED | NOT_YET_VALID | UNKNOWN | VERIFIED | PARTIAL | PENDING | NOT_IMPLEMENTED
 PartStatus {
   objectIds: List<UUID>, direction: INGRESS | EGRESS, addressFamily: IPV4 | IPV6, bindingId: Text?, part: Text?,
   state: UNKNOWN | VERIFIED | BLOCKED | PENDING | REJECTED, partlyEffective: YES | POSSIBLE | NO,
   code: ErrorCode?, reasonCode: Text?, missing: List<MissingPiece>, demandIds: List<UUID>, resourceIds: List<UUID>,
-  shared: Boolean, waitsFor: List<WaitCause>
+  shared: Boolean, waitsFor: List<WaitCause>, isolation: BROKEN | UNPROVEN | ASSESSED | PROVEN
 }
 WaitCause { resourceId: UUID, since: Instant, ownChange: Boolean }
 MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING | MEASURE, code: ErrorCode? }
@@ -3189,6 +3361,12 @@ MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING |
   `DERIVATION_PENDING` bei ausstehender Ableitung, `WAITING` bei einer wartenden Stufe und `MEASURE`, wenn eine
   Schutzmaßnahme den Bedarf ersetzt. `objectId` ist das Objekt, um das es geht, auch das der Gegenseite.
 - `exposures` nennt die offenen Expositionen der Freigabe (`SPEC-091`).
+- `isolation` ist die Isolationsaussage (LH-FA-09.c) für Richtung und Adressfamilie des Teils. Ist ihr Gegenstand der
+  Verwaltungsbereich, gilt dessen Zustand. Sind es Regeln, zählen alle, die eines der `objectIds` in dieser Richtung und
+  Familie isolieren; es gilt der Zustand, der in LH-FA-09.c zuerst steht. Fehlt einem Objekt eine solche Regel oder dem
+  Teil die Bindung, ist es `UNPROVEN`, außer ein anderer Zustand ist `BROKEN`.
+- `connections` nennt jede Bindung, in der die Freigabe einen Bedarf hat oder hatte. Für beendete Bedarfe gilt deren
+  `terminationPromised`, für lebende, was ein Entzug jetzt ergäbe; `false` geht vor.
 - `bindingId` und `part` fehlen, wenn kein Durchsetzungsort feststeht. `unmanagedSides` nennt Objekte mit
   `enforcement = EXTERNAL`.
 - `shared` ist `true`, wenn an einer der Ressourcen Bedarfe anderer Freigaben leben. `waitsFor` nennt die Ressourcen,
@@ -3220,6 +3398,32 @@ ProtectiveMeasure {
   (LH-FA-13.b), bleibt nur die Aufhebung.
 - `resource` und `desired` sind Netzwerkmetadaten wie in `SPEC-107`. Für aufgehobene Anordnungen gilt die Aufbewahrung
   nach LH-FA-10.d.
+
+### SPEC-124 — Bausteine einer Installation
+
+**Verlangt.** `requiredPorts` nennt jeden dieser Bausteine mit dem Namen aus der ersten Spalte:
+
+| Baustein | Von | Wofür |
+| --- | --- | --- |
+| `ModuleWorkspace` | BLF-Kern, gebunden an die Schemaressource von NET | Eigene Datensätze und Audit |
+| `DomainProvisioningPort` | `blf-provisioning` | Bindungen, Ressourcen, Zurückhalten, Löschvorgaben |
+| `DesiredStateRecorder` | `blf-provisioning` | Bedarfe erfassen, dazu eine eigene Instanz für den Aufbau des Bestands (LH-FA-05.a, „Vollständigkeitsbeleg“) |
+| `DomainInventoryPort` | `blf-provisioning` | Bestandsläufe (LH-FA-09.a) |
+| `ProvisioningOrderDecisionPort` | `blf-provisioning` | `RESUME` und `DISCARD` (LH-FA-10.c) |
+| `ProvisioningRestorePort` | `blf-provisioning` | Freigabe der Restore-Sperre (LH-FA-11.a) |
+| `EscalationChannel` | Anwendung | Eskalationsweg (`SPEC-092`) |
+| Speicher des Verengungsprotokolls | Anwendung | Einträge außerhalb des Restore-Bereichs (LH-FA-11.a) |
+
+**Umgesetzt.** NET gibt der Anwendung diese Umsetzungen für die Fachdomäne `net` zusammen heraus; sie bindet sie an
+`blf-provisioning`: `ProvisioningAuthority`, `ReleaseCheck`, `InitializationHoldCheck` (`open-iam:SPEC-674` Nr. 3) und
+`DriftHandler` (`open-iam:SPEC-679` Nr. 1), dazu den `InitializationParticipant` an den BLF-Kern.
+
+- `RestoreHold`, `RestrictionLedger`, `AttemptValues` und einen eigenen `OrderStore` setzt NET nicht um. Es gelten die
+  Regeln der BLF ohne diese Verträge.
+- Die Schemaressource von NET liegt unter `META-INF/open-iam/schema/open-net-core.yaml`. Ihre Tabellen heißen
+  `ext_net_<name>` und sind mandantengebunden (`open-iam:SPEC-446` Nr. 2).
+- Quellen von Zuordnungen (`SPEC-050`) und Adapter sind keine verlangten Bausteine. Ohne sie startet NET, kann aber
+  nichts zuordnen oder nichts schreiben.
 
 ### SPEC-112 — zurückgezogen
 
@@ -3294,6 +3498,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-040` | *zurückgezogen* | Eine neue `connectorVersion` sichert die BLF ab (LH-FA-13.b, Schritt 4) | — |
 | `SPEC-041` | `PARTS_NOT_COVERED` | Bedarf nennt einen Teil außerhalb der geltenden Fassung | Bedarf nicht aufzeichnen |
 | `SPEC-119` | `CHANGE_NOT_SAFE` | Eine Änderung hätte einen Zustand mit nicht genehmigtem Zugriff, oder NET kann das nicht ausschließen (LH-FA-06.b) | Nur Entzüge aufzeichnen, übrige Bedarfe nachholen |
+| `SPEC-123` | `RULE_NOT_MAPPABLE` | Die Zielabbildung ergibt für einen Teil keine Regel oder keine, die LH-FA-07.a, Schritt 2 erfüllt | Teil nicht ableiten, bestehender Bedarf entfällt |
 | `SPEC-055` | `ASSIGNMENT_SOURCE_NOT_TRUSTED` | Lieferung nicht von der hinterlegten Identität oder für einen anderen Mandanten | Lieferung ganz abweisen |
 | `SPEC-056` | `ASSIGNMENT_DELIVERY_OUTDATED` | Lieferung älter als die letzte abgeschlossene | Lieferung ganz abweisen |
 | `SPEC-057` | `ASSIGNMENT_INVALID` | Wert oder Form verstößt gegen `SPEC-049` oder `SPEC-050` | Wert abweisen (LH-FA-01.a, Schritt 3); bei ungültigem `observedAt` Lieferung ganz abweisen |
@@ -3335,7 +3540,7 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
 | `SPEC-012` | `blf-provisioning-api` | open-iam `2e2a37650` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `2e2a37650` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-039` | `blf-api` | open-iam `2e2a37650` | `open-iam:SPEC-062` (Versionsangabe), `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
 diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -3439,3 +3644,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-24 | Belegtes Leserecht des Connectors durch die BLF, eigene Regel für den Rest      |
 | 2026-12-25 | Entzug erst mit dauerhaft gespeicherter Wirkung beendet, betroffene Teile belegt  |
 | 2026-12-25 | Umsetzungsstand, unklarer Ausgang und Änderung in Stufen                       |
+| 2026-12-25 | Umsetzung als Regel im Ziel, Zusammensetzen einer Installation                |
