@@ -760,9 +760,8 @@ speichert ihn nicht. **Schritte:**
    (`partlyEffective`):
    - `YES`: Mindestens eine Ressource, die etwas erlaubt, was die Freigabe verlangt, ist verifiziert. Ein Bedarf ohne
      erlaubende Inhalte und eine Schutzmaßnahme zählen nicht.
-   - `POSSIBLE`: Ein erweiternder Auftrag steht in `RETRYABLE` oder `QUARANTINED` und kann schon etwas bewirkt haben:
-     `attempts` ist größer als 0, oder NET hat ihn mit `RESUME` fortgesetzt, wonach die Zählung neu beginnt. Welche
-     seiner Operationen gewirkt haben, kann NET nicht lesen (`SPEC-121`).
+   - `POSSIBLE`: NET kann eine Wirkung nicht ausschließen (`effectPossible` in `SPEC-107`). Welche Operationen eines
+     Auftrags gewirkt haben, kann es nicht lesen (`SPEC-121`).
    - `NO`: sonst.
 3. **Zusammenfassen.** Es gilt der erste zutreffende Punkt:
 
@@ -876,12 +875,22 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
 4. **Alles Übrige.** Bedarfe ohne eine solche Abhängigkeit gehören in die erste Stufe, zusammen mit den Entzügen, etwa
    Egress an der Quelle und Ingress am Ziel. An einem additiven Ort warten sie nicht darauf, dass ein Entzug verifiziert
    ist.
-5. **Geordneter Ort.** Dort zeichnet NET je Stufe nur einen Bedarf auf, der etwas anlegt oder hinzufügt, und erst, wenn
-   an diesem Ort alles Frühere verifiziert ist, auch jeder Entzug und die Änderungen anderer Freigaben. So ist nie mehr
-   als eine Erweiterung unterwegs. Entzüge warten auf nichts. Bleibt ein Auftrag stehen, etwa in `QUARANTINED`, wartet
-   an diesem Ort jede weitere Erweiterung, bis er geklärt ist; andere Orte sind nicht betroffen. NET nennt an jedem
-   wartenden Teil den Auftrag, auf den er wartet, und eskaliert, wenn das länger als `NET_REMOVAL_ESCALATION_AGE`
-   (`SPEC-046`) dauert.
+5. **Geordneter Ort.** Dort zeichnet NET je Stufe nur einen erlaubenden Bedarf auf, der etwas anlegt oder hinzufügt, und
+   erst, wenn an diesem Ort jede frühere Änderung **abgeschlossen** ist, auch die anderer Freigaben. Abgeschlossen ist
+   sie, wenn sie verifiziert ist oder für ihre Ressource ein Nachweis des Betreibers gilt (LH-FA-10.a). `DISCARD`
+   allein schließt nichts ab.
+   - **Ohne Warten:** Entzüge, Verengungen, Schutzmaßnahmen und Bedarfe ohne erlaubende Inhalte warten auf nichts, auch
+     der Ersatz nach LH-FA-05.a, „Entfernen, das Zugriff öffnet“. Für sie gelten auch die Schritte 6 und 7 nicht.
+   - **Weitere Erweiterungen:** Die Aufhebung einer Schutzmaßnahme und die Entscheidung `RESTORE` (LH-FA-09.b) zählen
+     als erlaubende Bedarfe, wenn sie etwas Erlaubendes hinzufügen. NET zeichnet die Aufhebung erst auf und bietet
+     `RESTORE` erst an, wenn jede frühere Änderung am Ort abgeschlossen ist. Sofort bietet es `RESTORE` für die
+     Ressource an, auf die alle warten, und für eine fehlende Regel, deren Fehlen Zugriff öffnet.
+   - **Reihenfolge:** Begrenzende Bedarfe nach Schritt 3 kommen zuerst, sonst zählt der Zeitpunkt, seit dem NET den
+     Bedarf ableitet. Einen Bedarf mit `CHANGE_NOT_SAFE` überspringt NET.
+   - **Stillstand:** Bleibt eine Änderung stehen, etwa in `QUARANTINED`, warten an diesem Ort alle weiteren
+     Erweiterungen; andere Orte sind nicht betroffen. NET eskaliert die stehende Änderung, wenn sie nach
+     `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht abgeschlossen ist, und nennt die Zahl der wartenden. Planmäßiges
+     Warten eskaliert es nicht.
 6. **Prüfen.** Vor jeder Stufe prüft NET, dass kein Zustand während der Stufe mehr erlaubt, als der Bestand schon
    erlaubt oder geltende Freigaben decken. An einem additiven Ort genügt es, dass jeder neue Inhalt gedeckt ist. An
    einem geordneten prüft NET den Zustand mit dem neuen Bedarf nach der nachgewiesenen Semantik des Adapters. Ist sie
@@ -896,9 +905,9 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
 **Unterbrechung zeigen:** Nach Schritt 1 kann weiter genehmigte Kommunikation ausfallen, etwa weil eine Regel mit einem
 weiteren Portbereich durch eine engere ersetzt wird. NET nennt das vor der Genehmigung oder Verengung mit den
 betroffenen Freigaben. Es prüft dabei, ob der Ersatz jetzt aufgezeichnet und ausgeführt werden kann. Ruhen die
-Erweiterungen der Bindung (`SPEC-037`) oder würde der Bedarf abgewiesen, sagt NET, dass die Kommunikation bis zur
-Klärung ausfällt, nicht nur kurz. Bei einem Ablauf oder einer geänderten Zuordnung gibt es keine Vorlage; NET zeigt den
-Ausfall dann am Umsetzungsstand (LH-FA-05.b).
+Erweiterungen der Bindung (`SPEC-037`), würde der Bedarf abgewiesen oder wartet er an einem geordneten Ort auf eine
+stehende Änderung, sagt NET, dass die Kommunikation bis zur Klärung ausfällt, nicht nur kurz. Bei einem Ablauf oder
+einer geänderten Zuordnung gibt es keine Vorlage; NET zeigt den Ausfall dann am Umsetzungsstand (LH-FA-05.b).
 
 **Komplexität:** je Stufe an einem additiven Ort linear in der Zahl der geänderten Bedarfe, an einem geordneten in der
 Zahl der Regeln dort, **Fehlermodi:** Bleibt eine Stufe stehen, beginnt keine, die von ihr abhängt. Behaltene Regeln
@@ -3070,7 +3079,8 @@ RecordedDemand {
   demandId: UUID, tenantId: TenantId, bindingId: Text, resourceId: UUID?, source: SourceObject,
   resource: ResourceRef, desired: DesiredState, priority: Int?,
   kind: GRANTING | WITHOUT_ACCESS | ABSENT | PROTECTIVE, versions: List<VersionRef>, measures: List<MeasurePart>,
-  retention: Retention?, lockSeenAt: Instant?, recordedAt: Instant, changedAt: Instant, endedAt: Instant?
+  retention: Retention?, lockSeenAt: Instant?, effectPossible: Boolean, recordedAt: Instant, changedAt: Instant,
+  endedAt: Instant?
 }
 Retention { since: Instant, replacedBy: List<UUID>, replacementMissing: Boolean }
 MeasurePart { measureId: UUID, desired: DesiredState }
@@ -3092,6 +3102,11 @@ MeasurePart { measureId: UUID, desired: DesiredState }
   `replacedBy` nennt die aufgezeichneten Bedarfe, die ihn ersetzen; `replacementMissing` ist `true`, solange einer davon
   abgewiesen oder noch nicht aufgezeichnet ist. Jede Ableitung bestimmt beide neu, `since` bleibt. `versions` nennt dann
   die Freigaben, die seinen Inhalt weiter decken.
+- `effectPossible` sagt, dass ein noch nicht verifizierter erlaubender Bedarf schon ganz oder zum Teil wirken kann. NET
+  setzt es, wenn eine Lesung an seiner Ressource einen erweiternden Auftrag mit `attempts` über 0 oder mit
+  `NOT_PERSISTED` zeigt, gleich in welchem Zustand, und wenn es einen erlaubenden Bedarf an dieser Ressource ersetzt
+  oder verwirft, der nicht verifiziert ist. Es bleibt bei `RESUME`, `DISCARD` und einer neuen Sollversion bestehen und
+  entfällt erst, wenn eine spätere Lesung die Ressource mit `inSync` zeigt.
 - `lockSeenAt` ist der Beginn der ersten Lesung, die an seiner Ressource eine Schreibsperre gezeigt hat, und entfällt
   mit der ersten, die keine mehr zeigt. Alle Bedarfe einer Ressource tragen denselben Wert; ein neuer übernimmt ihn,
   auch von einem Bedarf, der in derselben Transaktion entfällt. Hat die Ressource keinen Bedarf mehr, eskaliert der
@@ -3116,8 +3131,9 @@ PartStatus {
   objectIds: List<UUID>, direction: INGRESS | EGRESS, addressFamily: IPV4 | IPV6, bindingId: Text?, part: Text?,
   state: UNKNOWN | VERIFIED | BLOCKED | PENDING | REJECTED, partlyEffective: YES | POSSIBLE | NO,
   code: ErrorCode?, reasonCode: Text?, missing: List<MissingPiece>, demandIds: List<UUID>, resourceIds: List<UUID>,
-  shared: Boolean, waitsFor: List<UUID>
+  shared: Boolean, waitsFor: List<WaitCause>
 }
+WaitCause { resourceId: UUID, since: Instant, ownChange: Boolean }
 MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING | MEASURE, code: ErrorCode? }
 ```
 
@@ -3132,8 +3148,9 @@ MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING |
 - `exposures` nennt die offenen Expositionen der Freigabe (`SPEC-091`).
 - `bindingId` und `part` fehlen, wenn kein Durchsetzungsort feststeht. `unmanagedSides` nennt Objekte mit
   `enforcement = EXTERNAL`.
-- `shared` ist `true`, wenn an einer der Ressourcen Bedarfe anderer Freigaben leben. `waitsFor` nennt die Bedarfe der
-  Stufe, auf die der Teil wartet (LH-FA-06.b).
+- `shared` ist `true`, wenn an einer der Ressourcen Bedarfe anderer Freigaben leben. `waitsFor` nennt die Ressourcen,
+  auf deren Änderung der Teil wartet (LH-FA-06.b), und seit wann. Gehört die Änderung nicht zu dieser Freigabe, ist
+  `ownChange` `false`, und NET nennt keine Angaben zu der anderen.
 - Er enthält keine Adressen und keinen `externalKey`. Fremde Freigaben nennt er nicht.
 
 ### SPEC-109 — Anordnung einer Schutzmaßnahme
@@ -3180,7 +3197,7 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-017` | `NET_ENVIRONMENT_MAX_AGE` | 15 min | Höchstalter der letzten Umgebungslesung (LH-FA-13.a, Schritt 7) |
 | `SPEC-043` | `NET_HOLD_RECONCILE_INTERVAL` | 1 min | Höchstabstand zwischen zwei Abgleichen der Ursachen einer Bindung (`SPEC-037`) |
 | `SPEC-044` | `NET_REMOVAL_CHECK_INTERVAL` | 1 min | Höchstabstand zwischen zwei Lesungen der Ressourcen mit offenem Entzug (LH-FA-05.a), offenem Befund (LH-FA-09.b), nicht verifiziertem Bedarf oder Schreibsperre (LH-FA-06.a) und zwischen zwei Prüfungen wartender Stufen (LH-FA-06.b) |
-| `SPEC-046` | `NET_REMOVAL_ESCALATION_AGE` | 10 min | Alter, ab dem NET einen nicht verifizierten Entzug eskaliert (LH-FA-05.a), ebenso einen behaltenen Bedarf ohne verifizierten Ersatz und eine wartende Erweiterung an einem geordneten Ort (LH-FA-06.b) |
+| `SPEC-046` | `NET_REMOVAL_ESCALATION_AGE` | 10 min | Alter, ab dem NET einen nicht verifizierten Entzug eskaliert (LH-FA-05.a), ebenso einen behaltenen Bedarf ohne verifizierten Ersatz und eine nicht abgeschlossene Änderung, auf die andere an einem geordneten Ort warten (LH-FA-06.b) |
 | `SPEC-118` | `NET_WRITE_LOCK_ESCALATION_AGE` | 30 min | Dauer seit der ersten Lesung, ab der NET eine Schreibsperre nach unklarem Ausgang eskaliert (LH-FA-06.a) |
 | `SPEC-053` | `NET_ASSIGNMENT_CHECK_INTERVAL` | 1 min | Höchstabstand zwischen zwei Prüfungen auf abgelaufene Zuordnungen (LH-FA-01.b) |
 | `SPEC-054` | `NET_SOURCE_CLOCK_TOLERANCE` | 1 min | Zulässiger Vorlauf der Uhr einer Quelle (`SPEC-050`) |
@@ -3290,8 +3307,8 @@ eigene Auftragslogik (LH-FA-12).
 | ID | Fehlende Fähigkeit | Betroffen | Bis dahin |
 | --- | --- | --- | --- |
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
-| `SPEC-120` | Eine Ausnahme der Rückfrage zur Freigabe (`ReleaseCheck`) führt nach `RETRYABLE`, nicht nach `QUARANTINED` | LH-FA-06.a, Schritt 2; LH-FA-04.c | NET verneint nicht; ein Auftrag in `QUARANTINED` eskaliert und verlangt `RESUME` |
-| `SPEC-121` | Ergebnisse je Operation eines Auftrags lesen (`results` in der Sicht auf offene Aufträge) | LH-FA-05.b, Schritt 2 | NET zeigt die Teilwirkung eines Auftrags als möglich, nicht als belegt |
+| `SPEC-120` | Eine Ausnahme der Rückfrage zur Freigabe (`ReleaseCheck`) führt nach `RETRYABLE`, ohne eine lesende Wiederholung zu verbrauchen, nie nach `QUARANTINED` | LH-FA-06.a, Schritt 2; LH-FA-04.c | NET verneint nicht; ein Auftrag in `QUARANTINED` eskaliert und verlangt `RESUME` |
+| `SPEC-121` | Ergebnisse je Operation eines Auftrags lesen (`results` in `OrderSummary`; bisher nur in der Antwort auf `RESUME` und `DISCARD`) | LH-FA-05.b, Schritt 2 | NET zeigt die Teilwirkung eines Auftrags als möglich, nicht als belegt |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
