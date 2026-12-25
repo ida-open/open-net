@@ -1,6 +1,6 @@
 # Architektur — Open NET
 
-**Status:** Aktiv. **Letzte Änderung:** 2026-12-24.
+**Status:** Aktiv. **Letzte Änderung:** 2026-12-25.
 <!-- 
 **Rolle:** Sicht-Stratum — *keine* eigenen Anforderungen, derivativ. Regeln:
 Baseline-Regelwerk `modul-03-spec.md` §Ziel-Form: Architektur-Sicht.
@@ -663,6 +663,7 @@ Initialisierung.
 | Zielumgebung weicht ab, ist nicht lesbar oder die Lesung ist zu alt | `ARC-007` stellt die Umgebungssperre fest, `ARC-016` hält erweiternde Aufträge auf (`SPEC-037`) | Code, Bindung, Zeitpunkt der Lesung |
 | Timeout, Teilwirkung oder unbekannter Ausgang | `ARC-016` sperrt und gleicht ab, `ARC-009` weist keinen Gesamterfolg aus | Auftrag, Ressource, Ergebnisart |
 | Entzug hat noch nicht gewirkt oder sein Ausgang ist ungeklärt | `ARC-016` setzt ihn fort, `ARC-009` meldet ihn bei der nächsten Lesung und eskaliert nach Ablauf der Frist (LH-FA-05.a) | Exposition, Zustand, Code und Grund des Adapters |
+| Entzug wirkt, ist im Ziel aber nicht dauerhaft gespeichert | `ARC-016` wartet und sendet ihn erneut, wenn der Zugriff nach einem Neustart des Ziels wieder besteht, `ARC-009` hält die Exposition offen, nennt den Grund und eskaliert (LH-FA-05.a) | Exposition, Beginn des Wartens |
 | Bestätigte Regel fehlt im Ziel, und ihr Fehlen kann Zugriff öffnen | `ARC-009` zeigt die Exposition, eskaliert und verlangt eine Entscheidung, `ARC-016` legt die Regel danach wieder an, wenn die Bedingungen nach `SPEC-047`, „Isolation“ gelten, zu denen auch die Schreibverantwortung gehört, und keine Schutzmaßnahme sie aufhält; sonst bietet `ARC-009` den Entzug der ganzen Ressource an, wenn er wirken kann, oder eskaliert sofort (LH-FA-05.a) | Ressource, entscheidende Person |
 | Fehlen eines Objekts ist nicht sicher feststellbar | `ARC-016` lässt den Entzug offen, `ARC-009` zeigt ihn und nimmt die Bestätigung zweier Personen entgegen, `ARC-008` gibt sie weiter (LH-FA-05.a) | Ressource, beide Personen |
 | Entzug scheitert dauerhaft | `ARC-009` hält die Exposition offen, eskaliert und verlangt eine Entscheidung, `ARC-008` gibt sie an die BLF weiter | Exposition, Ursache, Zustellversuche |

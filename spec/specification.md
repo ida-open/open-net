@@ -571,19 +571,21 @@ keinen Zugang mehr gibt. Ist `inSync` wegen `undeclaredContent` falsch, nennt NE
   1. `QUARANTINED`: Er wartet auf eine Entscheidung; `code` und `reasonCode` nennen die Ursache.
   2. `HELD`: Er ist zurückgehalten; `holds` nennt die Gründe.
   3. `waitingSince` ist gesetzt: Der Auftrag wartet seit diesem Zeitpunkt auf das Ziel. Mit `reasonCode`
-     `TRANSPORT_NOT_SECURED` ist es nicht gesichert, sonst belegt; `reasonCode` nennt dann den Grund des Adapters.
+     `NOT_PERSISTED` wirkt die Änderung, ist aber nicht belegt dauerhaft gespeichert. Mit `TRANSPORT_NOT_SECURED` ist
+     das Ziel nicht gesichert. Sonst ist es belegt oder erlaubt das Schreiben gerade nicht, etwa weil es die Dauer einer
+     Sperre nicht begrenzt; `reasonCode` nennt dann den Grund des Adapters.
   4. `reasonCode` ist `CONNECTOR_NOT_ADMITTED` oder `ADMISSION_UNAVAILABLE`: Der Adapter ist gesperrt oder seine
      Zulassung nicht lesbar.
   5. Sonst nennt `code` in `RETRYABLE` die Ursache des letzten Ausgangs.
 
   In `PENDING`, `IN_PROGRESS` und `RECONCILING` stammen die Angaben vom letzten Ausgang und können überholt sein. Ein
-  belegtes oder nicht gesichertes Ziel erkennt NET allein an `waitingSince`, nicht an den Zählern `attempts` und
-  `readRetries`.
+  belegtes oder nicht gesichertes Ziel und eine nicht dauerhaft gespeicherte Änderung erkennt NET allein an
+  `waitingSince`, nicht an den Zählern `attempts` und `readRetries`.
 - **Noch nicht gewirkt:** Zeigt eine Lesung den Auftrag in `RETRYABLE` oder `RECONCILING`, meldet NET das der
   Betriebsstelle mit der Ursache nach „Lesen“, je Sollversion einmal und erneut, wenn sich Zustand, Code oder Grund
-  ändert. In `RECONCILING` ist die Wirkung ungeklärt. Die BLF setzt beide selbst fort. NET zeigt `attempts` und
-  `readRetries` an, schließt aus ihnen aber nicht auf einen Fehlversuch: `attempts` steigt schon mit dem ersten
-  Schreibaufruf, und nach `RESUME` beginnen beide neu.
+  ändert. In `RECONCILING` ist die Wirkung ungeklärt; mit `NOT_PERSISTED` gilt „Nicht dauerhaft gespeichert“. Die BLF
+  setzt beide selbst fort. NET zeigt `attempts` und `readRetries` an, schließt aus ihnen aber nicht auf einen
+  Fehlversuch: `attempts` steigt schon mit dem ersten Schreibaufruf, und nach `RESUME` beginnen beide neu.
 - **Nicht gesichertes Ziel:** Konnte der Adapter keine gesicherte Verbindung aufbauen, etwa weil sich das Ziel mit einem
   unbekannten Schlüssel ausweist, und war noch nichts gesendet, wartet auch ein Entzug in `RETRYABLE`, statt nach
   `QUARANTINED` zu gehen (`open-iam:SPEC-677` Nr. 9 f)). NET eskaliert ihn mit der ersten solchen Lesung und sagt, dass
@@ -591,6 +593,18 @@ keinen Zugang mehr gibt. Ist `inSync` wegen `undeclaredContent` falsch, nennt NE
   SSH-Schlüssel, hinterlegt er diesen; braucht es einen anderen Vertrauensanker für TLS, startet er dafür alle Instanzen
   neu (LH-FA-13.a, Schritt 1). Danach setzt die BLF den Auftrag selbst fort. `RESUME` und `DISCARD` gibt es für ihn
   nicht. Steht ein Auftrag mit diesem Grund in `QUARANTINED`, gilt „`QUARANTINED`“.
+- **Nicht dauerhaft gespeichert:** Manche Ziele kehren mit einem Neustart zu einem gespeicherten Stand zurück. Ein
+  Auftrag ist deshalb erst `VERIFIED`, wenn auch belegt ist, dass die Änderung einen Neustart übersteht
+  (`open-iam:SPEC-677` Nr. 4). Bis dahin wartet ein Entzug mit `NOT_PERSISTED`: Der Zugriff ist im Ziel entzogen, kann
+  mit einem Neustart aber zurückkehren. Er bleibt eine offene Exposition, und NET sagt beides. Der Adapter speichert
+  nicht selbst, wenn das fremde Änderungen mitspeichern würde; der Betreiber speichert den Stand im Ziel oder richtet
+  das Ziel so ein, dass es jede Änderung speichert. Danach beendet die BLF den Auftrag selbst; ist der Zugriff vorher
+  zurückgekehrt, sendet sie den Entzug erneut. `RESUME` und `DISCARD` gibt es für ihn nicht. Bleibt der Grund trotz
+  gespeicherten Stands bestehen, kann der Adapter den Beleg nicht führen, oder ihm fehlt der Nachweis dafür
+  (LH-FA-13.a, Schritt 1).
+- **Wieder offener Entzug:** Endet ein Aufruf erst spät mit unbekanntem Ausgang, kann ein schon verifizierter Entzug
+  wieder geschuldet sein (`open-iam:SPEC-677` Nr. 9 a)). Die Ressource steht dann erneut in `bindingResources` mit
+  `openOnly`, und NET führt den Entzug wieder als offen.
 - **Zu lange offen:** Ist ein Entzug nach `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht verifiziert, eskaliert NET
   (LH-FA-10), gleich in welchem Zustand sein Auftrag steht und auch ohne offenen Auftrag.
 - **`QUARANTINED`:** Die BLF wiederholt nicht mehr. NET eskaliert sofort und verlangt von einer berechtigten Person die
@@ -885,10 +899,10 @@ Exposition gezeigt ist (öffnender Befund oder LH-FA-05.a), gilt der erste zutre
   eskaliert sofort. Ist `undeclaredContent` `UNDETERMINED`, nennt es das als möglichen Grund: Der Adapter konnte die
   Regel nicht ganz lesen oder das nicht belegen (LH-FA-13.a, Schritt 1). Eine andere Abweichung ist damit nicht
   ausgeschlossen.
-- **Nicht beurteilbar:** sonst, etwa weil ein genehmigter Auftrag wartet, der Lauf unvollständig war oder eine Störung
-  besteht. NET zeigt den Grund und den Hinweis, dass eine zusätzliche Öffnung nicht ausgeschlossen ist. Die
-  Isolationsaussage ist höchstens `UNPROVEN`. Dauert der Zustand länger als `NET_INVENTORY_MAX_AGE`, eskaliert NET
-  einmal.
+- **Nicht beurteilbar:** sonst, etwa weil ein genehmigter Auftrag wartet, auch mit `NOT_PERSISTED` auf das dauerhafte
+  Speichern, der Lauf unvollständig war oder eine Störung besteht. NET zeigt den Grund und den Hinweis, dass eine
+  zusätzliche Öffnung nicht ausgeschlossen ist. Die Isolationsaussage ist höchstens `UNPROVEN`. Dauert der Zustand
+  länger als `NET_INVENTORY_MAX_AGE`, eskaliert NET einmal.
 
 Beides führt NET mit seinem Beginn (`SPEC-089`). Es endet, wenn die Ressource `inSync` ist oder ein öffnender Befund es
 ersetzt. „Nicht beurteilbar“ kann zu „ungeklärt“ werden, umgekehrt nicht, auch wenn inzwischen ein Auftrag wartet. Der
@@ -973,8 +987,9 @@ nennt das bei jeder Anzeige.
 **Grenze:** Nicht deklarierte Inhalte einer eigenen Regel meldet die BLF, nicht aber eine andere Reihenfolge der Regeln,
 den geänderten Inhalt eines Objekts, auf das eine Regel verweist, und ein geändertes Anmeldegeheimnis
 (`open-iam:SPEC-678` Nr. 1). Deshalb verlangt `SPEC-003` für `ISOLATION_DEFAULT_DENY` weiter den Nachweis
-`contentsObservable`. In einem geteilten Bereich (`coordinationRef`) nennt die BLF fremde Objekte nicht einzeln; solange
-dort eines steht, bleibt der Zustand `UNPROVEN`.
+`contentsObservable`. Weicht der gespeicherte Stand des Ziels erst ab, nachdem eine Regel dauerhaft bestätigt war,
+meldet die BLF das nicht. Nach einem Neustart zeigt es ein Bestandslauf als Abweichung. In einem geteilten Bereich
+(`coordinationRef`) nennt die BLF fremde Objekte nicht einzeln; solange dort eines steht, bleibt der Zustand `UNPROVEN`.
 
 ### LH-FA-10.a — Offene Exposition
 
@@ -1398,29 +1413,39 @@ Fehler-Code (§4). **Schritte:**
        lesbar abgeschaltete Regel bleibt nicht deklarierter Inhalt, wenn die Klasse `DISABLE` nicht deklariert.
      - **Verlust vor dem Schreiben:** Geht der Beleg erst zwischen dem Lesen der BLF und dem Schreiben verloren, sendet
        der Connector ein Entfernen noch, soweit er es nicht aus dem Lesen bilden muss; bestätigt ist es damit nicht.
-       Nennt `unguardedClasses` die Klasse, sendet er nichts, wenn er die betroffenen Teile nicht lesen kann.
+       Nennt `unguardedClasses` die Klasse, sendet er ohne Beleg für die betroffenen Teile nichts, auch keinen Entzug.
      - **Nachweis beim Connector:** Der Consumer bindet nur einen Adapter ein, der `PTC-CT-36` für diese
        `connectorVersion`, die verwendete Konfiguration und jede Klasse einer Bindung bestanden hat, auch für eine, die
        sie nur liest (`readClass` in `SPEC-004`). Fehlt er für eine davon, ist jeder Bestandslauf der Bindung
        unvollständig, und für eine nur gelesene Klasse zeigt die BLF das vor der Freigabe nicht an. Ohne ihn gilt jede
        Operation der Klasse als nicht nachgewiesen, und die BLF wertet jedes Lesen dieser Klasse als `UNREADABLE`
        (`CAPABILITY_MISSING`); was daraus folgt, sagt `SPEC-047`.
-     - **Teile vor einer Anlage:** Auch wenn der Adapter vor einer Anlage oder einer anderen Operation, die die
-       betroffenen Teile ändert, bestimmt, welche Teile eine Regel danach betrifft, schließt er ohne Beleg nicht aus
-       dem, was er sieht, dass kein fremder Teil betroffen ist. Die Teile gelten dann als nicht bestimmbar, und er weist
-       die Operation vor dem ersten Schreiben ab (`WRITE_LOCKED`). Für eine Operation, die die Teile nicht ändert, auch
-       einen Entzug, gilt `open-iam:SPEC-678` Nr. 1 unverändert.
+     - **Betroffene Teile:** Welche Teile eine Regel betrifft, ist nur bestimmt, wenn das Leserecht für jede Angabe
+       belegt ist, aus der das folgt, auch an einem anderen Objekt, etwa einer Interfacegruppe (`open-iam:SPEC-678` Nr.
+       1, „Teile und Leserecht“). Sonst ist die Regel `UNREADABLE`. Eine Anlage und jede andere Operation, für die der
+       Connector die Teile bestimmen muss, weist er dann vor dem ersten Schreiben ab (`WRITE_LOCKED`). Der Consumer
+       bindet nur einen Adapter ein, der `PTC-CT-14` für diese `connectorVersion`, die verwendete Konfiguration und jede
+       Klasse einer Bindung bestanden hat. Fehlt er, sperrt die BLF allein die Anlage (`SPEC-047`); ob der Adapter bei
+       anderen Operationen richtig verfährt, prüft sie nicht.
      - **Umgebungsabfrage:** Ohne Beleg liefert sie `UNREADABLE` statt Werten (`SPEC-002`). Die Umgebung gilt dann als
        nicht belegt.
-     - **Eigene Prüfung:** Die beiden letzten Fälle deckt `PTC-CT-36` nicht ab: Für die Teile fehlt ein Vertragsfall
-       (`SPEC-115`), und die Umgebungsabfrage gehört nicht zum Vertrag der BLF. Das Netzwerkprofil sagt mit
-       `readAccessChecked`, dass der Adapter dort so verfährt (`SPEC-001`); sonst gibt NET ihn nicht an die BLF weiter
-       (Schritt 2). Das Profil ist Selbstauskunft. Der Consumer bindet den Adapter deshalb nur ein, wenn er für diese
-       `connectorVersion` und die verwendete Konfiguration je einen Test mit einem Konto bestanden hat, dem bei einer
-       Anlage ein betroffener Teil außerhalb der Bindung, bei der Umgebungsabfrage ein Wert und in beiden Fällen, wo es
-       sie gibt, die Regeln der eigenen Rolle verborgen sind.
+     - **Eigene Prüfung:** Die Umgebungsabfrage gehört nicht zum Vertrag der BLF; kein Vertragsfall deckt sie ab. Das
+       Netzwerkprofil sagt mit `readAccessChecked`, dass der Adapter dort so verfährt (`SPEC-001`); sonst gibt NET ihn
+       nicht an die BLF weiter (Schritt 2). Das Profil ist Selbstauskunft. Der Consumer bindet den Adapter deshalb nur
+       ein, wenn er für diese `connectorVersion` und die verwendete Konfiguration je einen Test mit einem Konto
+       bestanden hat, dem ein Wert der Umgebungsabfrage und, wo es sie gibt, die Regeln der eigenen Rolle verborgen
+       sind.
      - **Grenze:** Wird ein Leserecht während eines einzigen Lesens entzogen und wieder erteilt, kann der Adapter das
        übersehen.
+   - **Dauerhaftes Speichern:** Der Connector nennt zu jedem Lesen, ob der gezeigte Stand einen Neustart des Ziels
+     übersteht (`open-iam:SPEC-678` Nr. 1, „Dauerhaft gespeicherter Stand“).
+     - **Nachweis:** Der Consumer bindet nur einen Adapter ein, der `PTC-CT-37` für diese `connectorVersion`, die
+       verwendete Konfiguration und jede Klasse bestanden hat, die eine Bindung zum Schreiben freigibt. Ohne ihn gilt
+       jeder Stand der Klasse als `UNDETERMINED`: Ihre Aufträge schreiben und wirken, werden aber nie `VERIFIED`, und
+       jeder Entzug bleibt eine offene Exposition (LH-FA-05.a). Weder NET noch die BLF weist die Bindung deshalb ab.
+     - **Ziel:** Speichert das Ziel eine Änderung nicht von selbst, richtet der Betreiber es vor der ersten Freigabe so
+       ein, oder er speichert den Stand nach jeder Änderung selbst. Vorher prüft er, dass dabei keine fremde Änderung
+       dauerhaft wird, die es nicht werden soll.
    - **Zeitgrenzen:** Der Consumer gibt je Adapter an, wie lange der Verbindungsaufbau und wie lange ein Zielaufruf
      höchstens dauert, bei Bedarf abweichend je Bindung (`timeouts` und `bindingTimeouts` in `open-iam:SPEC-678` Nr. 1).
      NET gibt die Werte unverändert an die BLF weiter und verwendet sie auch für die Umgebungsabfrage (`SPEC-002`).
@@ -1451,8 +1476,7 @@ Fehler-Code (§4). **Schritte:**
    - `netContractVersion` hat dieselbe Major-Version wie der NET-Portvertrag der Installation und keine höhere
      Minor-Version;
    - die laufende NET-Version liegt im Bereich `netCompatibility`;
-   - `readAccessChecked` ist `true`. Sonst könnte eine Anlage unbemerkt Zugriff in einem fremden Bereich öffnen oder die
-     Umgebung zu Unrecht als belegt gelten.
+   - `readAccessChecked` ist `true`. Sonst könnte die Umgebung zu Unrecht als belegt gelten.
 
    Fehlt das Profil oder gilt eine Bedingung nicht, gibt NET den Connector nicht an die BLF weiter. Für diesen
    `targetKind` gibt es dann in der BLF keinen Connector: Die Installation startet, aber keine Bindung des Zieltyps kann
@@ -1501,8 +1525,11 @@ Fehler-Code (§4). **Schritte:**
      (LH-FA-09.a).
    - NET sagt der freigebenden Person, dass erst das Lesen nach der Freigabe zeigt, ob `PTC-CT-31` für jede Klasse
      nachgewiesen ist, und was sonst daraus folgt (Schritt 1).
+   - NET sagt der freigebenden Person, dass erst der erste Auftrag zeigt, ob das Ziel Änderungen dauerhaft speichert und
+     der Connector das belegt, und dass ein Entzug sonst offen bleibt (Schritt 1).
    - NET zeigt der freigebenden Person die Klassen in `unguardedClasses`. Dort laufen nur Entzüge, und ein Entzug kann
-     einen fremden Bereich treffen, der unmittelbar vorher hinzukam.
+     einen fremden Bereich treffen, der unmittelbar vorher hinzukam. Kann der Connector dort die betroffenen Teile nicht
+     bestimmen, läuft auch kein Entzug (Schritt 1).
    - Die geprüfte Fassung und die dabei gelesene Zielumgebung stehen vor dem Aufruf als `proposed` im Bindungsnachweis.
      Ist die Lesung älter als `NET_ENVIRONMENT_MAX_AGE` oder der Bindungsnachweis inzwischen geändert, wiederholt NET
      zuerst Schritt 4.
@@ -1637,8 +1664,8 @@ Dabei kann Zugriff im Ziel bestehen bleiben.
 - **Adapter nicht brauchbar:** NET bietet die Stilllegung nur an, wenn `connectorCode` aus `bindingRemainder` nennt,
   warum der Adapter für diese Bindung nicht brauchbar ist. Solange die Angabe leer ist, könnte ein Entzug noch laufen,
   gleich in welchem Zustand sein Auftrag steht; einen in `QUARANTINED` oder einen, der auf ein nicht gesichertes Ziel
-  wartet, würde die BLF trotzdem verwerfen, ebenso eine zurückgehaltene Entfernung, die immer Zugriff öffnet
-  (`open-iam:SPEC-675` Nr. 7 f)).
+  oder auf das dauerhafte Speichern wartet, würde die BLF trotzdem verwerfen, ebenso eine zurückgehaltene Entfernung,
+  die immer Zugriff öffnet (`open-iam:SPEC-675` Nr. 7 f)).
 - **Adapter noch brauchbar:** Ist das Ziel dauerhaft weg oder wartet ein Entzug ohne Ende hinter einem Aufruf mit
   ungeklärtem Ausgang, nimmt der Betreiber die Zuordnung der Zugangsdaten dieser Bindung zurück (`open-iam:SPEC-357` Nr.
   2 b)). Danach nennt `connectorCode` `BINDING_VIOLATION`, und kein Entzug gilt mehr als ausführbar. Das geht vor und
@@ -1833,9 +1860,9 @@ Restriction {
 - `removalMayExpose` ist `true`, wenn das Entfernen einer verwalteten Regel im Ziel Zugriff öffnen kann, etwa weil ein
   Workload nur isoliert ist, solange ihn eine Regel auswählt. Kann der Adapter das nicht ausschließen, gilt `true`. Bei
   welcher Klasse und welchem Feld das so ist, geben die Klassen der Bindung an (LH-FA-13.a, Schritt 3).
-- `readAccessChecked` ist `true`, wenn der Adapter das Leserecht auch bei der Bestimmung der Teile vor einer Anlage und
-  in der Umgebungsabfrage belegt und ohne Beleg so verfährt, wie LH-FA-13.a, Schritt 1, „Leserecht“ verlangt. Fehlt die
-  Angabe, gilt `false`, und NET bindet den Adapter nicht ein (Schritt 2).
+- `readAccessChecked` ist `true`, wenn der Adapter das Leserecht auch in der Umgebungsabfrage belegt und ohne Beleg so
+  verfährt, wie LH-FA-13.a, Schritt 1, „Leserecht“ verlangt. Fehlt die Angabe, gilt `false`, und NET bindet den Adapter
+  nicht ein (Schritt 2).
 - `restrictions` nennt Parameterformen, die das Ziel nicht darstellen kann. Eine Einschränkung trifft auf eine Vorgabe
   zu, wenn diese die Form `unsupported` verwendet und alle gesetzten Felder `protocol`, `addressFamily` und `direction`
   übereinstimmen; ein nicht gesetztes Feld gilt für jeden Wert. „Keine Portbereiche bei SCTP“ ist
@@ -2102,7 +2129,8 @@ NarrowingEntry {
 
 NET hält erweiternde Aufträge je Bindung über `holdExtensions` und `releaseExtensions` zurück (`open-iam:SPEC-677` Nr.
 6). Jede Ursache wirkt für sich; endet eine, wirken die anderen weiter. Zurückgehalten ist allein der Schreibaufruf:
-Zeigt das Ziel beim Lesen davor schon alles, was der Auftrag trägt, wird er `VERIFIED`, ohne zu schreiben.
+Zeigt das Ziel beim Lesen davor schon alles, was der Auftrag trägt, und ist das dauerhaft gespeichert, wird er
+`VERIFIED`, ohne zu schreiben.
 
 | Ursache | Beginnt | Endet |
 | --- | --- | --- |
@@ -3011,8 +3039,8 @@ Metriken nennen weder Mandant, Person noch Kennungen aus dem Ziel; je Mandant ze
 
 | ID | System | Version | Vertrag |
 | --- | --- | --- | --- |
-| `SPEC-012` | `blf-provisioning-api` | open-iam `db9a2fc4f` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
-| `SPEC-039` | `blf-api` | open-iam `db9a2fc4f` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
+| `SPEC-012` | `blf-provisioning-api` | open-iam `2e2a37650` | `open-iam:SPEC-674` bis `open-iam:SPEC-682` |
+| `SPEC-039` | `blf-api` | open-iam `2e2a37650` | `open-iam:SPEC-253` (Typen), `open-iam:SPEC-348` (Personen), `open-iam:SPEC-357` (Zuordnung des Betreibers), `open-iam:SPEC-428` (Initialisierung), `open-iam:SPEC-446` (Datensätze), `open-iam:SPEC-119` (Entscheidung über Aufträge, verlorene Lease), `open-iam:SPEC-267` und `open-iam:SPEC-1005` (Absicherung der Verbindung), `open-iam:SPEC-1008` (Metrik der verlorenen Lease), `open-iam:SPEC-123`, `open-iam:SPEC-481`, `open-iam:SPEC-482` (Audit) |
 
 Der Vertrag ist spezifiziert, aber noch nicht als Artefakt veröffentlicht. Der Stand ist der open-iam-Commit, gegen den
 diese Spezifikation geschrieben ist; Nummern und Abschnitte der zitierten Kennungen gelten für diesen Stand. Ein
@@ -3028,7 +3056,6 @@ eigene Auftragslogik (LH-FA-12).
 | ID | Fehlende Fähigkeit | Betroffen | Bis dahin |
 | --- | --- | --- | --- |
 | `SPEC-030` | Ablage der BLF außerhalb des Restore-Bereichs auch für Einträge externer Fachdomänen, ohne dass ein Lesefehler die Initialisierung beendet | LH-FA-11.a, Schritte 2, 3 | Eigener Port für das Protokoll |
-| `SPEC-115` | Vertragsfall dafür, dass ein verschwiegener betroffener Teil vor einer Anlage als nicht bestimmbar gilt | LH-FA-08, LH-FA-13.a, Schritt 1 | Der Consumer prüft den Adapter mit einem eingeschränkten Konto; NET gibt einen Adapter ohne `readAccessChecked` nicht an die BLF weiter |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
@@ -3055,6 +3082,8 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-108` | `RESUME` bei jedem Code und für einen überholten Auftrag | `open-iam:SPEC-677` Nr. 5 |
 | `SPEC-110` | Geltende Absicherung für TLS und SSH einer Bindung für eine eigene lesende Verbindung der Fachdomäne | `open-iam:SPEC-675` Nr. 5 g) |
 | `SPEC-113` | Abweisung eines Connectors ohne `PTC-CT-29` oder `PTC-CT-30` | `open-iam:SPEC-678` Nr. 1 |
+| `SPEC-115` | Vertragsfall dafür, dass ein verschwiegener betroffener Teil vor einer Anlage als nicht bestimmbar gilt | `open-iam:SPEC-678` Nr. 1, `open-iam:SPEC-682` (`PTC-CT-14`) |
+| `SPEC-116` | Auftrag erst `VERIFIED`, wenn belegt ist, dass die Änderung einen Neustart des Ziels übersteht | `open-iam:SPEC-677` Nr. 4, `open-iam:SPEC-678` Nr. 1 |
 
 ## 7. Festlegungen der Harness-Werkzeuge
 
@@ -3110,3 +3139,4 @@ schärft, deklariert die ADR aufwärts in ihrem `Schärft:`-Feld
 | 2026-12-24 | Nicht deklarierte Inhalte, Befund in der Rückfrage, `RESUME` ohne Abweisung     |
 | 2026-12-24 | Absicherung der Umgebungsabfrage aus der BLF, Folge fehlender Nachweise dazu    |
 | 2026-12-24 | Belegtes Leserecht des Connectors durch die BLF, eigene Regel für den Rest      |
+| 2026-12-25 | Entzug erst mit dauerhaft gespeicherter Wirkung beendet, betroffene Teile belegt  |
