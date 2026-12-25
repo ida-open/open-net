@@ -2087,27 +2087,32 @@ Fehler-Code (§4). **Schritte:**
      auch gegenüber anderen Installationen und externen Verwaltungsinstanzen (LH-FA-08).
    - NET gibt `absenceGrants` und `memberRemovalGrants` für jede Klasse und `removalGrants` für jedes Feld an, auch für
      eines ohne `grants`; keine dieser Angaben hat eine Voreinstellung (`open-iam:SPEC-675` Nr. 1). Kann das Entfernen
-     einer Regel im Ziel Zugriff öffnen (`removalMayExpose` in `SPEC-001`), nennt die betroffene Klasse das damit. Nennt
-     bei `removalMayExpose = true` keine Klasse eine solche Wirkung, weist NET die Vorlage mit
-     `REMOVAL_EFFECT_NOT_DECLARED` ab.
+     einer Regel im Ziel Zugriff öffnen (`removalMayExpose` in `SPEC-001`), trägt die betroffene Klasse `absenceGrants =
+     true`. Trägt es bei `removalMayExpose = true` keine Klasse, weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_DECLARED`
+     ab.
    - **Leer im Ziel:** Ob eine Regel ohne Einträge in einem Feld oder ohne Mitglieder mehr erlaubt als mit einem, etwa
      jede Gegenstelle, nennt der `ConnectorDescriptor` mit `whenEmpty` je Feld und `membersWhenEmpty`
      (`open-iam:SPEC-678` Nr. 2). Allein `NOT_UNRESTRICTED` schließt das aus; `UNKNOWN` zählt wie `UNRESTRICTED`.
-     Schließt der Connector es nicht aus, gibt NET für das Feld `LAST` oder `ALWAYS` an, wenn die Klasse `UPDATE`
-     deklariert, und für die Mitglieder, wenn sie `REMOVE_MEMBER` deklariert. Das gilt auch für ein Feld ohne `grants`,
-     nicht aber für eines nach `partField` mit `written = false`. Öffnet schon das Entfernen eines von mehreren
-     Einträgen, gilt `ALWAYS`; das sagt der Connector nicht, NET entnimmt es der Bedeutung des Felds.
+     Schließt der Connector es nicht aus, gibt NET für das Feld oder die Mitglieder `LAST` an, gleich, welche
+     Operationen die Klasse deklariert, und auch für ein Feld ohne `grants`. Ausgenommen ist ein Feld nach `partField`
+     mit `written = false`. `ALWAYS` gibt NET nie an: In jeder Rolle aus `SPEC-128` mit mehreren Einträgen nennt jeder
+     etwas, wofür die Regel gilt, und einen von mehreren zu entfernen engt sie ein. Ein Feld, bei dem das anders ist,
+     bietet der Adapter nicht an; das prüft `removal-effect` (`SPEC-137`).
      - Steht dort trotzdem `NEVER`, weist die BLF die Vorlage mit `SCHEMA_VALIDATION_FAILED` ab und nennt Klasse und
        Feld (`open-iam:SPEC-675` Nr. 5 a)).
-     - Stützt sich `NEVER` auf ein `NOT_UNRESTRICTED`, das `PTC-CT-01` für diese Konfiguration nicht belegt, weist sie
-       die Freigabe mit `CAPABILITY_MISSING` ab (`open-iam:SPEC-675` Nr. 5 b)). NET zeigt beides der Person, die vorlegt
-       oder freigibt.
+     - Stützt sich `NEVER` auf ein `NOT_UNRESTRICTED`, das für diese Konfiguration nicht belegt ist, weist sie
+       die Freigabe mit `CAPABILITY_MISSING` ab (`open-iam:SPEC-675` Nr. 5 b)). Belegt ist es durch `PTC-CT-01` oder
+       dadurch, dass der Nachweis das Feld als nach der Anlage nicht änderbar nennt. NET zeigt beides der Person, die
+       vorlegt oder freigibt.
    - **Leerbar:** Eine Klasse aus `ruleClasses` mit `absenceGrants = true` nimmt NET nur an, wenn eine Regel ohne
      erlaubende Inhalte nichts erlaubt und die BLF jede Regel der Klasse so leeren kann. Es gilt `presenceGrants =
      false`, kein Feld in `keyFields` trägt `grants`, und jedes andere Feld mit `grants` sowie die Mitglieder mit
      `membersGrant` tragen `NEVER`, was `NOT_UNRESTRICTED` voraussetzt. Die Klasse deklariert die Operationen, die sie
-     leeren (`UPDATE`, `REMOVE_MEMBER`). Sonst weist NET die Vorlage mit `CAPABILITY_NOT_DECLARED` ab: Das Löschen und
-     das Leeren könnten dort Zugriff öffnen, und ein Entzug hätte keinen sicheren Weg.
+     leeren (`UPDATE`, `REMOVE_MEMBER`), und ihr Profil nennt `closedWhenEmpty` (`SPEC-001`). `NOT_UNRESTRICTED` allein
+     genügt nicht, weil es auch gilt, wenn das Ziel ein Leeren abweist. Sonst weist NET die Vorlage mit
+     `CAPABILITY_NOT_DECLARED` ab: Das Löschen und das Leeren könnten dort Zugriff öffnen, und ein Entzug hätte keinen
+     sicheren Weg. Fehlt nur der Nachweis zu `closedWhenEmpty` (`SPEC-004`), scheitert die Eignungsprüfung mit
+     `CAPABILITY_NOT_EVIDENCED`.
    - NET gibt `presenceGrants`, `membersGrant` und `grants` für jede Klasse und jedes Feld ausdrücklich an, weil ohne
      Angabe `true` gilt, auch für die Felder in `keyFields` und das Feld eines Eigentumsmarkers. Die Anlage einer Regel
      ohne erlaubende Inhalte ist **neutral** und läuft auch, während Erweiterungen der Bindung ruhen
@@ -2443,15 +2448,23 @@ manuelle Sperre oder `BINDING_OVERLAP`, muss auch er behoben sein, bevor die BLF
 obwohl die Klasse dort `NEVER` trägt (LH-FA-13.a, Schritt 3, „Leer im Ziel“), kann ein Entzug öffnen. NET vergleicht das
 beim Start mit jeder Bindung des Zieltyps, nennt die betroffenen mit ihren Regeln und eskaliert sofort. Eine erneute
 Vorlage weist die BLF ab, und die Versionssperre bleibt; ein offener Entzug erscheint wie sonst als Exposition
-(`REMOVAL_OPEN`). Zur bisherigen Version kehrt der Betreiber dann nicht zurück. Drei Wege bleiben:
+(`REMOVAL_OPEN`). Nennt der Adapter weiter `NOT_UNRESTRICTED`, zeigt aber `PTC-CT-01` das Gegenteil, gilt dasselbe. NET
+sieht dann nur, dass die Freigabe mit `CAPABILITY_MISSING` scheitert; es weist die freigebende Person darauf hin, dass
+sie den Grund im Testbericht nachsieht, und eskaliert.
 
-- **Ablösen** durch eine Bindung mit `LAST` oder `ALWAYS` an dieser Stelle, wenn die Klasse `absenceGrants = false`
-  trägt. Das geht auch, während Ressourcen offen sind. Ein offener Entzug des letzten Eintrags ist danach eine
-  Erweiterung (LH-FA-13.a, Schritt 6, „Verengen“); gehört er zu einer Schutzmaßnahme, stellt NET sie auf die ganze
+Zur bisherigen Version kehrt der Betreiber in keinem dieser Fälle zurück, auch nicht nach „Fehlermodi“: Dort öffnete der
+nächste Entzug. Nennt der neue Adapter nur `UNKNOWN`, gilt das, bis geklärt ist, wie sich das Ziel verhält. Drei Wege
+bleiben:
+
+- **Ablösen** durch eine Bindung mit `LAST` an dieser Stelle, auch während Ressourcen offen sind. Das geht immer bei
+  `absenceGrants = false`, sonst nur, wenn ein Feld ohne `grants` betroffen ist, weil „Leerbar“ für die übrigen und für
+  Mitglieder `NEVER` verlangt. Einen noch offenen Entzug des letzten Eintrags führt die BLF danach nicht mehr aus,
+  solange Erweiterungen ruhen, und für eine Schutzmaßnahme nie. NET stellt eine solche Schutzmaßnahme auf die ganze
   Ressource um.
 - **Adapter berichtigen:** Eine weitere Version setzt ein leeres Feld im Ziel so um, dass es nichts erlaubt, nennt
-  `NOT_UNRESTRICTED` und belegt es mit `PTC-CT-01`. Bei `absenceGrants = true` ist das der einzige Weg, die Bindung zu
-  behalten, weil NET dort `NEVER` verlangt.
+  `NOT_UNRESTRICTED` und belegt es mit `PTC-CT-01`. War die Angabe nur `UNKNOWN` und verhält sich das Ziel schon so,
+  genügt eine Version mit der belegten Angabe. Ist die Ablösung nicht möglich, ist das der einzige Weg, die Bindung zu
+  behalten.
 - **Mit Rest stilllegen** (LH-FA-13.a), wenn keiner davon möglich ist. Vorher sperrt der Betreiber den Zugriff im Ziel,
   eine berechtigte Person sperrt die Bindung, und alle Freigaben und Anordnungen an ihr enden. Danach lässt NET vor der
   ersten Bestätigung des Rests auch Bedarfe ohne erlaubende Inhalte entfallen, ohne Löschvorgabe und ohne Genehmigung
@@ -2494,7 +2507,7 @@ NetworkTargetProfile {
 RuleClass {
   class: Text, kind: RULE | HELPER, directions: Set<INGRESS | EGRESS>, addressFamilies: Set<IPV4 | IPV6>,
   roles: Map<Text, FieldRole>, membersRole: (PEER | PAIR)?, fixed: Map<Text, Text>, options: List<OptionDecl>,
-  attachmentKey: Text?, priorityUnique: Boolean, pairedEntries: Boolean
+  attachmentKey: Text?, priorityUnique: Boolean, pairedEntries: Boolean, closedWhenEmpty: Boolean
 }
 OptionDecl { field: Text, values: Set<Text>?, default: Text? }
 UnobservedPrerequisite { name: Text, capabilities: Set<Capability> }
@@ -2516,8 +2529,10 @@ Restriction {
   (`RULE_NOT_MAPPABLE`). `priorityUnique` sagt, ob ein Rang in einem Teil nur einmal vorkommen darf. Dann weist der
   Adapter eine Anlage auf einer belegten Nummer ab und überschreibt nie, was dort steht. `pairedEntries` ist `true`,
   wenn jeder Eintrag einer Regel Gegenseite, Protokoll und Ports zusammen trägt. Kann die Regel andere Kombinationen
-  ihrer Werte erlauben oder ist das nicht sicher, ist es `false`. Was ein leeres Feld im Ziel bewirkt, nennt allein der
-  `ConnectorDescriptor` (LH-FA-13.a, Schritt 3, „Leer im Ziel“).
+  ihrer Werte erlauben oder ist das nicht sicher, ist es `false`. `closedWhenEmpty` ist `true`, wenn sich jede Regel der
+  Klasse im Ziel auf „keine erlaubenden Inhalte“ bringen lässt und danach nichts erlaubt; ist das nicht sicher, `false`.
+  Ob ein einzelnes leeres Feld unbeschränkt wirkt, nennt allein der `ConnectorDescriptor` (LH-FA-13.a, Schritt 3, „Leer
+  im Ziel“).
 - `ruleCombination` nennt jede Art, in der Regeln in einem Verwaltungsbereich zusammenwirken können, auch eigene mit
   fremden.
 - `existingConnections` weist das Verhalten des Ziels beim Entzug aus und ist keine Zusage; `TARGET_DEPENDENT` heißt,
@@ -2530,7 +2545,7 @@ Restriction {
   solche Fähigkeit braucht einen Nachweis für genau diese Bindung mit Ablaufzeit (`SPEC-004`).
 - `removalMayExpose` ist `true`, wenn das Entfernen einer verwalteten Regel im Ziel Zugriff öffnen kann, etwa weil ein
   Workload nur isoliert ist, solange ihn eine Regel auswählt. Kann der Adapter das nicht ausschließen, gilt `true`. Bei
-  welcher Klasse und welchem Feld das so ist, geben die Klassen der Bindung an (LH-FA-13.a, Schritt 3).
+  welcher Klasse das so ist, geben die Klassen der Bindung mit `absenceGrants` an (LH-FA-13.a, Schritt 3).
 - `readAccessChecked` ist `true`, wenn der Adapter das Leserecht auch in der Umgebungsabfrage belegt und ohne Beleg so
   verfährt, wie LH-FA-13.a, Schritt 1, „Leserecht“ verlangt. Fehlt die Angabe, gilt `false`, und NET bindet den Adapter
   nicht ein (Schritt 2).
@@ -2688,7 +2703,7 @@ WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: B
                       coordinationRef: Text?, reservedBands: List<(part: Text, band: IntRange)>, source: Text }
 Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, targetEnvironment: Map<Text, Text>,
            configDigest: Text?, bindingId: Text?, validUntil: Instant?, isolation: IsolationEvidence?,
-           terminatingOperations: Map<Text, Set<Operation>>, pairedClasses: Set<Text>,
+           terminatingOperations: Map<Text, Set<Operation>>, pairedClasses: Set<Text>, closedClasses: Set<Text>,
            soleFamily: Boolean, source: Text }
 IsolationEvidence { contentsObservable: Boolean, completenessSource: Text, openingKinds: List<OpeningKind>,
                     isolatingClasses: List<IsolatingClass>, addressFamilies: Set<IPV4 | IPV6> }
@@ -2756,11 +2771,13 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
   `COMBINATION_PRIORITY` die Klassen, für die `pairedEntries` gezeigt ist. Es zählt nur, wenn jeder dieser Nachweise der
   Bindung die Klasse nennt und das Profil dasselbe sagt. Verwendet die geltende Zielabbildung für eine Klasse Paare und
   fehlt das, scheitert die Eignungsprüfung mit `CAPABILITY_NOT_EVIDENCED`; die Form wechselt NET nie selbst.
-  `soleFamily` ist nur bei `ADDRESS_FAMILY_IPV4` und `ADDRESS_FAMILY_IPV6` `true` und belegt, dass am Ziel keine andere
-  Adressfamilie vorkommt (`SPEC-128`). Die Angabe zählt nur, wenn `environmentKeys` den Stand der Adressfamilien nennt
-  oder der Nachweis `bindingId` und `validUntil` trägt. Weicht dieser Stand ab oder läuft der Nachweis ab, zählt sie
-  sofort nicht mehr, auch für bestehende Regeln. `source` nennt den Bericht des Testkits (`SPEC-137`) und, wo er nicht
-  genügt, das Nachweisdokument.
+  `closedClasses` nennt bei denselben Fähigkeiten die Klassen, für die `closedWhenEmpty` gezeigt ist, und zählt nach
+  derselben Regel. Verlangt wird es für jede Klasse mit `absenceGrants = true`. `soleFamily` ist nur bei
+  `ADDRESS_FAMILY_IPV4` und `ADDRESS_FAMILY_IPV6` `true` und belegt, dass am Ziel keine andere Adressfamilie vorkommt
+  (`SPEC-128`). Die Angabe zählt nur, wenn `environmentKeys` den Stand der Adressfamilien nennt oder der Nachweis
+  `bindingId` und `validUntil` trägt. Weicht dieser Stand ab oder läuft der Nachweis ab, zählt sie sofort nicht mehr,
+  auch für bestehende Regeln. `source` nennt den Bericht des Testkits (`SPEC-137`) und, wo er nicht genügt, das
+  Nachweisdokument.
 
 ### SPEC-015 — zurückgezogen
 
@@ -3435,8 +3452,8 @@ zu. Damit sagt der Adapter, was ein Feld bedeutet; die Zielabbildung kann das ni
   „Beliebig“ steht immer ausdrücklich da. Leer lässt NET nur `PEER`, `PAIR` und `PEER_REFERENCE`, und zwar für „nichts
   erlaubt“ (LH-FA-05.a). Der Adapter setzt die leere Menge um (`open-iam:SPEC-678` Nr. 1). Es zählt, was die ganze Regel
   danach im Ziel bewirkt: Lässt er bei Kubernetes den Eintrag der Regelliste weg, erlaubt sie nichts, auch wenn eine
-  leere Gegenseite in einem Eintrag „alle“ hieße. Kann er „nichts erlaubt“ so nicht erreichen, nennt der Connector für
-  das Feld nicht `NOT_UNRESTRICTED`, und NET nimmt die Klasse bei `absenceGrants = true` nicht an.
+  leere Gegenseite in einem Eintrag „alle“ hieße. Kann er „nichts erlaubt“ so nicht erreichen, ist `closedWhenEmpty`
+  `false`, und NET nimmt die Klasse bei `absenceGrants = true` nicht an.
 - **Vollständig:** Eine Klasse mit `kind = RULE` hat `SUBJECT`, dazu entweder `PAIR` oder `PROTOCOL` und genau eine von
   `PEER` und `PEER_REFERENCE`. Fehlt ihr eine andere Rolle, muss die Angabe auf andere Weise feststehen:
   - **Richtung:** `directions` der Klasse nennt nur diese eine.
@@ -4242,7 +4259,8 @@ NET jeden Fall beider Kataloge, der auf es zutrifft.
 | `paired-entries` | Eine Regel mit zwei Einträgen erlaubt keine Mischung aus Gegenseite, Protokoll und Ports, wenn `pairedEntries` gilt |
 | `priority-taken` | Eine Anlage auf einer belegten Rangnummer wird abgewiesen, und das bestehende Objekt bleibt gleich, wenn `priorityUnique` gilt |
 | `isolation` | Im Verwaltungsbereich ist nicht erlaubte Kommunikation untersagt, je Richtung und Adressfamilie des Nachweises; jede Art aus `openingKinds` hebt das sichtbar auf |
-| `removal-effect` | Das Löschen jeder Regel und das Entfernen eines von mehreren Einträgen oder Mitgliedern öffnet Zugriff nur, wo Profil und Klassen es nennen (`absenceGrants`, `ALWAYS`). Das Leeren prüft `PTC-CT-01` |
+| `removal-effect` | Das Löschen jeder Regel und das Entfernen eines von mehreren Einträgen oder Mitgliedern öffnet Zugriff nur, wo es genannt ist: das Löschen bei `absenceGrants = true`, das Entfernen eines von mehreren nie. Das Leeren prüfen `PTC-CT-01` und `empty-closed` |
+| `empty-closed` | Je Klasse mit `closedWhenEmpty`: Eine Regel mit erlaubenden Inhalten lässt sich leeren, das Ziel nimmt es an, `read` zeigt sie leer, und danach ist über sie nichts erlaubt; bei `absenceGrants = true` bleibt der Workload isoliert |
 | `return-traffic` | Antworten einer erlaubten Verbindung verhalten sich, wie `returnTraffic` sagt |
 | `existing-connections` | Eine bestehende Verbindung endet bei jeder Operation aus `terminatingOperations` |
 | `environment-no-secrets` | Werte, Fehler und Logs der Umgebungsabfrage enthalten keine Zugangsdaten |
@@ -4253,8 +4271,8 @@ NET jeden Fall beider Kataloge, der auf es zutrifft.
 - **Nicht anwendbar** ist ein Fall nur, wenn es seinen Gegenstand am Adapter nicht gibt: `environment-transport` ohne
   Netzverbindung zum Ziel, `configuration-rejected` und `environment-configuration` ohne Konfiguration,
   `environment-timeout` ohne Aufruf, der warten kann, `restriction-rejected`, wenn das Ziel jede Form darstellt,
-  `priority-taken` und `paired-entries` ohne die genannte Angabe im Profil. Er steht einem Nachweis nicht im Weg. Jeder
-  andere Fall ist immer anwendbar, soweit die Fähigkeit deklariert ist.
+  `priority-taken`, `paired-entries` und `empty-closed` ohne die genannte Angabe im Profil. Er steht einem Nachweis
+  nicht im Weg. Jeder andere Fall ist immer anwendbar, soweit die Fähigkeit deklariert ist.
 - **Umfang:** Eine nicht deklarierte Fähigkeit braucht keinen Fall. Ist ein Fall zu einer deklarierten nicht ausführbar
   oder nicht bestanden, gilt sie als nicht nachgewiesen, und kein `Evidence`-Eintrag nennt sie.
 - **Bericht:** Je Lauf nennt das Testkit `connectorId`, `connectorVersion`, `configDigest`, bei einem Lauf am Ziel einer
@@ -4266,8 +4284,8 @@ NET jeden Fall beider Kataloge, der auf es zutrifft.
 | Fähigkeit | Fälle für den Nachweis |
 | --- | --- |
 | `ADDRESS_FAMILY_IPV4`, `ADDRESS_FAMILY_IPV6`, `PORT_RANGES` | `rule-exact` |
-| `COMBINATION_ADDITIVE`, `COMBINATION_PRIORITY` | `combination`, `rule-exact`, je nach Profil `paired-entries` und `priority-taken` |
-| `ISOLATION_DEFAULT_DENY` | `isolation`, `removal-effect`, `combination`, dazu `PTC-CT-01` |
+| `COMBINATION_ADDITIVE`, `COMBINATION_PRIORITY` | `combination`, `rule-exact`, je nach Profil `paired-entries`, `priority-taken` und `empty-closed` |
+| `ISOLATION_DEFAULT_DENY` | `isolation`, `removal-effect`, `combination` |
 | `RETURN_TRAFFIC_STATEFUL` | `return-traffic` |
 | `CONNECTION_TERMINATION` | `existing-connections` |
 
@@ -4291,7 +4309,7 @@ simulierte Ziel. Jeder Fall prüft auch, dass im Ziel nichts Unzulässiges ankam
 | LH-QA-04 | LH-FA-12.a | Kein Modul hängt von IAM ab, `open-net-core` von keinem Adapter und keinem Zielclient, kein Modul in einem Zyklus; je ein eingebauter Verstoß lässt die Prüfung scheitern; eine Anwendung ohne IAM setzt Open NET zusammen und führt eine Freigabe bis zur Verifikation und zum Entzug |
 | LH-QA-05 | `SPEC-139` | Anwendung und Adapterprojekt mit Maven und Gradle allein aus den veröffentlichten Artefakten; Vergleich der öffentlichen API mit dem vorigen Release; POM, Lizenzangabe, Prüfsumme, Signatur und SBOM je Artefakt vorhanden, gültig und zueinander passend |
 | LH-QA-06 | LH-FA-10.b, LH-FA-10.c, Abschnitt 5 | Erfolgreicher Auftrag, Wiederholung, Quarantäne, zurückgehaltener Auftrag und Abweichung: in Betriebssicht und Metriken je unterscheidbar |
-| LH-QA-07 | `SPEC-136`, `SPEC-137` | Ingress, Egress, Isolation, überlappende Regeln, gemeinsame Bedarfe, Fremdbestand, Entzug, Drift, Zeitüberschreitung, Teilwirkung, Verifikation; jede Fähigkeit einmal ohne Nachweis: keine Freigabe |
+| LH-QA-07 | `SPEC-136`, `SPEC-137` | Ingress, Egress, Isolation, überlappende Regeln, gemeinsame Bedarfe, Fremdbestand, Entzug, Drift, Zeitüberschreitung, Teilwirkung, Verifikation; jede Fähigkeit einmal ohne Nachweis: keine Freigabe; ein neuer Adapter, der ein Öffnen durch Leeren nicht mehr ausschließt: Eskalation beim Start, kein Schreibaufruf, Ablösung bei offener Schutzmaßnahme entzieht die ganze Regel; ein Ziel, das ein Leeren abweist: Klasse mit `absenceGrants` nicht angenommen |
 | LH-QA-08 | `SPEC-135` | Last- und Ausfalltest; je Grenze eine Überschreitung mit Meldung und Ende |
 | LH-QA-09 | LH-FA-10.c, LH-FA-10.d | Nachweis geändert und gelöscht: `EVIDENCE_INVALID`; Lesen ohne `audit.read` und aus fremdem Mandanten: abgewiesen; Metadaten ohne `NET_METADATA_READ`: verborgen; abgelaufene Nachweise entfernt, noch benötigte behalten |
 
@@ -4420,7 +4438,7 @@ lässt andere Zieltypen und Bindungen unverändert.
 | `SPEC-016` | *zurückgezogen* | Die Zugangsdaten zum Schreiben kennt allein der Betreiber (LH-FA-13.a, Schritt 3) | — |
 | `SPEC-019` | *zurückgezogen* | Den Fall trägt der BLF-Vertrag; siehe `SPEC-038` | — |
 | `SPEC-025` | *zurückgezogen* | Geänderte Klassen trägt die Ablösung (LH-FA-13.b) | — |
-| `SPEC-038` | `REMOVAL_EFFECT_NOT_DECLARED` | `removalMayExpose = true`, aber keine Klasse nennt ein erweiterndes Entfernen | Keine Vorlage |
+| `SPEC-038` | `REMOVAL_EFFECT_NOT_DECLARED` | `removalMayExpose = true`, aber keine Klasse trägt `absenceGrants = true` | Keine Vorlage |
 | `SPEC-040` | *zurückgezogen* | Eine neue `connectorVersion` sichert die BLF ab (LH-FA-13.b, Schritt 4) | — |
 | `SPEC-041` | `PARTS_NOT_COVERED` | Bedarf nennt einen Teil außerhalb der geltenden Fassung | Bedarf nicht aufzeichnen |
 | `SPEC-119` | `CHANGE_NOT_SAFE` | Eine Änderung hätte einen Zustand mit nicht genehmigtem Zugriff, oder NET kann das nicht ausschließen (LH-FA-06.b) | Nur Entzüge aufzeichnen, übrige Bedarfe nachholen |
