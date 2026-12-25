@@ -334,6 +334,11 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 5. Eine Anordnung gilt, bis eine berechtigte Person sie aufhebt. Verlangt eine gültige Freigabe, was die Anordnung
    einschränkt, ist die Aufhebung eine Erweiterung und braucht die Genehmigung nach LH-FA-04.b. Bei jeder neuen Freigabe
    für die Ressource zeigt NET, dass die Schutzmaßnahme sie aufhält.
+6. Die Anordnung sperrt auch dieselbe Kommunikation über eine andere Regel. NET hält in `blocked` fest, was sie sperrt
+   (`SPEC-109`). Solange sie gilt, zeichnet es in dieser Bindung keinen erlaubenden Bedarf neu auf und erweitert keinen,
+   dessen Inhalt sich damit überschneidet, auch keinen, der nur aus der gesperrten Regel in eine andere wandert. Der
+   Umsetzungsstand nennt dafür `MEASURE`, und die genehmigende Person sieht es vorher. Erlaubt schon bei der Anordnung
+   eine andere Regel denselben Zugriff, zeigt NET sie der anordnenden Person und bietet an, sie mit zu sperren.
 
 **Form der Schutzmaßnahme** (`open-iam:SPEC-675` Nr. 2):
 
@@ -537,9 +542,9 @@ erfasste und entfallene Bedarfe. **Schritte:**
    `FIELD_NOT_MANAGED`, etwa weil gleichzeitig eine neue Fassung der Bindung freigegeben wurde, leitet NET neu ab. Kann
    ein neuer Bedarf auch dann nicht aufgezeichnet werden, zeichnet NET die Entfälle ohne ihn auf. Fehlt dadurch ein
    Ersatz nach „Entfernen, das Zugriff öffnet“, erteilt NET keine Löschvorgabe.
-3. Hat eine Ressource danach keinen Bedarf mehr, der sie verlangt, erteilt NET unmittelbar nach dem Commit die
-   Löschvorgabe über `releaseRemoval` (`open-iam:SPEC-675` Nr. 2 c)). Sie nennt genau die Bedarfe, die dann noch leben,
-   also keinen oder die Schutzmaßnahme und die Bedarfe, denen sie vorgeht.
+3. Hat eine Ressource danach keinen Bedarf mehr, der sie verlangt, erteilt NET unmittelbar nach dem Commit, bei einem
+   Hilfsobjekt nach LH-FA-06.b, Schritt 3, die Löschvorgabe über `releaseRemoval` (`open-iam:SPEC-675` Nr. 2 c)). Sie
+   nennt genau die Bedarfe, die dann noch leben, also keinen oder die Schutzmaßnahme und die Bedarfe, denen sie vorgeht.
 
 **Ausstehende Löschvorgabe:** Der letzte Bedarf entfällt auch dann sofort, wenn die Löschvorgabe scheitert; die BLF
 meldet die Ressource solange als `ORPHANED`. NET zeigt den Zugriff als offene Exposition und wiederholt den Aufruf mit
@@ -697,7 +702,7 @@ angelegte Regel zählt nicht dazu; sie weist der Gesamtstatus als nicht umgesetz
 - Ob `RESTORE` oder der Entzug der ganzen Ressource die Isolation herstellen kann, sagt `SPEC-047`, „Isolation“. Kann es
   keines von beiden, eskaliert NET sofort, und der Betreiber sperrt den Zugriff im Ziel.
 
-**Vollständigkeitsbeleg:** Nach der ersten Inbetriebnahme und nach jeder unvollständigen Ermittlung übergibt NET alle
+**Vollständigkeitsbeleg:** Nach der ersten Inbetriebnahme und wenn der BLF der Beleg fehlt, übergibt NET alle
 Bedarfe eines Mandanten in einer Transaktion. Bis dahin hält die BLF Entfernungen zurück (`open-iam:SPEC-676` Nr. 1 a)
 und e)); NET zeigt sie als offen.
 
@@ -874,6 +879,10 @@ Eine Stufe ist, was NET in einer Transaktion aufzeichnet. **Schritte:**
    isoliert ist, zeichnet NET zuerst ihren Bedarf auf. Bedarfe, die an derselben Seite desselben Objekts über andere
    Ressourcen etwas erlauben, folgen, wenn sie verifiziert ist. Beim Abbau gilt die umgekehrte Folge (LH-FA-05.a,
    „Entfernen, das Zugriff öffnet“).
+   - **Hilfsobjekte:** Braucht eine Regel ein Hilfsobjekt (LH-FA-07.a), zeichnet NET zuerst dessen Bedarf auf und den
+     der Regel, wenn es verifiziert ist. Endet die Regel, entfallen beide Bedarfe sofort; die Löschvorgabe für das
+     Hilfsobjekt erteilt NET erst, wenn das Löschen der Regel verifiziert ist. Bleibt die Regel, entfällt ein Eintrag
+     der Gegenseite sofort. An einem geordneten Ort zählen Hilfsobjekt und Regel als ein Bedarf nach Schritt 5.
 4. **Alles Übrige.** Bedarfe ohne eine solche Abhängigkeit gehören in die erste Stufe, zusammen mit den Entzügen, etwa
    Egress an der Quelle und Ingress am Ziel. An einem additiven Ort warten sie nicht darauf, dass ein Entzug verifiziert
    ist.
@@ -942,19 +951,23 @@ die geltende Fassung der Bindung. **Ausgabe:** die Bedarfe für die Regeln, die 
      und Ports. Kennt das Ziel eine Form nicht (`restrictions` in `SPEC-001`), weist erst Schritt 3 den Bedarf mit
      `PARAMETER_NOT_SUPPORTED` ab; die Abbildung ersetzt sie nicht durch eine andere.
    - **Trennbar:** Teilen sich Bedarfe eine Ressource, erlaubt die Regel genau die Summe ihrer Inhalte, auch nachdem
-     einer davon entfallen oder geändert ist. Dafür gilt `contentCombination` der Klasse, soweit es nachgewiesen ist
-     (`SPEC-004`):
-     - `PAIRS`: Jeder Eintrag trägt Gegenseite, Protokoll und Ports zusammen. Bedarfe dürfen sich die Regel teilen.
-     - `PRODUCT`: Die Regel erlaubt jede Kombination ihrer Werte. Die Abbildung nennt je Klasse höchstens ein
-       erlaubendes Feld, in dem sich Bedarfe derselben Regel unterscheiden dürfen, etwa die Quellen. Die Werte aller
-       anderen erlaubenden Felder gehen in den `externalKey` ein. Verschiedene Ports stehen so in verschiedenen Regeln,
-       und gemischte Paare können nicht entstehen.
-     - Ohne nachgewiesene Angabe gehen die Werte aller erlaubenden Felder in den `externalKey` ein.
-   - **Eigene Hilfsobjekte:** Ein Hilfsobjekt, etwa eine Adressliste, dient genau einer Regel und trägt deren Kennung im
-     `externalKey`. Sonst öffnete ein Eintrag für die eine Regel auch die andere.
+     einer davon entfallen oder geändert ist. Die Fassung der Zielabbildung legt je Klasse eine von zwei Formen fest:
+     - **Ein Wert je Regel:** Eine Regel trägt genau ein Protokoll mit genau einer Angabe zu Quell- und Zielport, also
+       einem Port, einem Bereich oder einer weiten Angabe. Zwei Ports ergeben zwei Regeln. Unterscheiden dürfen sich die
+       Bedarfe einer Regel allein in der Gegenseite. Ihr Feld ist `UNION`, oder sie steht in den Mitgliedern; sonst
+       steht jeder Eintrag der Gegenseite in einer eigenen Regel.
+     - **Paare:** Jeder Eintrag der Regel trägt Gegenseite, Protokoll und Ports zusammen, und das Feld ist `UNION`, oder
+       die Einträge sind Mitglieder. Diese Form ist nur zulässig, wenn sie für die Klasse nachgewiesen ist
+       (`pairedClasses` in `SPEC-004`), sonst gilt `CAPABILITY_NOT_EVIDENCED`.
+   - **Übrige Felder:** Alle anderen Felder folgen allein aus dem, was in den `externalKey` eingeht, nie aus der
+     einzelnen Freigabe. Verschiedene Freigaben verlangen dort sonst Verschiedenes, und die BLF sperrte die Regel samt
+     ihren Entzügen (`open-iam:SPEC-676` Nr. 2).
+   - **Hilfsobjekte:** Ein Hilfsobjekt, etwa eine Adressliste, trägt allein die Gegenseite genau einer Regel. Protokoll
+     und Ports stehen in der Regel selbst. Seine Kennung leitet sich aus der Kennung dieser Regel ab.
    - **Stabil:** Derselbe Teil ergibt mit derselben Fassung der Abbildung dieselbe `ResourceRef`. Was in `keyFields`
-     steht und was bestimmt, für wen die Regel gilt, geht in den `externalKey` ein; ein anderer Wert ist eine andere
-     Ressource (LH-FA-13.a, Schritt 3).
+     steht, was bestimmt, für wen die Regel gilt, und bei einem Wert je Regel Protokoll und Ports gehen in den
+     `externalKey` ein; ein anderer Wert ist eine andere Ressource (LH-FA-13.a, Schritt 3). Der Bedarf ohne erlaubende
+     Inhalte (LH-FA-05.a) und eine Schutzmaßnahme behalten die `ResourceRef` der Regel, die sie leeren oder sperren.
    - **Benannt:** Jeder erlaubende Inhalt steht in einem Feld oder Mitglied, das die Klasse als erlaubend deklariert.
 
    Gibt es für den Teil keine Klasse, etwa weil das Ziel nur eine Richtung verwaltet, oder ist eine Bedingung verletzt,
@@ -970,6 +983,10 @@ die geltende Fassung der Bindung. **Ausgabe:** die Bedarfe für die Regeln, die 
 bisherigen entfällt er nach LH-FA-06.b; sie bleibt, solange andere Bedarfe sie verlangen. Jede andere Änderung ändert
 dieselbe Regel. Ist die Operation dafür nicht ausführbar, zeichnet NET eine Erweiterung nicht auf, und eine Verengung
 eskaliert (`SPEC-047`).
+
+Bei einem Wert je Regel entfällt mit einem Port allein dessen Regel; die übrigen bleiben unberührt. Wird ein Portbereich
+enger, ist die engere Regel eine neue. Ruhen Erweiterungen, fällt die Kommunikation bis dahin aus; NET nennt das vorher
+(LH-FA-06.b, „Unterbrechung zeigen“).
 
 **Semantik des Ziels:** NET stützt sich allein auf Eigenschaften, die für die Bindung nachgewiesen sind (`SPEC-004`).
 Der Wert im Netzwerkprofil genügt nicht.
@@ -1004,7 +1021,7 @@ gelten:
 - Die geltende Fassung verlangt `CONNECTION_TERMINATION`, und der Nachweis dafür gilt.
 - Die Umgebung ist belegt (LH-FA-13.a, Schritt 7).
 - Das Ende ist durch die BLF belegt, nicht durch einen Nachweis des Betreibers (LH-FA-10.a).
-- Kein anderer lebender Bedarf derselben Bindung verlangt den entzogenen Inhalt weiter.
+- Ein Teil des Entzogenen wird von keinem lebenden Bedarf derselben Bindung mehr verlangt. Die Zusage gilt nur für ihn.
 
 NET hält das Ergebnis je Bedarf fest, bei einer Verengung wie bei einem Entfall (`terminationPromised` in `SPEC-107`),
 und zeigt es am Umsetzungsstand. Bis dahin sagt es, dass der Entzug offen ist. Vor einem
@@ -1025,8 +1042,7 @@ Teile derselben Freigabe unberührt; der Umsetzungsstand nennt seinen Code.
 **Grenzen:**
 
 - Die Form der Zielabbildung legt diese Spezifikation noch nicht fest. Schritt 2 sagt, was jede erfüllen muss. NET prüft
-  das an Netzwerkprofil und Klassen; dass `contentCombination` stimmt, belegt der Nachweis zur Regelkombination
-  (`SPEC-004`).
+  das an Netzwerkprofil und Klassen.
 - Routing, NAT, Load Balancing, TLS-Terminierung und Gateways verwaltet NET nicht. Übersetzt ein Gerät auf dem Weg
   Adressen, gilt die Regel für die Adressen am Durchsetzungsort (`addressSpace` in `SPEC-049`).
 
@@ -2242,7 +2258,7 @@ NetworkTargetProfile {
   removalMayExpose: Boolean, readAccessChecked: Boolean, environmentKeys: List<Text>,
   unobservedPrerequisites: List<UnobservedPrerequisite>, restrictions: List<Restriction>
 }
-RuleClass { class: Text, contentCombination: (PAIRS | PRODUCT)? }
+RuleClass { class: Text, pairedEntries: Boolean }
 UnobservedPrerequisite { name: Text, capabilities: Set<Capability> }
 Restriction {
   unsupported: PORT_RANGE | SOURCE_PORT | ANY_PORT | ADDRESS_RANGE | ANY_ADDRESS | PROTOCOL_PARAMETER | DYNAMIC_TARGET,
@@ -2255,8 +2271,8 @@ Restriction {
 - `netCompatibility` ist ein Versionsbereich der NET-Bibliothek, etwa `>=1.2.0 <2.0.0`.
 - `ruleClasses` nennt die Klassen, mit denen der Adapter Netzwerkzugriffsregeln verwaltet, auch Hilfsobjekte, die eine
   Regel braucht, etwa Adresslisten. Andere Klassen kann eine Bindung nur lesen (LH-FA-07.a, Schritt 1).
-  `contentCombination` sagt, ob ein Eintrag Gegenseite, Protokoll und Ports zusammen trägt (`PAIRS`) oder die Regel jede
-  Kombination ihrer Werte erlaubt (`PRODUCT`). Es fehlt, wenn der Adapter keines von beiden zusichern kann.
+  `pairedEntries` ist `true`, wenn jeder Eintrag einer Regel Gegenseite, Protokoll und Ports zusammen trägt. Kann die
+  Regel andere Kombinationen ihrer Werte erlauben oder ist das nicht sicher, ist es `false`.
 - `ruleCombination` nennt jede Art, in der Regeln in einem Verwaltungsbereich zusammenwirken können, auch eigene mit
   fremden.
 - `existingConnections` weist das Verhalten des Ziels beim Entzug aus und ist keine Zusage; `TARGET_DEPENDENT` heißt,
@@ -2425,7 +2441,7 @@ WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: B
                       coordinationRef: Text?, source: Text }
 Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, targetEnvironment: Map<Text, Text>,
            configDigest: Text?, bindingId: Text?, validUntil: Instant?, isolation: IsolationEvidence?,
-           terminatingOperations: Map<Text, Set<Operation>>, contentCombinations: Map<Text, PAIRS | PRODUCT>,
+           terminatingOperations: Map<Text, Set<Operation>>, pairedClasses: Set<Text>,
            source: Text }
 IsolationEvidence { contentsObservable: Boolean, openingKinds: List<OpeningKind>,
                     isolatingClasses: List<IsolatingClass>, addressFamilies: Set<IPV4 | IPV6> }
@@ -2488,10 +2504,11 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
   ab (`unobservedPrerequisites`), muss er zusätzlich `bindingId` der Bindung und ein nicht abgelaufenes `validUntil`
   tragen. `isolation` steht nur bei `ISOLATION_DEFAULT_DENY`; ohne die Bedingungen aus `SPEC-003` zählt der Eintrag
   nicht. `terminatingOperations` nennt bei `CONNECTION_TERMINATION` je Klasse die Operationen, bei denen das Ende
-  bestehender Verbindungen gezeigt ist, und ist sonst leer. `contentCombinations` nennt bei `COMBINATION_ADDITIVE` und
-  `COMBINATION_PRIORITY` je Klasse, was gezeigt ist. Als nachgewiesen gilt `contentCombination` einer Klasse nur, wenn
-  jeder dieser Nachweise der Bindung denselben Wert nennt wie das Profil. `source` nennt den Testlauf oder das
-  Nachweisdokument.
+  bestehender Verbindungen gezeigt ist, und ist sonst leer. `pairedClasses` nennt bei `COMBINATION_ADDITIVE` und
+  `COMBINATION_PRIORITY` die Klassen, für die `pairedEntries` gezeigt ist. Es zählt nur, wenn jeder dieser Nachweise der
+  Bindung die Klasse nennt und das Profil dasselbe sagt. Verwendet die geltende Zielabbildung für eine Klasse Paare und
+  fehlt das, scheitert die Eignungsprüfung mit `CAPABILITY_NOT_EVIDENCED`; die Form wechselt NET nie selbst. `source`
+  nennt den Testlauf oder das Nachweisdokument.
 
 ### SPEC-015 — zurückgezogen
 
@@ -3402,7 +3419,7 @@ MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING |
 - `objectIds` nennt die durchsetzenden Netzwerkobjekte des Teils, bei einer Zone ihre Mitglieder an diesem Ort.
 - `missing` nennt, was von dem Teil nicht aufgezeichnet ist: `REJECTED` mit dem Code der Auflösung oder Abweisung,
   `DERIVATION_PENDING` bei ausstehender Ableitung, `WAITING` bei einer wartenden Stufe und `MEASURE`, wenn eine
-  Schutzmaßnahme den Bedarf ersetzt. `objectId` ist das Objekt, um das es geht, auch das der Gegenseite.
+  Schutzmaßnahme den Bedarf ersetzt oder aufhält. `objectId` ist das Objekt, um das es geht, auch das der Gegenseite.
 - `exposures` nennt die offenen Expositionen der Freigabe (`SPEC-091`).
 - `isolation` ist die Isolationsaussage (LH-FA-09.c) für Richtung und Adressfamilie des Teils. Ist ihr Gegenstand der
   Verwaltungsbereich, gilt dessen Zustand. Sind es Regeln, zählen alle, die eines der `objectIds` in dieser Richtung und
@@ -3425,9 +3442,19 @@ MissingPiece { objectId: UUID, reason: REJECTED | DERIVATION_PENDING | WAITING |
 ```text
 ProtectiveMeasure {
   measureId: UUID, tenantId: TenantId, bindingId: Text, resource: ResourceRef, desired: DesiredState,
-  orderedBy: PrincipalRef, orderedAt: Instant, reason: Text?, liftedBy: PrincipalRef?, liftedAt: Instant?, version: Long
+  blocked: List<BlockedTraffic>, orderedBy: PrincipalRef, orderedAt: Instant, reason: Text?, liftedBy: PrincipalRef?,
+  liftedAt: Instant?, version: Long
 }
+BlockedTraffic { objectIds: List<UUID>, direction: INGRESS | EGRESS, peers: List<Text>, protocol: Text,
+                 sourcePorts: Ports, destinationPorts: Ports? }
 ```
+
+- `blocked` nennt die Kommunikation, die der gesperrte Inhalt bei der Anordnung erlaubte: `objectIds` die Objekte, für
+  die die Regel gilt, `peers` die Adressbereiche oder Selektoren der Gegenseite. Zwei Angaben überschneiden sich, wenn
+  sie dieselbe Richtung und mindestens ein gemeinsames Objekt haben und Gegenseite, Protokoll und Ports sich je
+  überschneiden. Kann NET das bei Selektoren nicht ausschließen, gilt es als Überschneidung.
+- Bei einer Ressource, die es noch nicht gibt, ist `blocked` leer, bis eine Freigabe sie verlangt; dann trägt NET deren
+  Inhalt ein. Die anordnende Person erfährt, dass bis dahin nur diese eine Regel gesperrt ist.
 
 - NET legt sie mit der Anordnung an (LH-FA-04.a, Schritt 1), auch für eine Ressource, die es noch nicht gibt.
   `measureId` ist ihre zufällige Kennung, `reason` die Begründung, wenn die Person eine angibt.
@@ -3622,7 +3649,7 @@ eigene Auftragslogik (LH-FA-12).
 | `SPEC-120` | Eine Ausnahme der Rückfrage zur Freigabe (`ReleaseCheck`) führt nach `RETRYABLE`, ohne eine lesende Wiederholung zu verbrauchen, nie nach `QUARANTINED` | LH-FA-06.a, Schritt 2; LH-FA-04.c | NET verneint nicht; ein Auftrag in `QUARANTINED` eskaliert und verlangt `RESUME` |
 | `SPEC-121` | Ergebnisse je Operation eines Auftrags lesen (`results` in `OrderSummary`; bisher nur in der Antwort auf `RESUME` und `DISCARD`) | LH-FA-05.b, Schritt 2 | NET zeigt die Teilwirkung eines Auftrags als möglich, nicht als belegt |
 | `SPEC-122` | Meldung an eine externe Fachdomäne über Beginn und Ende des Löschlaufs eines Mandanten; `TenantErasureParticipant` gilt nur für Tabellen der Installation (`open-iam:SPEC-440` Nr. 6 m)) | LH-FA-11.a, „Gelöschter Mandant“ | Der Betreiber entfernt die Einträge des Protokolls |
-| `SPEC-125` | Fehlende Bindung von `ReleaseCheck`, `ProvisioningAuthority` oder `DriftHandler` je Fachdomäne bei der Initialisierung melden; der Vertrag sagt nicht, ob `requiredPorts` je Fachdomäne geprüft wird | LH-FA-12.a, Schritt 2 | In einer Installation mit weiterer Fachdomäne prüft die Anwendung die Bindung selbst |
+| `SPEC-125` | Fehlende Bindung von `ReleaseCheck`, `ProvisioningAuthority`, `InitializationHoldCheck` oder `DriftHandler` je Fachdomäne bei der Initialisierung melden; der Vertrag sagt nicht, ob `requiredPorts` je Fachdomäne geprüft wird | LH-FA-12.a, Schritt 2 | In einer Installation mit weiterer Fachdomäne prüft die Anwendung die Bindung selbst |
 
 **Erfüllte Zusagen.** Der Vertrag trägt diese Fähigkeiten am genannten Stand.
 
