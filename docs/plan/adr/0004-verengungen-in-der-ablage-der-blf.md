@@ -1,6 +1,6 @@
 # ADR-0004: Verengungen in der Ablage der BLF festhalten
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Datum:** 2026-12-25
 
@@ -12,8 +12,9 @@
 [`LH-FA-04`](../../../spec/lastenheft.md#lh-fa-04--governance-und-lebenszyklus),
 [`LH-FA-12`](../../../spec/lastenheft.md#lh-fa-12--einbettung-und-fachdomänenübergreifende-nutzung),
 [`LH-QA-09`](../../../spec/lastenheft.md#lh-qa-09--schutz-von-audit-und-netzwerkmetadaten),
-[ADR-0001](0001-modulschnitt-nach-nutzern.md),
-Supersedes [ADR-0003](0003-verengungen-ausserhalb-des-restore-bereichs.md)
+[ADR-0001](0001-modulschnitt-nach-nutzern.md)
+
+**Supersedes:** ADR-0003 ganz.
 
 **Schärft:** [`LH-FA-11.a`](../../../spec/specification.md#lh-fa-11a--abgleich-mit-verengungen-nach-einem-restore),
 [`LH-FA-12.a`](../../../spec/specification.md#lh-fa-12a--zusammensetzen-einer-installation),
@@ -45,9 +46,9 @@ und eine danach verengte Regel oder Zuordnung hat wieder ihren alten Umfang.
 [`LH-FA-11`](../../../spec/lastenheft.md#lh-fa-11--wiederherstellung) verlangt, dass eine alte Freigabe nicht unzulässig
 neu eingerichtet wird, und sperrt Schreiboperationen, wenn maßgebliche Nachweise fehlen.
 
-[ADR-0003](0003-verengungen-ausserhalb-des-restore-bereichs.md) hält deshalb jede Verengung in einem Protokoll außerhalb
-des Restore-Bereichs fest, in einem eigenen Speicher, den die Anwendung umsetzt. Die Ablage der BLF kommt dort nur
-infrage, wenn sie Einträge anderer Fachdomänen trägt und ein Lesefehler die Initialisierung nicht beendet.
+ADR-0003 hält deshalb jede Verengung in einem Protokoll außerhalb des Restore-Bereichs fest, in einem eigenen Speicher,
+den die Anwendung umsetzt. Die Ablage der BLF kommt dort nur infrage, wenn sie Einträge anderer Fachdomänen trägt und
+ein Lesefehler die Initialisierung nicht beendet.
 
 Die BLF führt solche Einträge jetzt (`open-iam:SPEC-1013`): Sie nimmt den Eintrag in der Transaktion der Verengung an,
 überträgt ihn, trennt die Fachdomänen und entfernt ihn mit dem Mandanten. Ein Lesefehler nach dem Start hält nichts
@@ -211,6 +212,7 @@ Eine dieser Bedingungen genügt:
 | Datum | Ereignis | Verweis |
 |---|---|---|
 | 2026-12-25 | Proposed | — |
+| 2026-12-25 | Accepted | — |
 
 Nach `Accepted` wird diese Datei **nicht mehr inhaltlich überschrieben**.
 Spätere Korrekturen oder Schärfungen entstehen als neue ADR mit
