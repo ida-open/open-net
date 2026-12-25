@@ -64,9 +64,10 @@ Identitätsverwaltung. Umfang und Grenzen legt das [Lastenheft](spec/lastenheft.
   die verbindlichen Betriebsgrenzen und das Lastprofil.
 - Die [Spezifikation](spec/specification.md) legt fest, wie Netzwerkobjekte und ihre Adressen geführt, Berechtigungen
   geprüft, genehmigt, aufgelöst und rezertifiziert und Zieladapter eingebunden und gewechselt werden, dazu Entzug,
-  Umgang mit Abweichungen im Ziel und Abgleich nach einem Restore. Der Rest ist noch nicht ausgearbeitet. Solange es
-  die BLF-Provisionierung nicht als Code gibt, kann in kein Ziel geschrieben werden; ihr Vertrag ist spezifiziert, eine
-  Lücke für Open NET ist nicht bekannt. Die [Architektur](spec/architecture.md) ist ein erster Entwurf.
+  Umgang mit Abweichungen im Ziel und Abgleich nach einem Restore, außerdem Vertragsfälle, Veröffentlichung, Telemetrie
+  und Betriebsgrenzen; deren Werte sind noch nicht festgelegt. Solange es die BLF-Provisionierung nicht als Code gibt,
+  kann in kein Ziel geschrieben werden; ihr Vertrag ist spezifiziert, und keine bekannte Lücke darin verhindert
+  Schreiben oder Entziehen. Die [Architektur](spec/architecture.md) ist ein erster Entwurf.
 - Die [Roadmap](docs/plan/planning/in-progress/roadmap.md) ist noch eine unausgefüllte Vorlage.
 - Die [Architekturentscheidungen](docs/plan/adr/README.md) stehen mit ihrem Status im Index.
 - Die [Anwenderdokumentation](docs/user/README.md) enthält eine erste Anleitung für Betreiber, zu Ablage und Restore.
