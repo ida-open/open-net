@@ -1,6 +1,6 @@
 # ADR-0003: Verengungen außerhalb des Restore-Bereichs festhalten
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0004](0004-verengungen-in-der-ablage-der-blf.md)
 
 **Datum:** 2026-12-23
 
@@ -197,6 +197,7 @@ Eine dieser Bedingungen genügt:
 |---|---|---|
 | 2026-12-23 | Proposed | — |
 | 2026-12-23 | Accepted | — |
+| 2026-12-25 | Superseded | [ADR-0004](0004-verengungen-in-der-ablage-der-blf.md) |
 
 Nach `Accepted` wird diese Datei **nicht mehr inhaltlich überschrieben**.
 Spätere Korrekturen oder Schärfungen entstehen als neue ADR mit

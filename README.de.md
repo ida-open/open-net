@@ -69,6 +69,7 @@ Identitätsverwaltung. Umfang und Grenzen legt das [Lastenheft](spec/lastenheft.
   Fähigkeiten ihrem Vertrag noch fehlen. Die [Architektur](spec/architecture.md) ist ein erster Entwurf.
 - Die [Roadmap](docs/plan/planning/in-progress/roadmap.md) ist noch eine unausgefüllte Vorlage.
 - Die [Architekturentscheidungen](docs/plan/adr/README.md) stehen mit ihrem Status im Index.
+- Die [Anwenderdokumentation](docs/user/README.md) enthält eine erste Anleitung für Betreiber, zu Ablage und Restore.
 - `make gates` prüft die benötigten Werkzeuge, die Dokumente und die Integrität der mitgelieferten Regeln und Vorlagen
   für den Entwicklungsprozess (`.harness/baseline/`). Gates für Code gibt es noch nicht.
 
