@@ -124,8 +124,10 @@ Freigaben, angestoßene Entzüge und offene Expositionen. **Schritte:**
    Zuordnung auch vorher keinen neuen Bedarf begründet. Eine zurückgestellte Uhr belebt sie nicht wieder.
 4. **Neu bewerten.** NET leitet jede Freigabe neu ab (LH-FA-02.b), deren letzte Auflösung die Zuordnung benutzt hat, und
    jede, deren neue sie benutzen kann. Dazu zählt jeder Weg vom Objekt zur Freigabe: das Objekt selbst, ein Workload,
-   ein Dienst oder eine Zone darüber und jedes Objekt, das seinen Ort von ihm erbt. Was nicht mehr folgt, entfällt nach
-   LH-FA-05.a. Die Freigabe bleibt bestehen und erscheint als nicht oder nur teilweise umgesetzt.
+   ein Dienst oder eine Zone darüber und jedes Objekt, das seinen Ort von ihm erbt. Ebenso leitet es jede Freigabe neu
+   ab, die ein Verbot (LH-FA-03.b) oder eine geltende Anordnung (LH-FA-04.a) mit der geänderten Zuordnung trifft oder
+   bisher traf, auch wenn das Objekt nicht zur Freigabe gehört. Was nicht mehr folgt, entfällt nach LH-FA-05.a. Die
+   Freigabe bleibt bestehen und erscheint als nicht oder nur teilweise umgesetzt.
 5. **Exposition zeigen.** Bis der Entzug verifiziert ist, gilt der alte Wert im Ziel als wirksam (LH-FA-05.a, „Wirksamer
    Umfang“). Gehört eine Adresse inzwischen einem anderen Objekt des Mandanten, zeigt NET, dass der Zugriff jetzt dieses
    trifft. Lässt sich der Entzug nicht sicher ausführen, eskaliert NET sofort.
@@ -320,8 +322,8 @@ die Version nicht aktiviert.
    Platzhalter oder Verweise auf Code. NET wertet keinen Text aus; was wie ein Ausdruck aussieht, ist ein gewöhnlicher
    Wert.
 2. **Gegen das Ziel prüfen.** Jede Klasse, Form und Zusatzangabe muss das Netzwerkprofil des Adapters und die geltende
-   Fassung jeder genannten Bindung zulassen (`SPEC-126`). Sonst gilt `RULE_INVALID`, bei einer Form ohne Nachweis
-   `CAPABILITY_NOT_EVIDENCED`.
+   Fassung jeder genannten Bindung zulassen, bei einer Ablösung die vorgelegte (`SPEC-126`). Sonst gilt `RULE_INVALID`,
+   bei einer Form ohne Nachweis `CAPABILITY_NOT_EVIDENCED`.
 3. **Widersprüche suchen.** NET vergleicht die neue Fassung mit allen geltenden Kundenregeln („Widerspruch“). Bleibt
    einer ohne Entscheidung, gilt `RULE_CONFLICT` (`SPEC-131`), und NET nennt beide Regeln und worin sie sich
    widersprechen.
@@ -366,10 +368,13 @@ geht in ihre Kennung ein (`SPEC-128`). Bedarfe mit verschiedenen Zusatzangaben e
 Wirkung deshalb die Summe, auch bei `PRIORITY`. Gegenüber fremden Regeln zählt dort der Rang; das prüft NET nach
 LH-FA-06.b, Schritt 6 und LH-FA-09.c. Ein Adapter löst keinen Widerspruch auf: Er erhält nur entschiedene Werte.
 
-**Aktivieren:** In der Transaktion der Aktivierung setzt NET an der Fassung `derivationPending`. Danach leitet es jede
+**Aktivieren:** In der Transaktion der Aktivierung setzt NET an der Fassung `derivationPending` und erhöht den Zähler
+nach LH-FA-04.a, Schritt 6, „Gleichzeitige Ableitung“, damit keine früher begonnene Ableitung etwas Verbotenes
+festschreibt. Bis zum verifizierten Entzug zeigt NET verbotenen Zugriff als offene Exposition. Danach leitet es jede
 betroffene Freigabe neu ab und zeichnet nach LH-FA-06.b auf; erst dann löscht es den Vermerk. Nach einem Abbruch setzt
-es das fort. Wechselt dabei nur die Zielregel und nicht die erlaubte Kommunikation, bleibt die bisherige bestehen, bis
-die neue verifiziert ist (LH-FA-06.b, Schritt 2).
+es das fort. Die Vorschau nennt auch Zugriff, den eine Anordnung bisher bestehen ließ (`leftOpen` in `SPEC-109`) und der
+mit einer anderen Zielregel unter ihre Sperre fällt. Wechselt nur die Zielregel und nicht die erlaubte Kommunikation,
+bleibt die bisherige bestehen, bis die neue verifiziert ist (LH-FA-06.b, Schritt 2).
 
 **Nachvollziehen:** Jeder erfasste Bedarf nennt die Fassungen der Zielabbildung, der Rangfolge und jeder Regel, die ihn
 bestimmt haben (`versions` in `SPEC-107`). NET bewahrt jede Fassung so lange auf wie die Nachweise, die sie nennen
@@ -428,7 +433,8 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
      sich geändert, beginnt sie neu.
    - **Hilfsobjekte** (LH-FA-07.a) erhalten keine eigene Anordnung. Sie folgen ihrer Regel, auch in der Löschreihenfolge
      nach LH-FA-06.b, Schritt 3. Sperrt eine Anordnung nur einzelne Gegenseiten der Regel, nennt sie die Regel, und ihr
-     Bedarf entzieht diese im Hilfsobjekt.
+     Bedarf entzieht diese im Hilfsobjekt. Entzieht NET statt einzelner Inhalte die ganze Ressource, ist das immer die
+     Regel, nie das Hilfsobjekt.
 
 **Form der Schutzmaßnahme** (`open-iam:SPEC-675` Nr. 2):
 
@@ -436,12 +442,14 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
 - **Einzelne Inhalte:** Der Bedarf nennt in `absentEntries` die Einträge und in `absentMembers` die Mitglieder, die
   fehlen sollen, mit `presence = PRESENT`. Das geht nur, wenn die Klasse die Operation dafür freigibt, das Feld `UNION`,
   nicht `secret` und nicht das Feld nach `partField` ist und das Entfernen keinen Zugriff öffnen kann (`removalGrants`,
-  `memberRemovalGrants`). NET prüft das vor der Transaktion aus Schritt 2. Fehlt eine Voraussetzung, entzieht es die
-  ganze Ressource. Endet der Auftrag für einzelne Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation
-  fehlt, ändert NET die Schutzmaßnahme auf `ABSENT`, sobald es das liest; danach gilt Schritt 3. Die anordnende Person
-  erfährt schon bei der Anordnung, dass das auch andere Freigaben der Ressource treffen kann. Bei `absenceGrants = true`
-  wechselt NET nicht, weil das Leeren der Ressource dieselbe Operation braucht. Ein Bedarf für einzelne Inhalte hält die
-  Ressource nicht am Leben; entfällt ihr letzter anderer Bedarf, gilt LH-FA-05.a.
+  `memberRemovalGrants`). Je Feld nennt der Bedarf nur einen Eintrag, weil `absentEntries` je Feld einen Wert trägt;
+  verlangen die geltenden Anordnungen zusammen mehr, fehlt eine Voraussetzung. Bei Mitgliedern gilt das nicht. NET prüft
+  das vor der Transaktion aus Schritt 2. Fehlt eine Voraussetzung, entzieht es die ganze Ressource. Endet der Auftrag
+  für einzelne Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation fehlt, ändert NET die Schutzmaßnahme
+  auf `ABSENT`, sobald es das liest; danach gilt Schritt 3. Die anordnende Person erfährt schon bei der Anordnung, dass
+  das auch andere Freigaben der Ressource treffen kann. Bei `absenceGrants = true` wechselt NET nicht, weil das Leeren
+  der Ressource dieselbe Operation braucht. Ein Bedarf für einzelne Inhalte hält die Ressource nicht am Leben; entfällt
+  ihr letzter anderer Bedarf, gilt LH-FA-05.a.
 - **Ganze Ressource bei `absenceGrants = true`:** Einen Bedarf mit `ABSENT` erfasst NET hier nicht. Es ersetzt in der
   Transaktion aus Schritt 2 alle Bedarfe der Ressource, auch eine Schutzmaßnahme für einzelne Inhalte, durch einen
   einzigen ohne erlaubende Inhalte (LH-FA-05.a) und leitet keinen anderen für sie ab, solange die Anordnung gilt.
@@ -1053,8 +1061,8 @@ die geltende Fassung der Bindung. **Ausgabe:** die Bedarfe für die Regeln, die 
        die Einträge sind Mitglieder. Diese Form ist nur zulässig, wenn sie für die Klasse nachgewiesen ist
        (`pairedClasses` in `SPEC-004`), sonst gilt `CAPABILITY_NOT_EVIDENCED`.
    - **Übrige Felder:** Alle anderen Felder folgen allein aus dem, was in den `externalKey` eingeht, nie aus der
-     einzelnen Freigabe. Verschiedene Freigaben verlangen dort sonst Verschiedenes, und die BLF sperrte die Regel samt
-     ihren Entzügen (`open-iam:SPEC-676` Nr. 2).
+     einzelnen Freigabe. Nur die Rangnummer steht daneben fest je Ressource (`SPEC-129`). Verschiedene Freigaben
+     verlangen dort sonst Verschiedenes, und die BLF sperrte die Regel samt ihren Entzügen (`open-iam:SPEC-676` Nr. 2).
    - **Hilfsobjekte:** Ein Hilfsobjekt, etwa eine Adressliste, trägt allein die Gegenseite genau einer Regel. Protokoll
      und Ports stehen in der Regel selbst. Seine Kennung leitet sich aus der Kennung dieser Regel ab.
    - **Stabil:** Derselbe Teil ergibt mit derselben Fassung der Abbildung dieselbe `ResourceRef`. Was in `keyFields`
@@ -1728,6 +1736,9 @@ den Daten steht.
      nicht vorhandene Ressource, oder sie hebt sie auf. Welche Ressource gemeint war, sagt der Eintrag nicht. Die
      Aufhebung braucht deshalb immer die Genehmigung nach LH-FA-04. NET weist darauf hin, dass die Sperre nur dann auch
      andere Regeln erfasst, wenn die Person die gesperrte Kommunikation mit angibt.
+   - Ein unbekannter Eintrag mit `RULE` verlangt immer einen Entscheid, auch wenn die Datenhaltung das Objekt nicht
+     enthält: Es kann ein Verbot gewesen sein (`SPEC-127`). Die Person legt es neu an, oder sie erklärt mit der
+     Genehmigung nach LH-FA-04.b, dass nichts fehlt. Was es verbot, sagt der Eintrag nicht.
    - Fehlt eine belegte Sperre einer Zuordnung (`ASSIGNMENT_BLOCK`) im wiederhergestellten Stand, setzt die Person sie
      neu, oder sie erklärt sie mit Bestätigung durch eine zweite Person für aufgehoben. Auch hier sagt der Eintrag
      nicht, welches Objekt gemeint war.
@@ -1739,10 +1750,10 @@ den Daten steht.
      eine neue Fassung ein oder behält die wiederhergestellte bei (LH-FA-04.b, „Ungeprüfter Mandant“). Er entscheidet
      alle unbekannten Einträge mit `APPROVAL_POLICY`, die seine Vorlage nennt; für einen späteren ist ein weiterer
      nötig.
-   - Kein eigener Entscheid ist nötig, wenn die Datenhaltung ein anderes Objekt nicht enthält, wenn NET die Freigabe
-     nach Schritt 4 beendet hat oder wenn eine Quelle die Zuordnung oder das Objekt verengt hatte (`origin = SOURCE`)
-     und die Quelle, die der Eintrag nennt (`sourceId`), nach dieser Initialisierung mit `mode = FULL` geliefert hat und
-     diese Lieferung nach LH-FA-01.a, Schritt 2 gilt.
+   - Sonst ist kein eigener Entscheid nötig, wenn die Datenhaltung ein anderes Objekt nicht enthält, wenn NET die
+     Freigabe nach Schritt 4 beendet hat oder wenn eine Quelle die Zuordnung oder das Objekt verengt hatte (`origin =
+     SOURCE`) und die Quelle, die der Eintrag nennt (`sourceId`), nach dieser Initialisierung mit `mode = FULL`
+     geliefert hat und diese Lieferung nach LH-FA-01.a, Schritt 2 gilt.
    - NET legt je Zielbindung die Objekte vor, die der Bestand der BLF nicht kennt (LH-FA-08.a). Über jedes mit `OWN`
      entscheidet die Person nach LH-FA-05.a.
    - Der Betreiber weist je Zielbindung nach, dass er im Ziel geprüft hat, was seit der Sicherung angelegt wurde. Ohne
@@ -2301,12 +2312,12 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
 - NET führt den Bindungsnachweis der neuen Bindung neu und überträgt keine Nachweise. Einträge des Verengungsprotokolls
   zur bisherigen Bindung gelten für die neue mit. Die Ursachen für das Zurückhalten gehen mit über; NET gleicht sie
   danach ab (`SPEC-037`).
-- In der Transaktion, in der NET die Freigabe übernimmt, ordnet es erfasste Bedarfe (`SPEC-107`), Anordnungen
-  (`SPEC-109`), offene Befunde (`SPEC-079`), Ressourcen ohne belegten Stand (`SPEC-089`), nicht geführte Objekte mit
-  ihrer Beurteilung (`SPEC-080`), Expositionen (`SPEC-091`) und nicht beendete Meldungen (`SPEC-092`) der neuen Bindung
-  zu. Es übernimmt dabei `reassessedBy`. Ob dort `confirmationRequired` gesetzt ist, sagt `SPEC-004`; ein als `AFFECTS`
-  beurteiltes Objekt zählt auch, wenn die neue Bindung seine Klasse nicht mehr liest. `HARMLESS` ist neu zu beurteilen.
-  Bestandsläufe der bisherigen Bindung zählen für die neue nicht.
+- In der Transaktion, in der NET die Freigabe übernimmt, ordnet es erfasste Bedarfe (`SPEC-107`), Rangnummern
+  (`SPEC-129`), Anordnungen (`SPEC-109`), offene Befunde (`SPEC-079`), Ressourcen ohne belegten Stand (`SPEC-089`),
+  nicht geführte Objekte mit ihrer Beurteilung (`SPEC-080`), Expositionen (`SPEC-091`) und nicht beendete Meldungen
+  (`SPEC-092`) der neuen Bindung zu. Es übernimmt dabei `reassessedBy`. Ob dort `confirmationRequired` gesetzt ist, sagt
+  `SPEC-004`; ein als `AFFECTS` beurteiltes Objekt zählt auch, wenn die neue Bindung seine Klasse nicht mehr liest.
+  `HARMLESS` ist neu zu beurteilen. Bestandsläufe der bisherigen Bindung zählen für die neue nicht.
 
 **Entzüge während der Sperre:** Auch einschränkende Aufträge schreiben während der Versionssperre nicht; danach gilt für
 sie Schritt 6. NET erkennt blockierte Entzüge am Stand der Ressource (`bindingResources` mit `openOnly`), nicht an
@@ -2357,7 +2368,7 @@ NetworkTargetProfile {
 RuleClass {
   class: Text, kind: RULE | HELPER, directions: Set<INGRESS | EGRESS>, addressFamilies: Set<IPV4 | IPV6>,
   roles: Map<Text, FieldRole>, membersRole: (PEER | PAIR)?, fixed: Map<Text, Text>, options: List<OptionDecl>,
-  priorityUnique: Boolean, pairedEntries: Boolean
+  attachmentKey: Text?, priorityUnique: Boolean, pairedEntries: Boolean
 }
 OptionDecl { field: Text, values: Set<Text>?, default: Text? }
 UnobservedPrerequisite { name: Text, capabilities: Set<Capability> }
@@ -2373,10 +2384,13 @@ Restriction {
 - `ruleClasses` nennt die Klassen, mit denen der Adapter Netzwerkzugriffsregeln verwaltet, auch Hilfsobjekte, die eine
   Regel braucht, etwa Adresslisten. Andere Klassen kann eine Bindung nur lesen (LH-FA-07.a, Schritt 1). `roles` sagt je
   Feld, was es bedeutet; `FieldRole` ist eine Rolle aus `SPEC-128`. `fixed` nennt den Wert jedes Felds mit `FIXED`,
-  `options` jedes Feld mit `OPTION` mit den zulässigen Werten und einer Voreinstellung. Fehlt `values`, ist jeder Wert
-  vom Typ des Felds zulässig. `priorityUnique` sagt, ob ein Rang in einem Teil nur einmal vorkommen darf.
-  `pairedEntries` ist `true`, wenn jeder Eintrag einer Regel Gegenseite, Protokoll und Ports zusammen trägt. Kann die
-  Regel andere Kombinationen ihrer Werte erlauben oder ist das nicht sicher, ist es `false`.
+  `options` jedes Feld mit `OPTION` mit den zulässigen Werten und einer Voreinstellung. Fehlt `values`, gilt für Text
+  „Freier Text“ aus `SPEC-128`, sonst jeder Wert vom Typ des Felds. `attachmentKey` steht bei einem Feld mit
+  `ATTACHMENT`. Fehlt der Wert für einen Teil in der Bindungskonfiguration, ist er dort nicht abbildbar
+  (`RULE_NOT_MAPPABLE`). `priorityUnique` sagt, ob ein Rang in einem Teil nur einmal vorkommen darf. Dann weist der
+  Adapter eine Anlage auf einer belegten Nummer ab und überschreibt nie, was dort steht. `pairedEntries` ist `true`,
+  wenn jeder Eintrag einer Regel Gegenseite, Protokoll und Ports zusammen trägt. Kann die Regel andere Kombinationen
+  ihrer Werte erlauben oder ist das nicht sicher, ist es `false`.
 - `ruleCombination` nennt jede Art, in der Regeln in einem Verwaltungsbereich zusammenwirken können, auch eigene mit
   fremden.
 - `existingConnections` weist das Verhalten des Ziels beim Entzug aus und ist keine Zusage; `TARGET_DEPENDENT` heißt,
@@ -2542,7 +2556,7 @@ PendingApproval { approvedBy: PrincipalRef, newDeviation: Boolean }
 EnvironmentReading { startedAt: Instant, result: MATCH | DEVIATION | UNREADABLE, code: ErrorCode? }
 SecurityFailure { since: Instant, lastStartedAt: Instant }
 WriteResponsibility { mode: EXCLUSIVE | COORDINATED, target: TargetRef, scope: BindingScope, configDigest: Text?,
-                      coordinationRef: Text?, source: Text }
+                      coordinationRef: Text?, reservedBands: List<(part: Text, band: IntRange)>, source: Text }
 Evidence { capability: Capability, connectorId: Text, connectorVersion: Text, targetEnvironment: Map<Text, Text>,
            configDigest: Text?, bindingId: Text?, validUntil: Instant?, isolation: IsolationEvidence?,
            terminatingOperations: Map<Text, Set<Operation>>, pairedClasses: Set<Text>,
@@ -2572,8 +2586,9 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
 - `probeSecrets` verweist auf eine eigene technische Identität, die im Ziel nur lesen darf, nie auf die
   Schreibidentität, die der Betreiber der Bindung zuordnet. Die Rechte der Identitäten im Ziel vergibt der Betreiber.
 - `writeResponsibility` gilt nur, wenn `target` und `scope` denen der Bindung gleichen, `configDigest` dem
-  `configurationDigest` der geprüften Fassung und bei `COORDINATED` auch `coordinationRef`. `source` nennt das
-  Nachweisdokument des Betreibers.
+  `configurationDigest` der geprüften Fassung und bei `COORDINATED` auch `coordinationRef`. `reservedBands` nennt je
+  Teil die Rangnummern, die der Betreiber dieser Bindung zusagt (`SPEC-129`). `source` nennt das Nachweisdokument des
+  Betreibers.
 - `approvedEnvironment` ist in `proposed` die bei der Eignungsprüfung gelesene Umgebung und in `current` die
   freigegebene. Eine Bestätigung setzt sie in `current` neu (LH-FA-13.a, Schritt 8).
 - `lastReading` ist das Ergebnis der zuletzt **begonnenen** Lesung gegen `approvedEnvironment` in `current`; das
@@ -2613,7 +2628,9 @@ IsolatingClass { class: Text, directions: Set<INGRESS | EGRESS>, addressFamilies
   Bindung die Klasse nennt und das Profil dasselbe sagt. Verwendet die geltende Zielabbildung für eine Klasse Paare und
   fehlt das, scheitert die Eignungsprüfung mit `CAPABILITY_NOT_EVIDENCED`; die Form wechselt NET nie selbst.
   `soleFamily` ist nur bei `ADDRESS_FAMILY_IPV4` und `ADDRESS_FAMILY_IPV6` `true` und belegt, dass am Ziel keine andere
-  Adressfamilie vorkommt (`SPEC-128`). `source` nennt den Testlauf oder das Nachweisdokument.
+  Adressfamilie vorkommt (`SPEC-128`). Die Angabe zählt nur, wenn `environmentKeys` den Stand der Adressfamilien nennt
+  oder der Nachweis `bindingId` und `validUntil` trägt. Weicht dieser Stand ab oder läuft der Nachweis ab, zählt sie
+  sofort nicht mehr, auch für bestehende Regeln. `source` nennt den Testlauf oder das Nachweisdokument.
 
 ### SPEC-015 — zurückgezogen
 
@@ -2667,14 +2684,15 @@ NarrowingArchive {
   dafür nicht, weil sie nach einem Restore erneut vergeben werden.
 - `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht.
 - `installationId`, `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen `[A-Za-z0-9_-]`,
-  wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle, Regel, Priorität oder Zielabbildung mit einer
-  anderen Kennung schon beim Anlegen mit `SCHEMA_VALIDATION_FAILED` ab. Fehlt `installationId` oder hat sie eine andere
-  Form, wird Open NET nicht betriebsbereit. Bei einer Grenze ist `objectId` ihre `limitsId` (`SPEC-052`), bei der
-  Genehmigungspolitik die Kennung des Mandanten.
+  wie eine `bindingId` (`open-iam:SPEC-357` Nr. 2). NET weist eine Quelle mit einer anderen Kennung schon beim Anlegen
+  mit `SCHEMA_VALIDATION_FAILED` ab, eine Kundenregel, Rangfolge oder Zielabbildung mit `RULE_INVALID`. Fehlt
+  `installationId` oder hat sie eine andere Form, wird Open NET nicht betriebsbereit. Bei einer Grenze ist `objectId`
+  ihre `limitsId` (`SPEC-052`), bei der Genehmigungspolitik die Kennung des Mandanten.
 - `objectId` ist die Kennung des verengten Objekts, bei `BINDING` die `bindingId`, auch wenn ein fremdes Objekt in ihr
   als `AFFECTS` beurteilt wurde (LH-FA-09.c, `effect = NARROWED`), bei `PROTECTIVE_MEASURE` die Kennung der Anordnung
   (LH-FA-04.a), die nichts über die Ressource verrät.
 - `effect = ENDED` mit `kind = GRANT` belegt das vorzeitige Ende einer Freigabe.
+- `PRIORITY` ist die Rangfolge (`SPEC-127`), `MAPPING` eine Zielabbildung (`SPEC-126`).
 - `kind = RULE` steht auch bei einer Quelle (`SPEC-050`) und einer Grenze (`SPEC-052`), `APPROVAL_POLICY` bei jeder
   neuen Fassung der Genehmigungspolitik (`SPEC-063`).
 - `kind = OBJECT` ist ein Netzwerkobjekt. `ASSIGNMENT_BLOCK` ist die Sperre einer Zuordnung (`SPEC-049`), `objectId` ist
@@ -3126,7 +3144,8 @@ MappingEntry {
 - **Ablösung (LH-FA-13.b):** Mit der Übernahme ersetzt NET in `targets` und in den Bedingungen der Kundenregeln die
   bisherige `bindingId` durch die neue. Das ist keine Erweiterung, weil Ziel und Teile gleich bleiben. Passt eine
   Abbildung nicht zu den neuen Klassen, muss vor der Freigabe eine Fassung vorliegen, die dazu passt; sie wird mit der
-  Übernahme wirksam. Sonst gibt NET die Bindung nicht frei.
+  Übernahme wirksam. NET prüft sie nach LH-FA-03.b, Schritt 2 gegen `proposed` der neuen Bindung; Vorschau und
+  Genehmigung nach LH-FA-03.a gelten auch für sie. Fehlt sie, gibt NET die Bindung nicht frei.
 
 ### SPEC-127 — Kundenregel und Rangfolge
 
@@ -3150,17 +3169,23 @@ RuleOrder { orderId: Text, tenantId: TenantId, ruleIds: List<Text>, derivationPe
 - `targetKind`, `targets` und `direction` stehen nur bei `SET`; dort ist `targetKind` Pflicht. Ein Verbot gilt der
   Kommunikation und wirkt an beiden Seiten.
 - `options` und `band` prüft NET gegen jede Klasse, die eine geltende Abbildung für `targetKind` an den genannten Orten
-  verwendet. Kennt eine Klasse eine Angabe nicht, gilt `RULE_INVALID`. `SET` nennt mindestens eine Angabe.
+  verwendet. Kennt eine Klasse eine Angabe nicht oder liegt `band` außerhalb dessen, was `SPEC-126` zulässt, gilt
+  `RULE_INVALID`. Dieselbe Prüfung gilt umgekehrt für eine neue Zielabbildung gegen alle geltenden Regeln mit `SET`.
+  Passt eine Regel nach einer neuen Adapterversion nicht mehr, nennt NET sie vor der Freigabe der Bindung; bis zu einer
+  passenden Fassung gilt für den Teil `RULE_NOT_MAPPABLE`. `SET` nennt mindestens eine Angabe.
 - `ruleIds` nennt jede Regel höchstens einmal, die frühere geht vor. Sie darf Regeln nennen, die es noch nicht gibt; so
   kommt eine Regel, die einer anderen widerspricht, erst in die Rangfolge und gilt danach. Je Mandant gibt es eine
   Rangfolge. Eine Fassung, die einen entschiedenen Widerspruch wieder öffnet, gilt nicht (`RULE_CONFLICT`).
 - **Erweiterung:** Entfällt ein Verbot oder wird es enger, ist das eine Erweiterung nach LH-FA-03.a, auch wenn es jetzt
-  nichts aufhält. Ein neues oder weiteres Verbot ist eine Verengung. `SET` und Rangfolge erweitern keinen Zugriff, außer
-  die Vorschau zeigt es.
+  nichts aufhält. Ein neues oder weiteres Verbot ist eine Verengung und steht mit `kind = RULE` und `effect = NARROWED`
+  im Verengungsprotokoll (`SPEC-033`). `SET` und Rangfolge erweitern keinen Zugriff, außer die Vorschau zeigt es.
 - `RETIRED` ist endgültig. `ruleId`, `mappingId` und `orderId` haben die Form nach `SPEC-033`, sind zusammen je Mandant
   eindeutig und werden nicht neu vergeben.
-- Ein Objekt in `from` oder `to`, das `RETIRED` wird, bleibt in der Bedingung und trifft nichts mehr. NET zeigt solche
-  Regeln.
+- **Objekte in Bedingungen:** `from` und `to` nennen kein Objekt, das eine Quelle angelegt hat; gemeint ist dann sein
+  `container`. Solange ein geltendes Verbot ein Objekt nennt, weist NET ab, es auf `RETIRED` zu setzen (`RULE_FORBIDS`),
+  und nennt das Verbot. Zuerst braucht es eine Fassung ohne dieses Objekt, also eine Erweiterung. Bei `SET` ist
+  `RETIRED` möglich; die Regel trifft dafür nichts mehr, und NET zeigt sie. Endet eine Zugehörigkeit nach LH-FA-01.a,
+  trifft ein Verbot das bisherige Mitglied nicht mehr. Führt eine Person die Zuordnung, zeigt NET ihr das vorher.
 
 ### SPEC-128 — Rollen, Schreibweise und Kennung
 
@@ -3179,33 +3204,51 @@ zu. Damit sagt der Adapter, was ein Feld bedeutet; die Zielabbildung kann das ni
 | `DIRECTION`, `ADDRESS_FAMILY` | Richtung, Adressfamilie | `ingress`, `egress`; `ipv4`, `ipv6` |
 | `PART` | Name des Teils | Wie in der Bindung |
 | `PRIORITY` | Rangnummer (`SPEC-129`) | Ganze Zahl |
+| `NAME` | Name der Regel im Ziel, wenn die Klasse ihn als Feld führt | Der eigene `externalKey` |
+| `ATTACHMENT` | Merkmal, über das eine Regel an einem Teil hängt, etwa eine Interfacegruppe (`SPEC-003`) | Wert unter `<attachmentKey>.<Teil>` der Bindungskonfiguration (`SPEC-018`) |
 | `FIXED` | Wert, den das Profil nennt, etwa die Aktion „erlauben“ | Nach Profil |
 | `OPTION` | Zusatzangabe des Kunden | Nach `OptionDecl` |
 
 - **Adresse:** `10.0.0.0/8` in der Schreibweise nach `SPEC-049`, immer mit Länge; die ganze Familie ist `0.0.0.0/0` oder
   `::/0`. **Selektor:** das JSON-Objekt `{"labels":{…}}`. Jedes JSON-Objekt steht in der Form nach RFC 8785.
+- **Freier Text** in einer Zusatzangabe hat höchstens 128 Zeichen aus `A-Z`, `a-z`, `0-9`, Leerzeichen und `._:/-`,
+  sonst gilt `RULE_INVALID`. Zeilenumbrüche, Anführungszeichen und Klammern sind damit ausgeschlossen. Der Adapter
+  übergibt ihn dem Ziel allein als Wert, nie als Teil einer Anweisung. Er bietet kein Feld als `OPTION` an, dessen
+  Inhalt das Ziel ausführt oder auswertet.
 - Der Adapter übersetzt diese Schreibweise in die des Ziels, ohne die Bedeutung zu ändern, und liest sie so zurück.
-  „Beliebig“ steht immer ausdrücklich da; NET lässt kein Feld mit einer dieser Rollen leer.
+  „Beliebig“ steht immer ausdrücklich da; Leer lässt NET nur `PEER` und `PAIR`, und zwar für „nichts erlaubt“
+  (LH-FA-05.a). Der Adapter setzt das so um; bedeutet ein leeres Feld im Ziel „alle“, darf er es nicht leer schreiben.
 - **Vollständig:** Eine Klasse mit `kind = RULE` hat `SUBJECT`, dazu entweder `PAIR` oder `PROTOCOL` und genau eine von
-  `PEER` und `PEER_REFERENCE`. Fehlt ihr eine andere Rolle, gilt ihre Regel unabhängig von dieser Angabe. Verlangt ein
-  Teil dort etwas anderes als „beliebig“, gilt `RULE_NOT_MAPPABLE`. Eine Klasse mit `kind = HELPER` hat allein `PEER`,
-  `PART`, `FIXED` und `OPTION`; für `OPTION` gilt dort der `default`.
+  `PEER` und `PEER_REFERENCE`. Fehlt ihr eine andere Rolle, muss die Angabe auf andere Weise feststehen:
+  - **Richtung:** `directions` der Klasse nennt nur diese eine.
+  - **Teil:** Der Verwaltungsbereich der Bindung hat nur diesen einen, oder er steckt in der Art, wie der Adapter die
+    Ressource anlegt; das sagt er mit `partField`.
+  - **Adressfamilie:** Eine der beiden Seiten steht mit einer Adresse da. Bei zwei Selektoren gilt der Absatz unten.
+  - **Ports und ICMP-Angabe:** Der Teil verlangt dort „beliebig“, oder das Protokoll kennt sie nicht.
+
+  Sonst gilt `RULE_NOT_MAPPABLE`. Eine Klasse mit `kind = HELPER` hat allein `PEER`, `PART`, `NAME`, `FIXED` und
+  `OPTION`; für `OPTION` gilt dort der `default`.
 - **Erlaubend:** Nur `PEER` und `PAIR` tragen `grants = true`, bei Mitgliedern `membersGrant`. Jede andere Rolle steht
-  in der Kennung und ändert sich an einer Regel nie. Ein Feld ohne Rolle, ein erlaubendes Feld mit anderer Rolle oder
-  ein Feld, dessen `OPTION` den Zugriff beeinflussen kann, ist unzulässig. Was NET davon an Klassen und Profil erkennt,
-  weist es bei der Vorlage der Bindung mit `CAPABILITY_NOT_DECLARED` ab; für die übrige Aussage steht der Adapter ein.
+  in der Kennung oder je Ressource fest und ändert sich an einer Regel nie. Ein Feld ohne Rolle, ein erlaubendes Feld
+  mit anderer Rolle oder ein Feld, dessen `OPTION` den Zugriff beeinflussen kann, ist unzulässig. Was NET davon an
+  Klassen und Profil erkennt, weist es bei der Vorlage der Bindung mit `CAPABILITY_NOT_DECLARED` ab; für die übrige
+  Aussage steht der Adapter ein.
 - **Bedarfe:** Steht die Gegenseite in einem Feld, trägt jeder Bedarf einen Eintrag, weil ein Bedarf je Feld nur einen
   Wert nennt. Steht sie in Mitgliedern, nennt ein Bedarf alle Einträge der Freigabe.
 
 **Adressfamilie bei Selektoren:** Hat die Klasse keine Rolle `ADDRESS_FAMILY` und stehen auf beiden Seiten Selektoren,
-erlaubt die Regel beide Familien. NET bildet sie nur, wenn die Freigabe beide nennt und beide an diesem Ort auflösbar
-sind, oder wenn der Nachweis der verlangten Familie `soleFamily = true` nennt (`SPEC-004`). Sonst gilt
-`RULE_NOT_MAPPABLE`. Beide Teile ergeben dann dieselbe Regel; endet einer, entfällt sie.
+erlaubt die Regel beide Familien. NET bildet sie nur, wenn dieselbe Freigabe beide Familien mit gleicher Gegenseite,
+gleichem Protokoll und gleichen Ports nennt und beide an diesem Ort auflösbar sind, oder wenn der Nachweis der
+verlangten Familie `soleFamily = true` nennt (`SPEC-004`). Sonst gilt `RULE_NOT_MAPPABLE`. Beide Teile ergeben dann
+dieselbe Regel; endet einer oder zählt `soleFamily` nicht mehr, entfallen ihre Bedarfe, und der Zugriff erscheint bis
+zum verifizierten Entzug als offene Exposition. NET eskaliert vorher, wenn der Nachweis innerhalb von
+`NET_RECERTIFICATION_NOTICE` (`SPEC-069`) abläuft.
 
 **Kennung:** `externalKey` ist `net-` und die ersten 40 Hexadezimalzeichen in Kleinschreibung des SHA-256-Werts über ein
 JSON-Objekt nach RFC 8785. Es nennt die Klasse, die Form, den Rangbereich und den Wert jeder Rolle außer `PEER`, `PAIR`,
-`PEER_REFERENCE` und `PRIORITY`, dazu Richtung und Adressfamilie, bei beiden Familien `both`. Bei `PAIRS` stehen
-Protokoll und Ports nur in den Einträgen.
+`PEER_REFERENCE`, `NAME` und `PRIORITY`, dazu Richtung und Adressfamilie, bei beiden Familien `both`. Bei `PAIRS` stehen
+Protokoll und Ports nur in den Einträgen. Ist das Feld mit `PEER` weder `UNION` noch in den Mitgliedern, geht auch sein
+Wert ein; jede Gegenseite ergibt dann eine eigene Regel.
 
 - Beim Hilfsobjekt ist es der Wert über seine Klasse und den `externalKey` seiner Regel.
 - Die `bindingId` geht nicht ein, damit eine Ablösung mit gleichen Klassen die Kennung behält. Auch Versionen gehen
@@ -3226,8 +3269,16 @@ Gilt für Klassen mit der Rolle `PRIORITY`. Wie das Ziel gleiche Ränge behandel
 - Mit `priorityUnique = true` vergibt NET mit dem ersten Bedarf der Regel die kleinste freie Nummer und behält sie,
   solange die Ressource besteht. Frei wird sie, wenn das Löschen verifiziert ist oder die Regel nie an die BLF übergeben
   wurde. Zwei Ableitungen vergeben nie dieselbe; die zweite beginnt neu.
-- Belegt ist auch eine Nummer, die der letzte Bestandslauf an einem fremden Objekt oder an einer eigenen Regel ohne
-  Datensatz zeigt, etwa nach einem Restore.
+- **Reserviert:** Welche Nummern fremde Regeln tragen, kann NET nicht lesen (`open-iam:SPEC-679` Nr. 1). Bei
+  `priorityUnique = true` liegt `band` deshalb in einem Bereich, den der Betreiber an diesem Teil allein dieser Bindung
+  zusagt (`reservedBands` in `SPEC-004`), sonst gilt `RULE_INVALID`. Bindungen mit gemeinsamer `coordinationRef`
+  erhalten getrennte Bereiche.
+- **Kollision:** Weist das Ziel eine Anlage ab, weil die Nummer belegt ist, etwa durch eine eigene Regel, die nach einem
+  Restore niemand mehr führt, steht der Auftrag in `QUARANTINED`. Ist belegt, dass er nicht gewirkt hat, kann eine
+  berechtigte Person eine neue Nummer verlangen. NET vergibt die bisherige nicht mehr, bis die Person sie freigibt, und
+  zeichnet die Bedarfe der Regel in einer Transaktion mit der neuen auf.
+- Alle Bedarfe einer Regel tragen dieselbe Nummer. Bei einer Ablösung gehen die Datensätze mit umgeschriebener
+  `resource` auf die neue Bindung über (LH-FA-13.b).
 - Ist keine frei, gilt `RULE_NOT_MAPPABLE`, und NET eskaliert. Es weicht nicht in einen anderen Bereich aus.
 - Die Nummer hat nichts mit `priority` eines Bedarfs in der BLF zu tun. Diese vergibt allein NET, und nur für
   Schutzmaßnahmen (LH-FA-04.a).
@@ -3798,7 +3849,7 @@ Sensor bemerkt, wenn eine umbenannt wird.
 | `SPEC-066` | `NET_APPROVAL_REQUEST_MAX_AGE` | 14 d | Höchstalter eines offenen Antrags, außer einer Rezertifizierung (LH-FA-04.b) |
 | `SPEC-067` | `NET_GRANT_MAX_VALIDITY` | 365 d | Höchstdauer einer Freigabe ohne eigene Vorgabe der Politik (`SPEC-063`) |
 | `SPEC-068` | `NET_RECERTIFICATION_INTERVAL` | 180 d | Frist zur Rezertifizierung ohne treffende Regel der Politik (`SPEC-063`) |
-| `SPEC-069` | `NET_RECERTIFICATION_NOTICE` | 14 d | Vorlauf, mit dem NET eine Rezertifizierung ankündigt (LH-FA-04.d) |
+| `SPEC-069` | `NET_RECERTIFICATION_NOTICE` | 14 d | Vorlauf, mit dem NET eine Rezertifizierung ankündigt (LH-FA-04.d) und den Ablauf eines Nachweises mit `soleFamily` meldet (`SPEC-128`) |
 | `SPEC-070` | `NET_GRANT_CHECK_INTERVAL` | 1 min | Höchstabstand zwischen zwei Prüfungen auf abgelaufene Freigaben (LH-FA-04.c) |
 | `SPEC-077` | `NET_SINGLE_PORT_LIMIT` | 16 | Zahl einzelner Zielports, ab deren Überschreiten sie eine weite Angabe sind (LH-FA-02.a) |
 | `SPEC-078` | `NET_ENVIRONMENT_READ_TIMEOUT` | 5 min | Höchstdauer einer Umgebungslesung mit allen ihren Zielaufrufen (`SPEC-002`) |
