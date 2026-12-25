@@ -790,7 +790,7 @@ schreibt an der Ressource nicht mehr (`open-iam:SPEC-675` Nr. 4 f)). NET zeigt s
 **Fehlende Regel, deren Fehlen Zugriff öffnet:** Fehlt bei einer Klasse mit `absenceGrants = true` eine schon einmal
 bestätigte Ressource, die ein Bedarf verlangt, kann der Workload offen sein. NET erkennt das an `absenceUnconfirmed` und
 an einer Abweichung mit `presenceDiffers`. Ein Auftrag, der mit `DRIFT_DETECTED` in `QUARANTINED` steht, kann dieselbe
-Ursache haben (`open-iam:SPEC-677` Nr. 7 g)); NET verlangt dann dieselbe Entscheidung. Eine noch nie angelegte Regel
+Ursache haben (`open-iam:SPEC-677` Nr. 7 e)); NET verlangt dann dieselbe Entscheidung. Eine noch nie angelegte Regel
 zählt nicht dazu; sie weist der Gesamtstatus als nicht umgesetzt aus.
 
 - NET zeigt eine offene Exposition und eskaliert (LH-FA-10), bis die Regel wieder besteht und `ResourceView.inSync` wahr
@@ -817,7 +817,7 @@ und e)); NET zeigt sie als offen.
   eskaliert (LH-FA-10). Ist die Abweichung geklärt, nennt NET die entfallenen Bedarfe ausdrücklich und wiederholt den
   Aufbau. Erst ein übereinstimmender Aufbau belegt auch Ressourcen, die danach entstehen (`open-iam:SPEC-676` Nr. 1 b)).
 - Einzeln übergibt NET auch jede später angelegte Ressource, die die BLF mit `removalWithheld` meldet. Das geschieht,
-  sobald NET es liest.
+  sobald NET es liest, und je Sollversion einmal.
 
 **Verwaiste Ressource:** Eine eigene Ressource, zu der es keine Freigabe gibt, meldet die BLF mit `ORPHANED`. Das
 geschieht etwa nach einem Restore, wenn die Freigabe erst nach der Sicherung entstand. NET zeigt den Zugriff als offene
@@ -2075,11 +2075,11 @@ Fehler-Code (§4). **Schritte:**
      `membersUnboundedWhenEmpty`. Nennt bei `removalMayExpose = true` keine Klasse eine solche Wirkung oder trägt ein
      solches Feld `NEVER`, weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_DECLARED` ab.
    - **Leerbar:** Eine Klasse aus `ruleClasses` mit `absenceGrants = true` nimmt NET nur an, wenn eine Regel ohne
-     erlaubende Inhalte in ihr nichts erlaubt und erreichbar ist. Es gilt `presenceGrants = false`, kein Feld in
-     `keyFields` trägt `grants`, und jedes andere Feld mit `grants` sowie die Mitglieder mit `membersGrant` tragen
-     `NEVER`. Die Klasse deklariert die Operationen, die sie leeren (`UPDATE`, `REMOVE_MEMBER`). Sonst weist NET die
-     Vorlage mit `CAPABILITY_NOT_DECLARED` ab: Das Löschen und das Leeren könnten dort Zugriff öffnen, und ein Entzug
-     hätte keinen sicheren Weg.
+     erlaubende Inhalte nichts erlaubt und die BLF jede Regel der Klasse so leeren kann. Es gilt `presenceGrants =
+     false`, kein Feld in `keyFields` trägt `grants`, und jedes andere Feld mit `grants` sowie die Mitglieder mit
+     `membersGrant` tragen `NEVER`. Die Klasse deklariert die Operationen, die sie leeren (`UPDATE`, `REMOVE_MEMBER`).
+     Sonst weist NET die Vorlage mit `CAPABILITY_NOT_DECLARED` ab: Das Löschen und das Leeren könnten dort Zugriff
+     öffnen, und ein Entzug hätte keinen sicheren Weg.
    - NET gibt `presenceGrants`, `membersGrant` und `grants` für jede Klasse und jedes Feld ausdrücklich an, weil ohne
      Angabe `true` gilt, auch für die Felder in `keyFields` und das Feld eines Eigentumsmarkers. Die Anlage einer Regel
      ohne erlaubende Inhalte ist **neutral** und läuft auch, während Erweiterungen der Bindung ruhen
@@ -2173,9 +2173,11 @@ Fehler-Code (§4). **Schritte:**
      her (`open-iam:SPEC-676` Nr. 1 a)).
    - **Verengen.** NET bildet eine Verengung so ab, dass die BLF sie als einschränkend ausführt: Es entfernt einzelne
      Einträge eines Felds mit `UNION` oder wechselt auf einen Wert, der in `narrowToWide` vor dem bisherigen steht
-     (`open-iam:SPEC-677` Nr. 1 a)). Ein anderer ausgetauschter Wert ist eine Erweiterung: Hält eine Sperre sie auf,
-     bleibt der weitere Wert wirksam. Für Werte im `externalKey`, etwa einen engeren Portbereich, gilt LH-FA-07.a,
-     „Ändern“.
+     (`open-iam:SPEC-677` Nr. 1 a)). Bei einem Feld mit `ALWAYS` und beim letzten Eintrag eines Felds mit `LAST` ist
+     auch das Entfernen eine Erweiterung und wartet, solange Erweiterungen ruhen; muss der Zugriff sofort enden, hilft
+     der Notfallentzug der ganzen Regel (LH-FA-04.a). Auch ein anderer ausgetauschter Wert ist eine Erweiterung: Hält
+     eine Sperre sie auf, bleibt der weitere Wert wirksam. Für Werte im `externalKey`, etwa einen engeren Portbereich,
+     gilt LH-FA-07.a, „Ändern“.
    - **Ändern.** Für die Reihenfolge und die Prüfung jeder Änderung gilt LH-FA-06.b.
 7. **Neubewertung der Zielumgebung.** NET liest die Zielumgebung jeder `ACTIVE` Bindung nach jedem Prozessstart, bei
    jedem Bestands- und Driftlauf (LH-FA-09) und so oft, dass die letzte Lesung nie älter als
@@ -2371,6 +2373,9 @@ Betreiber hat der neuen Bindung vorher Zugangsdaten zugeordnet, wenn die bisheri
 - Hat eine geänderte Klasse noch eine offene Ressource, ist die Freigabe `BINDING_IN_USE`, ebenso, wenn ein Bedarf in
   einem Feld mehrere Einträge verlangt, das in der neuen Klasse `EXCLUSIVE` ist, und wenn die neue Klasse den Entzug
   einer lebenden Schutzmaßnahme nicht ausdrücken kann. NET zeigt, was offen ist.
+- Entzieht eine geltende Schutzmaßnahme einzelne Einträge und trägt ihr Feld oder tragen die Mitglieder in der neuen
+  Klasse nicht mehr `NEVER`, ändert NET sie in der Transaktion, in der es die Freigabe übernimmt, auf die ganze
+  Ressource (LH-FA-04.a). Das zeigt es vor der Freigabe, weil es andere Freigaben derselben Regel treffen kann.
 - NET führt den Bindungsnachweis der neuen Bindung neu und überträgt keine Nachweise. Einträge des Verengungsprotokolls
   zur bisherigen Bindung gelten für die neue mit. Die Ursachen für das Zurückhalten gehen mit über; NET gleicht sie
   danach ab (`SPEC-037`).
@@ -2401,13 +2406,21 @@ meldet die BLF zusätzlich mit `PROTECTIVE_MEASURE_BLOCKED`.
 Adapter und Fachdomänen laufen weiter. Nach einem Adapterwechsel hilft die Rückkehr zur bisherigen Adapterversion. Hat
 ein Wechsel der NET-Version den Adapter ausgeschlossen, hilft nur ein kompatibler Adapter oder die Rückkehr zur
 bisherigen NET-Version. Kehrt dieselbe Umsetzung zurück, schreiben die Bindungen ohne neue Freigabe weiter. Scheitert
-Schritt 4, bleibt die Versionssperre der betroffenen Bindung bestehen. Das gilt auch, wenn der neue Adapter ein Feld in
-`unboundedWhenEmpty` nennt, das die Klasse mit `NEVER` führt: Die alte Angabe war falsch, und ein Entzug kann öffnen.
-NET hält das Profil eines eingebundenen Adapters deshalb schon beim Start gegen die Klassen seiner Bindungen, zeigt jede
-betroffene Regel als offene Exposition und eskaliert sofort. Bei `absenceGrants = false` löst eine Bindung mit richtiger
-Angabe die bisherige ab. Sonst sperrt der Betreiber den Zugriff im Ziel, und die Bindung wird mit Rest stillgelegt
-(LH-FA-13.a). Zur bisherigen Version kehrt er dann nicht zurück. Besteht daneben ein anderer Sperrgrund, etwa eine
+Schritt 4, bleibt die Versionssperre der betroffenen Bindung bestehen. Besteht daneben ein anderer Sperrgrund, etwa eine
 manuelle Sperre oder `BINDING_OVERLAP`, muss auch er behoben sein, bevor die BLF freigibt.
+
+**Falsche Angabe zum Leeren:** Nennt ein neuer Adapter ein Feld in `unboundedWhenEmpty`, das die Klasse mit `NEVER`
+führt, war die bisherige Angabe falsch, und ein Entzug kann öffnen. NET stellt das schon beim Start fest, nennt die
+Bindung mit ihren betroffenen Regeln und eskaliert sofort. Die Versionssperre bleibt bestehen; ein offener Entzug
+erscheint wie sonst als Exposition (`REMOVAL_OPEN`). Zur bisherigen Version kehrt der Betreiber dann nicht zurück. Zwei
+Wege bleiben:
+
+- **Ablösen** durch eine Bindung mit richtiger Angabe, wenn die Klasse `absenceGrants = false` trägt und keine ihrer
+  Ressourcen offen ist.
+- **Mit Rest stilllegen** (LH-FA-13.a) in jedem anderen Fall. Vorher sperrt der Betreiber den Zugriff im Ziel, eine
+  berechtigte Person sperrt die Bindung, und alle Freigaben und Anordnungen an ihr enden. Danach lässt NET vor der
+  ersten Bestätigung des Rests auch Bedarfe ohne erlaubende Inhalte entfallen, ohne Löschvorgabe und ohne Genehmigung
+  nach LH-FA-04.b. Das öffnet nichts: Unter beiden Sperren schreibt die BLF nicht, und die Regel bleibt im Ziel.
 
 **Grenze:** Verglichen werden die Texte von `connectorId` und `connectorVersion`, nicht das Artefakt. Ein neu gebautes
 Artefakt mit unveränderter Version löst keine Sperre aus. Ein Adapterprojekt vergibt deshalb für jedes veröffentlichte
