@@ -570,10 +570,10 @@ keinen Zugang mehr gibt. Ist `inSync` wegen `undeclaredContent` falsch, nennt NE
 - **Lesen:** NET wertet jeden offenen Auftrag in dieser Reihenfolge aus (`open-iam:SPEC-675` Nr. 5 f)):
   1. `QUARANTINED`: Er wartet auf eine Entscheidung; `code` und `reasonCode` nennen die Ursache.
   2. `HELD`: Er ist zurückgehalten; `holds` nennt die Gründe.
-  3. `waitingSince` ist gesetzt: Der Auftrag wartet seit diesem Zeitpunkt auf das Ziel. Mit `reasonCode`
-     `NOT_PERSISTED` wirkt die Änderung, ist aber nicht belegt dauerhaft gespeichert. Mit `TRANSPORT_NOT_SECURED` ist
-     das Ziel nicht gesichert. Sonst ist es belegt oder erlaubt das Schreiben gerade nicht, etwa weil es die Dauer einer
-     Sperre nicht begrenzt; `reasonCode` nennt dann den Grund des Adapters.
+  3. `waitingSince` ist gesetzt: Der Auftrag wartet seit diesem Zeitpunkt auf das Ziel. Mit `reasonCode` `NOT_PERSISTED`
+     hat ein Lesen die Änderung gezeigt, aber nicht belegt, dass sie dauerhaft gespeichert ist. Mit
+     `TRANSPORT_NOT_SECURED` ist das Ziel nicht gesichert. Sonst ist es belegt oder erlaubt das Schreiben gerade nicht,
+     etwa weil es die Dauer einer Sperre nicht begrenzt; `reasonCode` nennt dann den Grund des Adapters.
   4. `reasonCode` ist `CONNECTOR_NOT_ADMITTED` oder `ADMISSION_UNAVAILABLE`: Der Adapter ist gesperrt oder seine
      Zulassung nicht lesbar.
   5. Sonst nennt `code` in `RETRYABLE` die Ursache des letzten Ausgangs.
@@ -609,8 +609,8 @@ keinen Zugang mehr gibt. Ist `inSync` wegen `undeclaredContent` falsch, nennt NE
   wieder geschuldet sein (`open-iam:SPEC-677` Nr. 9 a)). Die Ressource steht dann erneut in `bindingResources` mit
   `openOnly`, und NET führt den Entzug wieder als offen. Das unterbleibt, wenn die Instanz endet, bevor sie den Ausgang
   speichert, wenn die BLF die Ressource nicht mehr führt oder wenn die Bindung stillgelegt ist. Wirkt der Aufruf dann
-  noch, zeigt es erst ein Bestandslauf, an einer stillgelegten Bindung keiner; dort gilt vor dem Nachweis des
-  Betreibers `lateEffectsExcluded` oder das Ende von `areaHeld` (LH-FA-10.a).
+  noch, zeigt es erst ein Bestandslauf, an einer stillgelegten Bindung keiner. Einen nicht gespeicherten Aufruf nennt
+  auch `areaHeld` nicht; für ihn bleibt höchstens ein Eintrag im Log der BLF (`open-iam:SPEC-119` Nr. 3).
 - **Zu lange offen:** Ist ein Entzug nach `NET_REMOVAL_ESCALATION_AGE` (`SPEC-046`) nicht verifiziert, eskaliert NET
   (LH-FA-10), gleich in welchem Zustand sein Auftrag steht und auch ohne offenen Auftrag.
 - **`QUARANTINED`:** Die BLF wiederholt nicht mehr. NET eskaliert sofort und verlangt von einer berechtigten Person die
@@ -981,8 +981,8 @@ Begründung festgehalten hat (`SPEC-080`).
   ausgewerteten Lauf in `COMPLETE` voraus, der das Objekt nicht mehr zeigt, obwohl die Bindung seine Klasse und seinen
   Teil noch liest; sonst den Nachweis des Betreibers, dass er das Ziel geprüft hat (LH-FA-10.a, „Nachweis des
   Betreibers“). In beiden Fällen hat die beurteilende Person geprüft, dass das Objekt auch im gespeicherten Stand des
-  Ziels fehlt, soweit es einen führt. Danach ruhen die Erweiterungen weiter, bis eine andere Person nach LH-FA-13.a,
-  Schritt 8 bestätigt.
+  Ziels fehlt, soweit es einen führt, und hält das in der Begründung fest. Danach ruhen die Erweiterungen weiter, bis
+  eine andere Person nach LH-FA-13.a, Schritt 8 bestätigt.
 
 **Was die Aussage nicht sagt:** Sie betrifft allein die Konfiguration im Verwaltungsbereich der Bindung. Sie belegt
 keine gemessene Erreichbarkeit, nichts über andere Bindungen oder Bereiche, nicht, dass eine Regel den gemeinten
@@ -1042,6 +1042,8 @@ es einen führt (`persistedChecked` in `SPEC-091`). Eine zweite Person mit derse
 nicht geführtes Objekt entfernt, belegen `inSync` und ein Bestandslauf nur den wirksamen Stand. Ob er gespeichert ist,
 sagt die BLF dazu nicht. NET weist bei jeder solchen Exposition darauf hin, dass die Änderung im Ziel auch zu speichern
 ist. Kehrt der Zugriff mit einem Neustart zurück, eröffnet der nächste Bestandslauf, der ihn zeigt, die Exposition neu.
+Ein zurückgekehrtes fremdes Objekt führt NET dagegen zuerst ohne Beurteilung (LH-FA-09.c); bis zu ihr ist die Isolation
+höchstens `UNPROVEN`.
 
 **Risikoentscheidung:** Zwei verschiedene Personen mit der Berechtigung `NET_RISK_ACCEPT` können eine offene Exposition
 für eine begrenzte Zeit tragen, höchstens `NET_RISK_DECISION_MAX_AGE` (`SPEC-097`). Die erste nennt Begründung und Ende,
@@ -1440,7 +1442,8 @@ Fehler-Code (§4). **Schritte:**
        Connector die Teile bestimmen muss, weist er dann vor dem ersten Schreiben ab (`WRITE_LOCKED`). Der Consumer
        bindet nur einen Adapter ein, der `PTC-CT-14` für diese `connectorVersion`, die verwendete Konfiguration und jede
        Klasse einer Bindung bestanden hat. Fehlt er, laufen in einer Klasse, deren Teile in einem Feld stehen, allein
-       Entzüge (`unguardedClasses`), in jeder anderen alles außer der Anlage (`SPEC-047`).
+       Entzüge (`unguardedClasses`), in jeder anderen und in einem Bereich, der die ganze Zielinstanz umfasst, alles
+       außer der Anlage (`SPEC-047`).
      - **Umgebungsabfrage:** Ohne Beleg liefert sie `UNREADABLE` statt Werten (`SPEC-002`). Die Umgebung gilt dann als
        nicht belegt.
      - **Eigene Prüfung:** Die Umgebungsabfrage gehört nicht zum Vertrag der BLF; kein Vertragsfall deckt sie ab. Das
