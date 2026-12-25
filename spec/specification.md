@@ -444,30 +444,33 @@ Freigabe und eine Schutzmaßnahme. **Schritte:**
   nicht `secret` und nicht das Feld nach `partField` ist und das Entfernen keinen Zugriff öffnet. Je Feld nennt der
   Bedarf alle Einträge, die die geltenden Anordnungen zusammen entziehen. Ob das Entfernen öffnet, sagen `removalGrants`
   des Felds und `memberRemovalGrants` der Klasse: bei `NEVER` nie, bei `ALWAYS` immer, bei `LAST` nur dann nicht, wenn
-  ein anderer aufgezeichneter Bedarf dort einen Eintrag verlangt, den keine Anordnung nennt. NET prüft das vor der
-  Transaktion aus Schritt 2 und in jeder späteren, die einen anderen Bedarf der Ressource ändert oder entfallen lässt.
-  Fehlt eine Voraussetzung, entzieht es in derselben Transaktion die ganze Ressource. Endet der Auftrag für einzelne
-  Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis der Operation fehlt, ändert NET die Schutzmaßnahme auf `ABSENT`,
-  sobald es das liest; danach gilt Schritt 3. Die anordnende Person erfährt schon bei der Anordnung, dass das auch
-  andere Freigaben der Ressource treffen kann. Bei `absenceGrants = true` wechselt NET nicht, weil das Leeren der
-  Ressource dieselbe Operation braucht. Ein Bedarf für einzelne Inhalte hält die Ressource nicht am Leben; entfällt ihr
-  letzter anderer Bedarf, gilt LH-FA-05.a.
+  ein anderer Bedarf bestehen bleibt, der dort einen Eintrag verlangt, den keine Anordnung nennt. Er zählt nur, wenn er
+  unverändert schon aufgezeichnet war, als die Ressource zuletzt `inSync` war; sonst kann sein Eintrag im Ziel noch
+  fehlen, und der verbotene bliebe stehen. NET prüft das vor der Transaktion aus Schritt 2 und in jeder späteren, die
+  einen anderen Bedarf der Ressource ändert oder entfallen lässt. Fehlt eine Voraussetzung, entzieht es in derselben
+  Transaktion die ganze Ressource. Endet der Auftrag für einzelne Inhalte mit `CAPABILITY_MISSING`, weil der Nachweis
+  der Operation fehlt, ändert NET die Schutzmaßnahme auf `ABSENT`, sobald es das liest; danach gilt Schritt 3. Die
+  anordnende Person erfährt schon bei der Anordnung, dass das auch andere Freigaben der Ressource treffen kann. Bei
+  `absenceGrants = true` wechselt NET nicht, weil das Leeren der Ressource dieselbe Operation braucht. Ein Bedarf für
+  einzelne Inhalte hält die Ressource nicht am Leben; entfällt ihr letzter anderer Bedarf, gilt LH-FA-05.a.
 - **Zurückgehaltener Rest:** Eine Schutzmaßnahme entfernt nie einen Inhalt, dessen Wegfall öffnet (`open-iam:SPEC-676`
   Nr. 3). Die BLF meldet das je Sollversion einmal mit `PROTECTIVE_MEASURE_BLOCKED`, danach zeigt es allein
-  `removalWithheld`. Der verbotene Inhalt gibt so lange weiter Zugriff. Findet NET `removalWithheld` an einer Ressource
-  mit einer Schutzmaßnahme für einzelne Inhalte, übergibt es zuerst ihre Bedarfe nach LH-FA-05.a,
-  „Vollständigkeitsbeleg“. Bleibt es dabei, ändert NET die Schutzmaßnahme bei `absenceGrants = false` auf `ABSENT`.
-  Sonst gilt „Ohne nachgewiesenen Entzug“.
+  `removalWithheld`. Der verbotene Inhalt gibt so lange weiter Zugriff. Ist der Entzug einzelner Inhalte nach einer
+  Lesung nicht verifiziert und kein einschränkender Auftrag dafür mehr offen, handelt NET sofort, auch ohne
+  `removalWithheld`:
+  - Es übergibt die Bedarfe der Ressource einmal je Sollversion nach LH-FA-05.a, „Vollständigkeitsbeleg“.
+  - Stimmt der Bestand der BLF überein und bleibt der Entzug aus, entzieht NET die ganze Ressource, bei einem
+    Hilfsobjekt die ganze Regel. Weicht er ab, wechselt es nicht, weil auch das Löschen ohne Beleg nicht liefe; es
+    eskaliert und klärt die Abweichung.
 - **Ganze Ressource bei `absenceGrants = true`:** Einen Bedarf mit `ABSENT` erfasst NET hier nicht. Es ersetzt in der
   Transaktion aus Schritt 2 alle Bedarfe der Ressource, auch eine Schutzmaßnahme für einzelne Inhalte, durch einen
   einzigen ohne erlaubende Inhalte (LH-FA-05.a) und leitet keinen anderen für sie ab, solange die Anordnung gilt. Das
-  setzt voraus, dass jedes erlaubende Feld und die Mitglieder mit `NEVER` geführt sind (`SPEC-047`, „Gesicherter
-  Entzug“). Sonst leert NET nicht, weil das Ziel die leere Regel als „alles erlaubt“ lesen kann. Es lässt die Bedarfe
-  bestehen und erfasst eine Schutzmaßnahme, die jeden erlaubenden Eintrag nennt. Die BLF entzieht dann alles, was sich
-  ohne Öffnung entziehen lässt; für den Rest gilt der nächste Absatz.
+  Leeren öffnet nichts, weil NET allein leerbare Klassen annimmt (LH-FA-13.a, Schritt 3).
 - **Ohne nachgewiesenen Entzug:** Endet der Entzug der ganzen Ressource mit `CAPABILITY_MISSING`, bei `absenceGrants =
   true` auch der einzelner Inhalte, bleibt die Anordnung bestehen. NET sagt der anordnenden Person, dass sie nicht
-  wirkt, und eskaliert sofort; der Betreiber sperrt den Zugriff im Ziel.
+  wirkt, und eskaliert sofort; der Betreiber sperrt den Zugriff im Ziel. Welche Einträge dort noch Zugriff geben, stellt
+  er am Ziel fest, weil der Bestand von NET das nicht sicher sagt. Er leert die Regel nicht, wenn sie leer „alles
+  erlaubt“ bedeutet.
 - **Noch nicht vorhandene Ressource bei `absenceGrants = true`:** NET legt sie nicht an. Es sagt der anordnenden Person,
   dass die Anordnung bis zu einer Freigabe nichts sperrt und dass der Workload ohne diese Regel offen sein kann, und
   führt die Anordnung so lange als noch nicht wirksam. Verlangt später eine Freigabe die Ressource, erfasst NET für sie
@@ -669,11 +672,7 @@ auch für den Notfallentzug (LH-FA-04.a) und für verwaiste Ressourcen.
   Transaktion durch einen Bedarf ohne erlaubende Inhalte, den das Ziel als „nichts erlaubt“ umsetzt. Damit endet der
   Zugriff, und die Isolation bleibt. Weil dieser Bedarf nichts erlaubt, gilt die Prüfung nach LH-FA-13.a, Schritt 6 für
   ihn nicht.
-- Ist ein erlaubendes Feld oder sind die Mitglieder nicht mit `NEVER` geführt (`SPEC-047`), zeichnet NET diesen Bedarf
-  nicht auf, weil das Ziel die leere Regel als „alles erlaubt“ lesen kann. Es lässt den bisherigen Bedarf bestehen,
-  erfasst eine Schutzmaßnahme, die jeden erlaubenden Eintrag nennt, zeigt die offene Exposition und eskaliert. Eine
-  Person entscheidet, wie der Rest endet: durch die genehmigte Öffnung nach LH-FA-04.b oder durch eine Sperre im Ziel.
-- Lässt er sich aus einem anderen Grund nicht aufzeichnen, entfällt der bisherige Bedarf trotzdem. NET erteilt keine
+- Lässt er sich nicht aufzeichnen, entfällt der bisherige Bedarf trotzdem. NET erteilt keine
   Löschvorgabe, zeigt die Ressource als verwaist mit offener Exposition, eskaliert und wiederholt das Aufzeichnen.
 - Diesen Bedarf lässt NET erst entfallen, wenn eine andere verifizierte verwaltete Ressource die Isolation herstellt
   oder die Öffnung nach LH-FA-04.b genehmigt ist. Danach folgt die Löschvorgabe.
@@ -2085,6 +2084,12 @@ Fehler-Code (§4). **Schritte:**
      Feld in `unboundedWhenEmpty` (`SPEC-001`) trägt `LAST` oder `ALWAYS`, ebenso die Mitglieder bei
      `membersUnboundedWhenEmpty`. Nennt bei `removalMayExpose = true` keine Klasse eine solche Wirkung oder trägt ein
      solches Feld `NEVER`, weist NET die Vorlage mit `REMOVAL_EFFECT_NOT_DECLARED` ab.
+   - **Leerbar:** Eine Klasse aus `ruleClasses` mit `absenceGrants = true` nimmt NET nur an, wenn eine Regel ohne
+     erlaubende Inhalte in ihr nichts erlaubt und erreichbar ist. Es gilt `presenceGrants = false`, kein Feld in
+     `keyFields` trägt `grants`, und jedes andere Feld mit `grants` oder der Rolle `PEER_REFERENCE` sowie die Mitglieder
+     mit `membersGrant` tragen `NEVER`. Die Klasse deklariert die Operationen, die sie leeren (`UPDATE`,
+     `REMOVE_MEMBER`). Sonst weist NET die Vorlage mit `CAPABILITY_NOT_DECLARED` ab: Das Löschen und das Leeren könnten
+     dort Zugriff öffnen, und ein Entzug hätte keinen sicheren Weg.
    - NET gibt `presenceGrants`, `membersGrant` und `grants` für jede Klasse und jedes Feld ausdrücklich an, weil ohne
      Angabe `true` gilt, auch für die Felder in `keyFields` und das Feld eines Eigentumsmarkers. Die Anlage einer Regel
      ohne erlaubende Inhalte ist **neutral** und läuft auch, während Erweiterungen der Bindung ruhen
@@ -2471,8 +2476,9 @@ Restriction {
   wenn jeder Eintrag einer Regel Gegenseite, Protokoll und Ports zusammen trägt. Kann die Regel andere Kombinationen
   ihrer Werte erlauben oder ist das nicht sicher, ist es `false`. `unboundedWhenEmpty` nennt jedes Feld, das im Ziel
   leer als unbeschränkt gilt, etwa eine leere Gegenseite als „alle“; `membersUnboundedWhenEmpty` sagt dasselbe für die
-  Mitglieder. Es sind dieselben Felder, die die Beschreibung des Connectors nennt (`open-iam:SPEC-678` Nr. 1). Kann der
-  Adapter das nicht ausschließen, nennt er das Feld.
+  Mitglieder. Kann der Adapter das nicht ausschließen, nennt er das Feld. Dieselben Felder nennt die Beschreibung des
+  Connectors (`open-iam:SPEC-678` Nr. 1). NET kann beide nicht vergleichen, weil sie dort in keinem eigenen Feld stehen;
+  die freigebende Person hält sie gegeneinander.
 - `ruleCombination` nennt jede Art, in der Regeln in einem Verwaltungsbereich zusammenwirken können, auch eigene mit
   fremden.
 - `existingConnections` weist das Verhalten des Ziels beim Entzug aus und ist keine Zusage; `TARGET_DEPENDENT` heißt,
@@ -2886,7 +2892,7 @@ Die übrigen Abschnitte verweisen auf diese Regeln.
 | Klasse | Der Entzug ist gesichert, wenn |
 | --- | --- |
 | `absenceGrants = false` | `DELETE` ausführbar ist, dazu `UPDATE`, wenn ein Feld mit `grants` außerhalb von `keyFields` besteht, und `REMOVE_MEMBER`, wenn sie `membersGrant` trägt |
-| `absenceGrants = true` | sie sich leeren lässt: `presenceGrants` ist `false`, kein Feld in `keyFields` trägt `grants`, jedes andere Feld mit `grants` hat `removalGrants = NEVER` und `UPDATE` ist dafür ausführbar; trägt sie `membersGrant`, ist `memberRemovalGrants = NEVER` und `REMOVE_MEMBER` ausführbar |
+| `absenceGrants = true` | sie leerbar ist (LH-FA-13.a, Schritt 3) und sich leeren lässt: `UPDATE` ist ausführbar, wenn sie ein Feld mit `grants` oder der Rolle `PEER_REFERENCE` außerhalb von `keyFields` hat; trägt sie `membersGrant`, ist `memberRemovalGrants = NEVER` und `REMOVE_MEMBER` ausführbar |
 
 - Werte in `keyFields` ändert NET an einer Ressource nie; ein anderer Wert ist eine andere Ressource.
 - Fehlt der Nachweis der Zeitgrenze (`PTC-CT-28`) für `read` oder ein Nachweis der Absicherung (`PTC-CT-29`,
@@ -3380,8 +3386,9 @@ zu. Damit sagt der Adapter, was ein Feld bedeutet; die Zielabbildung kann das ni
   übergibt ihn dem Ziel allein als Wert, nie als Teil einer Anweisung. Er bietet kein Feld als `OPTION` an, dessen
   Inhalt das Ziel ausführt oder auswertet.
 - Der Adapter übersetzt diese Schreibweise in die des Ziels, ohne die Bedeutung zu ändern, und liest sie so zurück.
-  „Beliebig“ steht immer ausdrücklich da. Leer lässt NET nur `PEER` und `PAIR`, und zwar für „nichts erlaubt“
-  (LH-FA-05.a). Der Adapter setzt das so um; bedeutet ein leeres Feld im Ziel „alle“, darf er es nicht leer schreiben.
+  „Beliebig“ steht immer ausdrücklich da. Leer lässt NET nur `PEER`, `PAIR` und `PEER_REFERENCE`, und zwar für „nichts
+  erlaubt“ (LH-FA-05.a). Der Adapter schreibt die leere Menge als leeres Feld (`open-iam:SPEC-678` Nr. 1); bedeutet es
+  im Ziel „alle“, nennt er es in `unboundedWhenEmpty`, und NET nimmt die Klasse bei `absenceGrants = true` nicht an.
 - **Vollständig:** Eine Klasse mit `kind = RULE` hat `SUBJECT`, dazu entweder `PAIR` oder `PROTOCOL` und genau eine von
   `PEER` und `PEER_REFERENCE`. Fehlt ihr eine andere Rolle, muss die Angabe auf andere Weise feststehen:
   - **Richtung:** `directions` der Klasse nennt nur diese eine.
@@ -3399,10 +3406,10 @@ zu. Damit sagt der Adapter, was ein Feld bedeutet; die Zielabbildung kann das ni
   Klassen und Profil erkennt, weist es bei der Vorlage der Bindung mit `CAPABILITY_NOT_DECLARED` ab; für die übrige
   Aussage steht der Adapter ein.
 - **Bedarfe:** Ein Bedarf nennt alle Einträge der Freigabe, die dieselbe Regel ergeben, ob sie in Mitgliedern oder in
-  einem Feld mit `UNION` stehen. In einem Feld mit `EXCLUSIVE` steht genau ein Wert (`open-iam:SPEC-675` Nr. 1). Außer
-  dem Bedarf ohne erlaubende Inhalte (LH-FA-05.a) nennt jeder Bedarf mindestens einen erlaubenden Eintrag. Solange einer
-  besteht, wird die Gegenseite einer Regel deshalb nie leer. Reihenfolge und Wiederholung sagen nichts; kommt es im Ziel
-  auf die Reihenfolge an, ist die Klasse nicht abbildbar.
+  einem Feld mit `UNION` stehen. In einem Feld mit `EXCLUSIVE` steht genau ein Wert (`open-iam:SPEC-675` Nr. 1). Jeder
+  Bedarf, der eine Kommunikation erlaubt, nennt in Klassen mit `PEER` oder `PAIR` mindestens einen Eintrag der
+  Gegenseite. Fällt einer von mehreren Bedarfen weg, wird sie deshalb nicht leer. Reihenfolge und Wiederholung sagen
+  nichts; kommt es im Ziel auf die Reihenfolge an, ist die Klasse nicht abbildbar.
 
 **Adressfamilie bei Selektoren:** Hat die Klasse keine Rolle `ADDRESS_FAMILY`, nennt `addressFamilies` beide und stehen
 auf beiden Seiten Selektoren, erlaubt die Regel beide Familien. NET bildet sie nur, wenn dieselbe Freigabe beide
