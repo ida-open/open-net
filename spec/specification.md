@@ -1731,9 +1731,11 @@ den Daten steht.
    - Das Protokoll enthält einen Eintrag, den die Datenhaltung nicht kennt.
    - Dem Protokoll fehlt ein Eintrag, den die Datenhaltung als übertragen führt.
    - Das Protokoll ist nicht lesbar (`UNREADABLE`), oder die Ablage ist abgeschaltet (`DISABLED`).
-   - Eine frühere Initialisierung hat ihn als ungeprüft festgestellt, und Schritt 5 steht noch aus. War allein das
-     Protokoll nicht lesbar (`UNREADABLE`), genügt statt Schritt 5 ein späterer Vergleich ohne Befund, auch im laufenden
-     Betrieb. War die Ablage abgeschaltet, genügt er nicht.
+   - Der Betreiber hat angegeben, dass er im Protokoll einen Eintrag entfernt hat (`ArchiveRepairNotice`, `SPEC-134`),
+     und die Angabe ist für den Mandanten noch nicht bestätigt.
+   - Er war schon ungeprüft, und Schritt 5 steht noch aus. Den Zustand und seine Gründe führt NET dauerhaft
+     (`SPEC-134`). Ist `UNREADABLE` der einzige Grund, genügt statt Schritt 5 ein späterer Vergleich ohne Befund, auch
+     im laufenden Betrieb; bei jedem anderen genügt er nicht.
 4. **Zurückhalten.** Ab jeder Initialisierung ruhen die erweiternden Aufträge aller Zielbindungen mit der Ursache
    `NET_START_CHECK` (`SPEC-037`). Ist der Mandant nach dem Vergleich ungeprüft, setzt NET `NET_RESTORE_UNCONFIRMED`,
    bevor es `NET_START_CHECK` beendet. Diese Ursache endet, wenn der Mandant durch Schritt 5 oder einen späteren
@@ -1825,12 +1827,16 @@ Einträge bleiben in der Ablage, und der Betreiber entfernt sie dort selbst (`op
 - **Beim Start** ist die Ablage nicht erreichbar, oder eine ihrer Tabellen fehlt oder ist nicht lesbar: Die
   Initialisierung scheitert, und kein Auftrag läuft, auch kein Entzug (LH-FA-12.a). Der Betreiber stellt die Ablage her.
 - **Danach** ist das Protokoll nicht lesbar: Die Installation arbeitet weiter, Entzüge laufen, der Mandant ist
-  ungeprüft, und NET meldet den Zustand. Bestätigen lässt er sich nur mit lesbarem Protokoll. Schon ein Eintrag in
-  falscher Form macht es unlesbar. Die BLF nennt ihn mit `entryId` in ihrem Log (`open-iam:SPEC-1013` Nr. 2 c)), NET
-  einen mit unbekanntem Wert in seiner Meldung. Der Betreiber sichert ihn und entfernt ihn aus der Ablage. Danach ist
-  das Protokoll wieder lesbar, der Mandant aber ungeprüft, und Schritt 5 ist nötig. Kennt die Datenhaltung den Eintrag
-  als übertragen, übergibt NET ihn dabei neu. Einen, den sie nicht kennt, legt der Betreiber der entscheidenden Person
-  vor.
+  ungeprüft, und NET meldet den Zustand. Bestätigen lässt er sich nur mit lesbarem Protokoll. Schon ein einzelner
+  Eintrag kann es unlesbar machen:
+  - **Falsche Form:** Die BLF nennt ihn mit `entryId` in ihrem Log (`open-iam:SPEC-1013` Nr. 2 c)). Der Betreiber
+    sichert ihn, entfernt ihn aus der Ablage und startet mit einer `ArchiveRepairNotice` (`SPEC-134`). Der Mandant ist
+    dann ungeprüft, bis Schritt 5 abgeschlossen ist. Kennt die Datenhaltung den Eintrag als übertragen, übergibt NET ihn
+    dabei neu. Einen, den sie nicht kennt, legt der Betreiber der entscheidenden Person vor; er kann der einzige Beleg
+    eines nicht angegebenen Restores sein. Unterlässt der Betreiber die Angabe, kann NET das wie einen nicht angegebenen
+    Restore nicht erkennen.
+  - **Unbekannter Wert** (`SPEC-033`): NET nennt ihn mit `entryId` in seiner Meldung. Der Eintrag ist gültig und wird
+    nicht entfernt. Der Betreiber setzt wieder eine Version von NET ein, die ihn kennt.
 - **Abgeschaltet:** Mit abgeschalteter Ablage bleibt jeder Mandant ungeprüft, und seine Erweiterungen ruhen. NET meldet
   das. Auch nach dem Einschalten ist Schritt 5 nötig: Verengungen aus dieser Zeit standen nur in der Datenhaltung, und
   ein Restore kann sie unbemerkt entfernt haben. Für den Betrieb verlangt Open NET deshalb eine eingeschaltete Ablage,
@@ -1862,9 +1868,9 @@ der Initialisierung, der das fehlende Teil nennt. **Schritte:**
    im Klassenpfad angeben (`open-iam:SPEC-062`), mit der Spanne, gegen die dieses Release von NET geprüft ist. Liegt
    eine außerhalb oder fehlt die Angabe, scheitert die Initialisierung mit `PORT_NOT_CONFIGURED` und der `artifactId`.
    Die BLF prüft das für fremde Module nicht selbst (`open-iam:SPEC-428` Nr. 10).
-4. **Einstellungen prüfen.** Ebenfalls dort prüft NET seine Angabe `installationId` (`SPEC-033`) und die Betriebsstelle
-   der Installation (LH-FA-10.b). Fehlt eine Angabe oder ist sie ungültig, scheitert die Initialisierung mit
-   `INSTALLATION_CONFIGURATION_INVALID` und ihrem Namen.
+4. **Einstellungen prüfen.** Ebenfalls dort prüft NET seine Angaben `installationId` (`SPEC-033`) und
+   `ArchiveRepairNotice` (`SPEC-134`, falls vorhanden) und die Betriebsstelle der Installation (LH-FA-10.b). Fehlt eine
+   Angabe oder ist sie ungültig, scheitert die Initialisierung mit `INSTALLATION_CONFIGURATION_INVALID` und ihrem Namen.
 5. **Beginnen.** Erst mit dem Startsignal nach `READY` nimmt NET Arbeit auf und beantwortet Aufrufe der Anwendung;
    vorher weist es sie mit `NOT_INITIALIZED` ab. Rückfragen der BLF nach `SPEC-124`, „Umgesetzt“ beantwortet es
    unabhängig davon immer, damit kein Entzug auf das Signal wartet.
@@ -2735,8 +2741,9 @@ NarrowingEntry {
   dafür nicht, weil sie nach einem Restore erneut vergeben werden.
 - `installationId` ist die Kennung, die der Betreiber für die Installation vergibt; ein Restore ändert sie nicht. In das
   Protokoll schreibt sie die BLF aus ihrer Angabe `INSTALLATION_ID` (`open-iam:SPEC-354`); fehlt diese, bleibt das Feld
-  dort leer. Der Betreiber gibt sie der BLF und NET mit demselben Wert an. NET kann das beim Start nicht prüfen. Trägt
-  im Protokoll ein Eintrag, den diese Instanz seit ihrem Start übergeben hat, eine andere oder keine, meldet NET
+  dort leer. Der Betreiber gibt sie der BLF und NET mit demselben Wert an. Weichen sie ab, gleicht er NETs Angabe an die
+  der BLF an, weil deren Kennung schon in Audit-Ketten und Einträgen stehen kann. NET kann das beim Start nicht prüfen.
+  Trägt im Protokoll ein Eintrag, den diese Instanz seit ihrem Start übergeben hat, eine andere oder keine, meldet NET
   `INSTALLATION_CONFIGURATION_INVALID` und eskaliert. Die Meldung endet mit dem nächsten Start; besteht der Fehler fort,
   entsteht sie mit dem nächsten übertragenen Eintrag neu. Ein Eintrag ohne Kennung gilt als fremd.
 - NETs Angabe `installationId`, jede `sourceId` und jede `objectId`, die keine UUID ist, bestehen aus 1 bis 64 Zeichen
@@ -2760,6 +2767,32 @@ NarrowingEntry {
 - Der Datensatz von NET führt zusätzlich, ob eine Sperre oder Stilllegung vollzogen ist, bei einer Stilllegung auch, ob
   sie mit Rest erfolgt (LH-FA-11.a, Schritt 1). Er bleibt wie der Eintrag im Protokoll, bis der Mandant gelöscht wird.
   Das Protokoll wird nur ergänzt.
+
+### SPEC-134 — Prüfzustand eines Mandanten
+
+```text
+TenantCheck {
+  tenantId: TenantId, lastUncheckedAt: Instant?,
+  reasons: Set<RESTORE | REPAIR | UNKNOWN_ENTRY | MISSING_ENTRY | UNREADABLE | DISABLED>,
+  confirmedRepairId: Text?, version: Long
+}
+ArchiveRepairNotice { repairId: Text, tenants: Set<TenantId> }
+```
+
+- `TenantCheck` ist ein Datensatz je Mandant in der Datenhaltung. Solange `reasons` nicht leer ist, ist der Mandant
+  ungeprüft. Jeder Vergleich nach LH-FA-11.a, Schritt 3 ergänzt die Gründe, die er findet, und entfernt keinen außer
+  `UNREADABLE`.
+- `lastUncheckedAt` ist der Zeitpunkt der letzten Initialisierung, die den Mandanten als ungeprüft festgestellt hat. Die
+  Bestätigung nach Schritt 5 leert `reasons`; `lastUncheckedAt` bleibt, weil ältere Genehmigungen und Beurteilungen
+  daran gemessen werden (LH-FA-11.a, Schritt 5).
+- `DISABLED` gilt bei abgeschalteter Ablage auch für einen Mandanten, der erst im laufenden Betrieb entsteht: NET setzt
+  den Grund in der Transaktion, die seinen ersten eigenen Datensatz schreibt. So bleibt er nach dem Einschalten
+  ungeprüft.
+- `ArchiveRepairNotice` gibt der Betreiber NET beim Zusammensetzen an, wenn er einen Eintrag aus der Ablage entfernt
+  hat. `repairId` besteht aus 1 bis 64 Zeichen `[A-Za-z0-9_-]` und ist für jede Reparatur neu. Bei jedem genannten
+  Mandanten, dessen `confirmedRepairId` davon abweicht, setzt NET den Grund `REPAIR`; die Bestätigung trägt `repairId`
+  dort ein. Ist die Bestätigung erteilt, entfernt der Betreiber die Angabe. Hat sie eine andere Form, gilt LH-FA-12.a,
+  Schritt 4.
 
 ### SPEC-037 — Ursachen für das Zurückhalten
 

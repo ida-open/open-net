@@ -76,7 +76,7 @@ Annahmen, mit denen die Entscheidung steht und fällt:
 | Die Einträge sind nach dem Start nicht lesbar | Der Mandant ist ungeprüft; Entzüge laufen |
 | Die Ablage ist oder war abgeschaltet | Jeder Mandant ist ungeprüft, seine Erweiterungen ruhen; Entzüge laufen. Verengungen aus dieser Zeit stehen nur in der Datenhaltung, und ein Restore kann sie unbemerkt entfernen. Deshalb endet der Zustand auch nach dem Einschalten erst mit der Bestätigung durch eine Person |
 | Ein Restore auf einen Stand vor einer Abschaltung ist nicht angegeben, und die Ablage ist wieder eingeschaltet | Unerkannt, wenn Verengungen nur während der Abschaltung entstanden; getragen, weil der Betreiber jeden Restore angeben muss und die Ablage mit Open NET nicht abschalten darf |
-| Ein Eintrag hat eine falsche Form | Der Mandant ist ungeprüft, bis der Betreiber den Eintrag entfernt und eine Person bestätigt; Entzüge laufen |
+| Ein Eintrag hat eine falsche Form | Der Mandant ist ungeprüft; Entzüge laufen. Der Betreiber entfernt den Eintrag und gibt das beim Start an; danach bestätigt eine Person. Lässt er die Angabe weg, bleibt ein sonst nicht belegter Restore unerkannt; getragen wie ein nicht angegebener Restore |
 | Sie enthält gefälschte Einträge oder die einer anderen Installation | Ein Eintrag kann Zugriff nur verringern oder Erweiterungen aufhalten, nie erweitern. Einträge mit fremder oder ohne Kennung beenden keine Freigabe. Gefälschte mit eigener Kennung können gültige Freigaben beenden; getragen, weil dafür Schreibrecht an der Ablage nötig ist, das der Betreiber allein dieser Installation gibt, und jedes Ende auditiert wird |
 | Unbefugte lesen die Einträge | Sie enthalten nur Kennungen, Art, Herkunft und Zeitpunkt; daraus lassen sich weder Adressen, Ports noch Personen gewinnen. Erkennbar bleibt, wann und wie oft ein Mandant verengt; getragen, weil der Betreiber den Lesezugriff auf diese Installation beschränkt und die Angabe allein keinen Zugriff ermöglicht |
 | Ablage und Datenhaltung sind gemeinsam zurückgesetzt | Restore angegeben: Der ganze Mandant wird geprüft. Nicht angegeben: unerkannt; getragen, weil der Betreiber beide getrennt sichern muss |
@@ -181,7 +181,7 @@ Es gibt noch keinen Code und kein Target dafür. Geprüft wird Verhalten, keine 
 | Test mit Fehlereinjektion | Ablage fällt nach dem Start aus: Die Verengung wirkt, der Rückstand wird gemeldet und später übertragen; eine zurückgerollte Transaktion hinterlässt keinen Eintrag | noch keines, Folgepflicht |
 | Test am simulierten Ziel | Mandant bei eingeschalteter Ablage gelöscht: Kein Eintrag von ihm bleibt in der Ablage | noch keines, Folgepflicht |
 | Test am simulierten Ziel | Ablage abgeschaltet und wieder eingeschaltet: Erweiterungen ruhen bis zur Bestätigung | noch keines, Folgepflicht |
-| Test am simulierten Ziel | Ein Eintrag in falscher Form: Der Mandant ist ungeprüft; nach dem Entfernen lässt er sich bestätigen | noch keines, Folgepflicht |
+| Test am simulierten Ziel | Ein Eintrag in falscher Form wird entfernt und das angegeben: Der Mandant bleibt bis zur Bestätigung ungeprüft, auch wenn der Vergleich nichts findet | noch keines, Folgepflicht |
 | Restore-Test am simulierten Ziel | Regel im Ziel, die erst nach der Sicherung angelegt wurde: Ohne Nachweis der Prüfung im Ziel scheitert die Bestätigung | noch keines, Folgepflicht |
 | Test des Eintrags | Er enthält nur die Felder aus `SPEC-033` und hat die Form nach `open-iam:SPEC-1013` Nr. 3 | noch keines, Folgepflicht |
 

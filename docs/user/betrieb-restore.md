@@ -35,7 +35,7 @@ Testinstallation aus einer Kopie der Datenhaltung braucht eine eigene.
 **Grenzen:**
 
 - **Schalten Sie die Ablage nicht ab.** Die BLF erlaubt das, mit Open NET ruhen dann aber alle Erweiterungen, auch nach
-  dem Einschalten, bis eine Person [jeden Mandanten bestätigt](#nach-einem-restore-wieder-anlaufen).
+  dem Einschalten, bis [jeder Mandant bestätigt](#einen-ungeprüften-mandanten-bestätigen) ist.
 - Open NET prüft weder die getrennte Sicherung noch beim Start, ob beide Kennungen gleich sind. Weichen sie ab, meldet
   es das erst nach der ersten Verengung, die nach einem Start übertragen wird, mit `INSTALLATION_CONFIGURATION_INVALID`.
 
@@ -72,15 +72,32 @@ während eines Ausfalls der Ablage keine Instanz neu.
 1. Achten Sie auf den Rückstand der Übertragungen in der Betriebssicht von Open NET und auf die Meldungen der BLF.
 2. Stellen Sie die Ablage wieder her. Die BLF holt ausstehende Einträge nach.
 3. Ist die Ablage endgültig verloren, richten Sie sie neu ein. Fehlen dort Einträge, die schon übertragen waren, gilt
-   der Mandant als ungeprüft: [Bestätigen Sie ihn](#nach-einem-restore-wieder-anlaufen) wie nach einem Restore.
-
-4. **Ein einzelner Eintrag ist fehlerhaft:** Dann bleiben die Erweiterungen dieses Mandanten auf Dauer zurückgehalten.
-   Das Log der BLF oder die Meldung von Open NET nennt den Eintrag mit `entryId`. Sichern Sie ihn, entfernen Sie ihn aus
-   `blf_archive_domain_restriction`, legen Sie ihn der Person vor, die über den Mandanten entscheidet, und lassen Sie
-   den Mandanten bestätigen.
+   der Mandant als ungeprüft: [Bestätigen Sie ihn](#einen-ungeprüften-mandanten-bestätigen). Die Datenhaltung setzen Sie
+   dafür **nicht** zurück.
 
 **Erfolg:** Der Rückstand verschwindet. Waren nur die Einträge nicht lesbar, laufen die Erweiterungen nach dem nächsten
 Vergleich ohne Befund wieder.
+
+## Einen einzelnen nicht lesbaren Eintrag behandeln
+
+**Anlass:** Die Ablage ist erreichbar, aber Open NET meldet das Verengungsprotokoll eines Mandanten dauerhaft als nicht
+lesbar. Seine Erweiterungen ruhen, bis der Eintrag behandelt ist; Entzüge laufen.
+
+**Meldet Open NET einen unbekannten Wert,** ist der Eintrag gültig, und die eingesetzte Version ist zu alt. Entfernen
+Sie ihn **nicht**, sondern setzen Sie wieder eine Version ein, die ihn kennt.
+
+**Nennt das Log der BLF einen Eintrag in falscher Form:**
+
+1. Sichern Sie den Eintrag mit der genannten `entryId`.
+2. Entfernen Sie ihn aus `blf_archive_domain_restriction`, mit einem Verwaltungszugang zur Datenbank. Die Rollen der
+   Ablage sind allein für die BLF bestimmt.
+3. Starten Sie Open NET mit `ArchiveRepairNotice`: einer neuen `repairId` und dem betroffenen Mandanten. **Ohne diese
+   Angabe kann ein widerrufener Zugriff unbemerkt wieder gelten.**
+4. Legen Sie den gesicherten Eintrag der Person vor, die über den Mandanten entscheidet, und lassen Sie den Mandanten
+   [bestätigen](#einen-ungeprüften-mandanten-bestätigen).
+5. Entfernen Sie danach die Angabe.
+
+**Erfolg:** Der Mandant ist geprüft, und seine Erweiterungen laufen wieder.
 
 ## Nach einem Restore wieder anlaufen
 
@@ -91,16 +108,10 @@ Vergleich ohne Befund wieder.
 1. Stellen Sie die Datenhaltung aus der Sicherung wieder her, **nicht** die Ablage.
 2. Binden Sie keine ältere Version eines Adapters ein, als vor dem Restore lief.
 3. Starten Sie mit der Restore-Angabe der BLF.
-4. Prüfen Sie je Zielbindung im Ziel, was seit der Sicherung angelegt wurde, und weisen Sie das in Open NET nach. Regeln
-   aus dieser Zeit kennt der wiederhergestellte Stand nicht.
-5. Lassen Sie eine berechtigte Person über die gemeldeten Einträge entscheiden und den Bestand jedes Mandanten
-   bestätigen.
-6. Lassen Sie danach eine berechtigte Person die Restore-Sperre freigeben.
+4. Lassen Sie jeden Mandanten [bestätigen](#einen-ungeprüften-mandanten-bestätigen).
+5. Lassen Sie danach eine berechtigte Person die Restore-Sperre freigeben.
 
 **Erfolg:** Jeder Mandant ist geprüft, und seine Erweiterungen laufen wieder. Bis dahin ruhen sie; Entzüge laufen.
-
-**Wenn es scheitert:** Ohne den Nachweis aus Schritt 4 oder mit einem nicht entschiedenen Eintrag lässt sich der Mandant
-nicht bestätigen.
 
 **Grenzen:**
 
@@ -108,6 +119,30 @@ nicht bestätigen.
   übertragen wurde.
 - Ein Eintrag sagt, dass etwas verengt wurde, aber nicht worauf. Halten Sie dafür eine eigene Aufzeichnung bereit.
 - Freigaben, die nach der Sicherung genehmigt wurden, fehlen und sind neu zu beantragen.
+
+## Einen ungeprüften Mandanten bestätigen
+
+**Anlass:** Open NET meldet einen Mandanten als ungeprüft: nach einem Restore, nach dem Verlust oder der Abschaltung der
+Ablage oder nach einem entfernten Eintrag.
+
+**Wer:** Sie prüfen das Ziel; berechtigte Personen des Mandanten entscheiden und bestätigen.
+
+**Schritte:**
+
+1. Prüfen Sie je Zielbindung im Ziel, was angelegt wurde und Open NET nicht kennt, nach einem Restore alles seit der
+   Sicherung. Weisen Sie die Prüfung in Open NET nach; eine zweite Person bestätigt den Nachweis.
+2. Lassen Sie über die **Genehmigungspolitik** entscheiden, auch wenn kein Eintrag gemeldet ist: Ein Antrag führt eine
+   neue Fassung ein oder behält die bisherige bei.
+3. Lassen Sie über jeden gemeldeten Eintrag entscheiden.
+4. Lassen Sie den Bestand des Mandanten bestätigen.
+
+**Erfolg:** Der Mandant gilt als geprüft, und seine Erweiterungen laufen, soweit nichts anderes sie zurückhält.
+
+**Wenn es scheitert:** Die Bestätigung scheitert, solange der Nachweis aus Schritt 1, der Entscheid über die
+Genehmigungspolitik oder der über einen Eintrag fehlt oder das Protokoll nicht lesbar ist.
+
+**Grenzen:** Noch nicht verbrauchte Genehmigungen, Beurteilungen und unbestätigte Nachweise aus der Zeit vor der letzten
+Initialisierung gelten nicht mehr und sind neu zu erteilen. Starten Sie während der Prüfung deshalb möglichst nicht neu.
 
 ## Einen Mandanten sperren oder löschen
 
@@ -125,4 +160,6 @@ nicht bestätigen.
 | `ARCHIVE_CONFIGURATION_INVALID` mit einer anderen Angabe | Betrifft die Ablage der BLF selbst | Anleitung der BLF |
 | `ARCHIVE_UNAVAILABLE` | Datenbank der Ablage nicht erreichbar | Datenbank und Verbindung wiederherstellen |
 | `PORT_NOT_CONFIGURED` mit `DomainRestrictionArchive` | Die Anwendung hat die Ablage nicht angebunden | Komposition berichtigen |
-| `INSTALLATION_CONFIGURATION_INVALID` | Beim Start: Die Angabe von Open NET fehlt oder ist ungültig. Im Betrieb: Sie weicht von `INSTALLATION_ID` der BLF ab | Beide Kennungen gleich setzen und neu starten |
+| `TRANSPORT_NOT_SECURED` | Verbindung zur Ablage nicht absicherbar | Anleitung der BLF |
+| `INSTALLATION_CONFIGURATION_INVALID` beim Start | `installationId` von Open NET, `ArchiveRepairNotice` oder `INSTALLATION_ID` der BLF fehlt oder ist ungültig; die Meldung nennt die Angabe | Die genannte Angabe berichtigen |
+| `INSTALLATION_CONFIGURATION_INVALID` im Betrieb | `installationId` von Open NET weicht von `INSTALLATION_ID` der BLF ab, oder diese fehlt | `installationId` an den Wert der BLF angleichen und neu starten. Eine schon verwendete `INSTALLATION_ID` **nicht** ändern, sonst kann der Start scheitern; nur eine fehlende ergänzen |
