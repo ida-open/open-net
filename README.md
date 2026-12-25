@@ -68,6 +68,8 @@ Scope and limits are defined in the [requirements specification](spec/lastenheft
   capabilities its contract still lacks. The [architecture view](spec/architecture.md) is a first draft.
 - The [roadmap](docs/plan/planning/in-progress/roadmap.md) is still a template to be filled in.
 - The [architecture decisions](docs/plan/adr/README.md) are listed with their status in the index.
+- The [user documentation](docs/user/README.md), in German, contains a first guide for operators, on the archive and
+  restore.
 - `make gates` checks the required tools, the documents and the integrity of the bundled rules and templates for the
   development process (`.harness/baseline/`). There are no code gates yet.
 
