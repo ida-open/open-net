@@ -233,9 +233,9 @@ System (Baseline-Regelwerk `grundlagen-source-precedence.md` §ID-Schema als Kla
 Open IAM ist keine Abhängigkeit. Laufen beide in einer Anwendung, teilen sie sich BLF-Kern und BLF-Provisionierung; die
 BLF prüft Überschneidungen über alle Fachdomänen hinweg (LH-FA-12).
 
-**Offen.** Was `ARC-015` und `ARC-016` noch nicht zusagen, steht mit seiner Folge in Abschnitt 6 der Spezifikation
-unter „Fehlende Zusagen“. Endpunkte, Workloads, Dienste und Zonen sind eigene Datensätze von `ARC-003`; ein eigenes
-Typmodul brauchen sie nicht.
+**Vertrag.** Eine bekannte Lücke in den Zusagen von `ARC-015` und `ARC-016` gibt es nicht; eine neue stünde mit ihrer
+Folge in Abschnitt 6 der Spezifikation unter „Fehlende Zusagen“. Endpunkte, Workloads, Dienste und Zonen sind eigene
+Datensätze von `ARC-003`; ein eigenes Typmodul brauchen sie nicht.
 
 ## 4. Sequenz-Diagramme
 
