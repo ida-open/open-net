@@ -194,7 +194,7 @@ Ressource mit nicht verifiziertem Bedarf oder Schreibsperre und den jeder Ressou
 dem, was `ARC-006` und `ARC-007` führen. `ARC-006` fragt vor jedem Bedarf, der etwas anlegt oder hinzufügt, und vor
 jeder Entscheidung über eine Abweichung bei `ARC-007`, was ausführbar ist und ob die Schreibverantwortung gilt
 (`SPEC-047`), und veranlasst dort nach einer Entscheidung einen Bestandslauf. Es ändert eine Schutzmaßnahme, deren
-Entzug einzelner Inhalte nicht möglich ist oder nicht verifiziert wird (LH-FA-04.a).
+Entzug am fehlenden Nachweis scheitert (LH-FA-04.a).
 
 **Verengungsprotokoll.** `ARC-003`, `ARC-004`, `ARC-005` und `ARC-007` melden jede Verengung ihres Bestands in deren
 Transaktion an `ARC-022`, eine Sperre oder Stilllegung einer Bindung schon davor (LH-FA-11.a). Die Anordnung einer
