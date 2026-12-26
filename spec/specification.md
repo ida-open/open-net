@@ -1641,8 +1641,8 @@ Nachweis (`SPEC-093`). **Schritte:**
 | Ableitung | Versionen der Freigaben, Regeln, Prioritäten und Zielabbildungen, Bindung mit Fassung, die erfassten und entfallenen Bedarfe, bei entfallenen mit ihrer Ressource |
 | Erfassung | nach dem Commit: Ressourcen und Aufträge aus `RecordResult` (`open-iam:SPEC-676` Nr. 1) |
 | Ausführung | Ereignisse der BLF zu Auftrag und Ressource (`open-iam:SPEC-679` Nr. 2) |
-| Ergebnis | Ressource, Sollversion und Ergebnisart: verifiziert, in Quarantäne, überholt, verworfen oder unbekannt |
-| Entzug beendet | sobald ein Entzug nach LH-FA-05.a verifiziert ist: Bedarfe und Ressource und ob das Ende bestehender Verbindungen zugesagt ist (LH-FA-07.a); in `causedBy` das Ergebnis seines Auftrags |
+| Ergebnis | Ressource, Sollversion und Ergebnisart: verifiziert, in Quarantäne, verworfen (auch überholt) oder unbekannt |
+| Entzug beendet | sobald ein Entzug nach LH-FA-05.a verifiziert ist: Bedarfe und Ressource und ob das Ende bestehender Verbindungen zugesagt ist (LH-FA-07.a); in `causedBy` die Ergebnisse der Aufträge, die ihn ausgeführt haben, soweit NET sie lesen konnte; NET hält sie vorher fest |
 
 NET führt zu jedem Bedarf seine Ressource (`SPEC-107`). Fehlt die Angabe nach einem Abbruch, holt NET sie samt dem
 Nachweis der Erfassung aus `ResourceView` nach, das die lebenden Bedarfe jeder Ressource nennt, spätestens bevor es den
@@ -1653,13 +1653,14 @@ Das Ergebnis eines Auftrags hält NET fest, sobald es seinen Zustand in `openOrd
 
 - **Verifiziert** bei `VERIFIED`. Das gilt für die Sollversion des Auftrags; ob der Zugriff jetzt beendet ist, sagt
   allein LH-FA-05.a.
-- **Verworfen** bei `DISCARDED`. Der Nachweis nennt den Code in `facts`. Mit `ORDER_SUPERSEDED` ist der Auftrag
-  überholt: Ein neuerer führt weiter, was er schuldete.
+- **Verworfen** bei `DISCARDED`. Der Nachweis nennt den Code des Auftrags in `code`. Mit `ORDER_SUPERSEDED` ist der
+  Auftrag überholt: Einen Entzug führt ein neuerer weiter, eine Erweiterung nur, wenn ihr Bedarf noch besteht.
 - **In Quarantäne** bei `QUARANTINED`, je Eintritt einmal (`quarantined` in `SPEC-135`).
 - **Unbekannt,** wenn ein vollständiger Durchlauf von `orders` den Auftrag nicht nennt oder die BLF die Ressource nicht
   kennt, etwa nach einem Restore. Für eine unbekannte Ressource antwortet sie mit `ACCESS_DENIED` wie bei fehlender
-  Berechtigung. Über `READ` entscheidet NET selbst (`ProvisioningAuthority`): Hat es dem Aufruf zugestimmt, heißt der
-  Code, dass die BLF die Ressource nicht kennt.
+  Berechtigung. Über `READ` entscheidet NET selbst (`ProvisioningAuthority`), wird bei einer unbekannten Ressource aber
+  nicht gefragt. Hat NET den Aufruf nicht selbst abgelehnt, heißt der Code deshalb, dass die BLF die Ressource nicht
+  kennt.
 - **Noch keines,** solange eine Lesung scheitert.
 
 Eine Teilwirkung ergibt sich erst aus den Ergebnissen aller Ressourcen einer Freigabe (LH-FA-05.b).
@@ -3966,9 +3967,9 @@ MeasurePart { measureId: UUID, desired: DesiredState }
 - `endedAt` steht mit dem Entfall. Zugleich leert NET `desired`, auch in `measures`.
 - `terminationPromised` gilt dem letzten Entzug aus diesem Bedarf, einer Verengung oder dem Entfall, und sagt, ob damit
   auch bestehende Verbindungen enden (LH-FA-07.a). NET setzt es, sobald der Entzug nach LH-FA-05.a verifiziert ist,
-  zusammen mit dem Nachweis „Entzug beendet“ (LH-FA-10.d). Dass sein Auftrag `VERIFIED` ist, genügt dafür nicht. Beginnt
-  ein neuer Entzug oder ist der bisherige wieder offen, leert NET es. Endet die Exposition durch einen Nachweis des
-  Betreibers, ist es `false`.
+  zusammen mit dem Nachweis „Entzug beendet“ (LH-FA-10.d). Dass ein Auftrag `VERIFIED` ist, genügt dafür allein beim
+  Löschen. Beginnt ein neuer Entzug oder ist der bisherige wieder offen, leert NET es. Endet die Exposition durch einen
+  Nachweis des Betreibers, ist es `false`.
 - `resource` und `desired` sind Netzwerkmetadaten; sie zu zeigen, verlangt `NET_METADATA_READ` (LH-FA-10.c).
 
 ### SPEC-117 — Umsetzungsstand
@@ -4157,24 +4158,27 @@ Betriebssicht zeigt solche Vorgänge mit ihrem Grund.
   `removalStart`, wenn aus dem Auslöser ein Entzug folgen kann. Die Ableitung entfernt ihn in ihrer Transaktion.
 - `REMOVAL` steht, solange eine Löschvorgabe fehlt, die auf kein Ziel wartet; `subjectId` ist die Ressource. Er
   entfällt, sobald sie erteilt ist.
-- `ORDER` legt NET unmittelbar nach der Übergabe für jeden Auftrag aus `RecordResult` an; `subjectId` ist der Auftrag,
-  `resourceId` seine Ressource, die hier nie fehlt.
-  - **Beginn:** `since` ist die Übergabe, bis eine Lesung `createdAt` nennt; dann gilt dieser Zeitpunkt.
-  - **Nachholen:** Fehlt der Datensatz nach einem Abbruch, holt NET ihn aus dem Nachweis der Erfassung nach
-    (LH-FA-10.d).
+- `ORDER` legt NET für jeden Auftrag aus `RecordResult` an. Dazu liest es unmittelbar nach der Übergabe die dort
+  genannten Ressourcen mit `openOrders` und `orders`. `subjectId` ist der Auftrag, `resourceId` seine Ressource, die
+  hier nie fehlt, und `since` sein `createdAt`.
+  - **Nur einmal:** NET legt ihn nur an, wenn kein Nachweis das Ergebnis „verifiziert“, „verworfen“ oder „unbekannt“ zu
+    dem Auftrag nennt, und prüft das in derselben Transaktion. So zählt auch bei mehreren Prozessen keiner doppelt.
+  - **Nachholen:** Fehlt der Datensatz nach einem Abbruch oder einer gescheiterten Lesung, holt NET ihn anhand des
+    Nachweises der Erfassung nach (LH-FA-10.d).
   - **Von der BLF angelegte Aufträge:** Für sie entsteht er mit der ersten Lesung, die sie zeigt. Damit kein schneller
     fehlt, liest NET die Ressource auch mit `orders`: nach jeder Löschvorgabe, bei jeder Lesung eines offenen Entzugs
-    und bei der, die ihn als beendet zeigt. Es nimmt jeden Auftrag auf, der mindestens die Sollversion des Entzugs hat
-    und den weder ein `MeasureStart` noch der Nachweis eines Ergebnisses nennt.
+    und bei der, die ihn als beendet zeigt. Dasselbe gilt für eine Abweichung, die die BLF nach `RESTORE` oder
+    `RESTRICT` beseitigt (LH-FA-09.b). NET nimmt jeden Auftrag auf, der mindestens die Sollversion des Entzugs oder der
+    Abweichung hat.
   - **Unterbrechung:** `interrupted` wird `true`, sobald eine Lesung den Auftrag zurückgehalten, wartend
     (`waitingSince`) oder in `QUARANTINED` zeigt.
   - **Quarantäne:** `quarantined` wird `true` in der Transaktion, die das Ergebnis „in Quarantäne“ festhält, und wieder
     `false` mit `RESUME` oder einer Lesung in einem anderen Zustand. So entsteht je Eintritt ein Nachweis.
   - **Ende:** Steht der Auftrag nicht mehr in `openOrders`, liest NET ihn mit `orders`. In derselben Transaktion hält es
     das Ergebnis fest (LH-FA-10.d) und entfernt den Datensatz, auch beim Ergebnis „unbekannt“.
-- Je `kind` und `subjectId` gibt es höchstens einen; ein vorhandener behält `since`, außer wenn `createdAt` die Übergabe
-  ersetzt. So messen alle Prozesse und jeder Neustart dasselbe. Bricht ein Vorgang vor seinem ersten Commit ab, ist
-  nichts angenommen, und ein wiederholter Aufruf misst neu.
+- Je `kind` und `subjectId` gibt es höchstens einen; ein vorhandener behält `since`. So messen alle Prozesse und jeder
+  Neustart dasselbe. Bricht ein Vorgang vor seinem ersten Commit ab, ist nichts angenommen, und ein wiederholter Aufruf
+  misst neu.
 - **Stillstand** zählt bei `expiryDetection` mit: Lief NET beim Ablauf einer Freigabe nicht, bestand der Zugriff
   trotzdem weiter.
 - **Restore:** Als Beginn gilt der spätere Zeitpunkt aus dem gespeicherten und `measuredFrom` (`SPEC-134`), auch nach
